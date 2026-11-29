@@ -1,10 +1,10 @@
 import { formatINR, parseRupees, type ChannelSync, type OnlineSettings as Settings, type OnlineStatus, type OutletConfig, type SalesChannel, type Serviceability } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link2, Plus, SlidersHorizontal, Trash2, Unlink } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ApiError } from '../api/client.js';
 import { useApp } from '../app-context.js';
-import { ErrorText, Field, SectionHeader, Toggle, useSave } from './common.js';
+import { ErrorText, Field, SectionHeader, SwitchRow, useSave } from './common.js';
 import { MenuSyncDialog } from './MenuSyncDialog.js';
 import { StoreLocationMap } from './StoreLocationMap.js';
 
@@ -122,57 +122,66 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
       >
         {orders ? (
         <>
-        <div className="grid grid-cols-2 gap-x-8 gap-y-3">
-          <Toggle checked={s.enabled} onChange={(v) => set({ enabled: v })} label="Take online orders" hint="Off: the hub shows the restaurant as closed online." />
-          <Field label="Accepting">
-            <select className="input" value={s.acceptMode} onChange={(e) => set({ acceptMode: e.target.value as Settings['acceptMode'] })} aria-label="Accepting">
-              <option value="manual">By hand (staff accept or reject)</option>
-              <option value="auto">Automatically (when the price matches)</option>
-            </select>
-          </Field>
-          <Field label="Unanswered orders are rejected after (minutes)">
-            <input className="input" inputMode="numeric" value={s.acceptTimeoutMin} onChange={(e) => set({ acceptTimeoutMin: Math.min(15, Math.max(2, Number(e.target.value) || 5)) })} aria-label="Reject after minutes" />
-          </Field>
-          <Field label="Kitchen time for delivery orders (minutes)">
-            <input className="input" inputMode="numeric" value={s.prepMinutes} onChange={(e) => set({ prepMinutes: Math.min(180, Math.max(1, Number(e.target.value) || 20)) })} aria-label="Kitchen time" />
-          </Field>
-          <div className="space-y-1">
-            <p className="text-sm font-semibold">Channels</p>
-            {/* P6-06: Swiggy / Zomato through UrbanPiper on the order hub (the hub admin links the outlet there) */}
-            {(['website', 'app', 'swiggy', 'zomato'] as const).map((c) => (
-              <div key={c} className="flex items-center gap-2">
-                <div className="flex-1">
-                  <Toggle checked={s.channels[c]} onChange={(v) => set({ channels: { ...s.channels, [c]: v } })} label={CHANNEL_NAME[c]} />
-                </div>
-                <button type="button" className="btn h-8 px-2 text-xs" onClick={() => setSyncing(c)} title="Menu sync: which dishes this channel lists, and its prices" aria-label={`Menu sync for ${CHANNEL_NAME[c]}`}>
-                  <SlidersHorizontal className="h-3.5 w-3.5" /> Menu sync{syncNote(config.data['online.menuSync'][c])}
-                </button>
-              </div>
-            ))}
-            {(s.channels.swiggy || s.channels.zomato) && (
-              <p className="text-xs text-muted-foreground">Swiggy and Zomato bills are paid as “Other” (the platform pays later), except cash your own rider collects.</p>
-            )}
+        <SettingsCard title="Online orders">
+          <SwitchRow checked={s.enabled} onChange={(v) => set({ enabled: v })} label="Take online orders" hint="Off: the hub shows the restaurant as closed online." />
+          <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div>
+              <p className="font-semibold">Kitchen time for delivery orders</p>
+              <p className="text-sm text-muted-foreground">How long the kitchen needs before a rider can take the order.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <input className="input h-10 w-20 text-right" inputMode="numeric" value={s.prepMinutes} onChange={(e) => set({ prepMinutes: Math.min(180, Math.max(1, Number(e.target.value) || 20)) })} aria-label="Kitchen time" />
+              <span className="text-sm text-muted-foreground">min</span>
+            </div>
           </div>
-          <div className="space-y-1">
-            <p className="text-sm font-semibold">Orders</p>
-            <Toggle checked={s.fulfilment.pickup} onChange={(v) => set({ fulfilment: { ...s.fulfilment, pickup: v } })} label="Pickup" />
-            <Toggle checked={s.fulfilment.delivery} onChange={(v) => set({ fulfilment: { ...s.fulfilment, delivery: v } })} label="Delivery (own riders)" />
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-semibold">Payment</p>
-            <Toggle checked={s.payments.online} onChange={(v) => set({ payments: { ...s.payments, online: v } })} label="Pay online" />
-            <Toggle checked={s.payments.cod} onChange={(v) => set({ payments: { ...s.payments, cod: v } })} label="Cash on delivery / at pickup" />
-          </div>
-        </div>
+        </SettingsCard>
 
-        <section className="mt-6 rounded-xl border border-border bg-card p-4" aria-label="Printing on accepting">
-          <h3 className="mb-1 font-semibold">When an order is accepted, print</h3>
-          <p className="mb-2 text-xs text-muted-foreground">By staff or automatically. Anything not printed here can be printed from the order card (Bill, KOT).</p>
-          <div className="space-y-1">
-            <Toggle checked={s.printOnAccept.bill} onChange={(v) => set({ printOnAccept: { ...s.printOnAccept, bill: v } })} label="The bill" />
-            <Toggle checked={s.printOnAccept.kot} onChange={(v) => set({ printOnAccept: { ...s.printOnAccept, kot: v } })} label="Kitchen tickets (KOT)" hint="On the stations’ printers, as set in Settings › Kitchen." />
+        <SettingsCard title="Channels">
+          {/* P6-06: Swiggy / Zomato through UrbanPiper on the order hub (the hub admin links the outlet there) */}
+          {(['website', 'app', 'swiggy', 'zomato'] as const).map((c) => (
+            <SwitchRow key={c} checked={s.channels[c]} onChange={(v) => set({ channels: { ...s.channels, [c]: v } })} label={CHANNEL_NAME[c]} hint={CHANNEL_HINT[c]}>
+              <button type="button" className="btn h-8 px-2 text-xs" onClick={() => setSyncing(c)} title="Menu sync: which dishes this channel lists, and its prices" aria-label={`Menu sync for ${CHANNEL_NAME[c]}`}>
+                <SlidersHorizontal className="h-3.5 w-3.5" /> Menu sync{syncNote(config.data['online.menuSync'][c])}
+              </button>
+            </SwitchRow>
+          ))}
+          {(s.channels.swiggy || s.channels.zomato) && (
+            <p className="pb-1 pt-2 text-xs text-muted-foreground">Swiggy and Zomato bills are paid as “Other” (the platform pays later), except cash your own rider collects.</p>
+          )}
+        </SettingsCard>
+
+        <SettingsCard title="Order types">
+          <SwitchRow checked={s.fulfilment.pickup} onChange={(v) => set({ fulfilment: { ...s.fulfilment, pickup: v } })} label="Pickup" hint="The customer collects the order at the counter." />
+          <SwitchRow checked={s.fulfilment.delivery} onChange={(v) => set({ fulfilment: { ...s.fulfilment, delivery: v } })} label="Delivery" hint="Your own riders deliver. You note the rider when the order goes out." />
+        </SettingsCard>
+
+        <SettingsCard title="Payments">
+          <SwitchRow checked={s.payments.online} onChange={(v) => set({ payments: { ...s.payments, online: v } })} label="Online payment" hint="UPI, cards and wallets through your payment gateway." />
+          <SwitchRow checked={s.payments.cod} onChange={(v) => set({ payments: { ...s.payments, cod: v } })} label="Cash on delivery / at pickup" hint="The customer pays the rider, or at the counter." />
+        </SettingsCard>
+
+        <SettingsCard title="Accepting orders">
+          <div className="space-y-3 py-2" role="radiogroup" aria-label="Accepting">
+            <ModeCard checked={s.acceptMode === 'manual'} onSelect={() => set({ acceptMode: 'manual' })} label="Manual" hint="Staff accept or reject each order on the Online orders screen. Not answered in time: the order is rejected and the customer refunded.">
+              <label className="mt-3 flex items-center gap-3 text-sm">
+                <span>Time to accept</span>
+                <select className="input h-10 w-auto" value={s.acceptTimeoutMin} onChange={(e) => set({ acceptTimeoutMin: Number(e.target.value) })} aria-label="Reject after minutes">
+                  {[...new Set([...ACCEPT_MINUTES, s.acceptTimeoutMin])].sort((a, b) => a - b).map((m) => (
+                    <option key={m} value={m}>
+                      {m} minutes
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </ModeCard>
+            <ModeCard checked={s.acceptMode === 'auto'} onSelect={() => set({ acceptMode: 'auto' })} label="Automatic" hint="Every order is accepted and billed as soon as it arrives, when its prices match the menu." />
           </div>
-        </section>
+        </SettingsCard>
+
+        <SettingsCard title="When an order is accepted, print" subtitle="By staff or automatically. Anything not printed here can be printed from the order card (Bill, KOT).">
+          <SwitchRow checked={s.printOnAccept.bill} onChange={(v) => set({ printOnAccept: { ...s.printOnAccept, bill: v } })} label="The bill" />
+          <SwitchRow checked={s.printOnAccept.kot} onChange={(v) => set({ printOnAccept: { ...s.printOnAccept, kot: v } })} label="Kitchen tickets (KOT)" hint="On the stations’ printers, as set in Settings › Kitchen." />
+        </SettingsCard>
         </>
         ) : (
         <>
@@ -355,6 +364,41 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
 }
 
 const CHANNEL_NAME: Record<SalesChannel, string> = { website: 'Website', app: 'App', swiggy: 'Swiggy', zomato: 'Zomato' };
+const CHANNEL_HINT: Record<SalesChannel, string> = {
+  website: 'Your own ordering website.',
+  app: 'Your own ordering app.',
+  swiggy: 'Through the order hub’s Swiggy link.',
+  zomato: 'Through the order hub’s Zomato link.',
+};
+/** The hub's reject-after choices (2–15 minutes, as onlineSettingsSchema allows). */
+const ACCEPT_MINUTES = [2, 3, 5, 7, 10, 15];
+
+/** A white rounded section, its rows divided by thin lines. */
+function SettingsCard({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+  return (
+    <section className="mb-4 rounded-2xl border border-border bg-card px-5 pb-2 pt-4" aria-label={title}>
+      <h3 className="text-lg font-semibold">{title}</h3>
+      {subtitle ? <p className="text-sm text-muted-foreground">{subtitle}</p> : null}
+      <div className="divide-y divide-border">{children}</div>
+    </section>
+  );
+}
+
+/** A selectable card with a radio; the chosen one is tinted and shows its extra controls. */
+function ModeCard({ checked, onSelect, label, hint, children }: { checked: boolean; onSelect: () => void; label: string; hint: string; children?: ReactNode }) {
+  return (
+    <div className={`rounded-xl border p-4 transition-colors ${checked ? 'border-primary bg-accent' : 'border-border'}`}>
+      <label className="flex cursor-pointer items-start gap-3">
+        <input type="radio" name="accept-mode" className="mt-1" checked={checked} onChange={onSelect} />
+        <span>
+          <span className="block font-semibold">{label}</span>
+          <span className="block text-sm text-muted-foreground">{hint}</span>
+        </span>
+      </label>
+      {checked && children ? <div className="pl-8">{children}</div> : null}
+    </div>
+  );
+}
 
 /** " · 12 dishes" / " · +15%" beside a channel's Menu sync button, when it is not "everything at the POS price". */
 function syncNote(c: ChannelSync): string {

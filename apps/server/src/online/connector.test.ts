@@ -164,6 +164,15 @@ describe('online connector', () => {
     await until(() => app.online.status().pendingActions === 0);
   });
 
+  it('says why it is not accepting: online orders off before a closed business day', async () => {
+    await app.online.stop();
+    db.prepare("UPDATE online_link SET hub_url = 'http://127.0.0.1:9', device_key = 'k', store_slug = 'spice', store_name = 'Spice' WHERE id = 1").run();
+    expect(app.online.status()).toMatchObject({ accepting: true, notAcceptingReason: null });
+    const settings = getConfig(db)['online.settings'];
+    db.prepare("UPDATE config SET value = ? WHERE key = 'online.settings'").run(JSON.stringify({ ...settings, enabled: false }));
+    expect(app.online.status()).toMatchObject({ accepting: false, notAcceptingReason: 'online-off' });
+  });
+
   it('the hub down never stops the server: publishing and sending fail quietly, are kept in lastError and retried', async () => {
     await app.online.stop();
     db.prepare("UPDATE online_link SET hub_url = 'http://127.0.0.1:9', device_key = 'k', store_slug = 'spice', store_name = 'Spice' WHERE id = 1").run();

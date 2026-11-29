@@ -219,6 +219,8 @@ export interface OnlineStatus {
   lastEventAt: string | null;
   /** Taking orders now (online on, paired, a business day open). */
   accepting: boolean;
+  /** Why not, when not accepting: online orders switched off, or no business day open (online on). */
+  notAcceptingReason?: 'online-off' | 'no-business-day' | null;
   pendingActions: number;
   menuVersion: number;
 }

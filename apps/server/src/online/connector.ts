@@ -103,6 +103,7 @@ export class OnlineConnector {
       lastError: this.lastError,
       lastEventAt: this.lastEventAt,
       accepting: this.accepting(),
+      notAcceptingReason: !this.settings().enabled ? 'online-off' : currentBusinessDate(this.o.db) === null ? 'no-business-day' : null,
       pendingActions: pending,
       menuVersion: link.menu_version,
     };
