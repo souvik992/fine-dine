@@ -1,6 +1,6 @@
 import type { FloorSnapshot, FloorTable, OutletConfig } from '@dinepos/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, Bike, ChartColumn, LayoutGrid, Map as MapIcon, MoonStar, Puzzle, ReceiptText, RefreshCw, Search, Settings, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
+import { Banknote, Bike, ChartColumn, LayoutGrid, Map as MapIcon, MoonStar, Puzzle, ReceiptText, RefreshCw, Search, Settings, ShoppingBag, SlidersHorizontal, ToggleRight, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ApiError } from '../api/client.js';
 import { useApp } from '../app-context.js';
@@ -15,6 +15,7 @@ import { findTable, moveFocus, STATE_META, stateCounts, tablesInArea, type Arrow
 import { BookingsButton } from '../bookings/BookingsButton.js';
 import { OnlineButton } from '../online/OnlineButton.js';
 import { StockButton } from '../stock/StockButton.js';
+import { MenuOnOffDialog } from '../menu/MenuOnOffDialog.js';
 import { BillsDialog } from './BillsDialog.js';
 import { CounterOrderDialog } from './CounterOrderDialog.js';
 import { CounterOrders } from './CounterOrders.js';
@@ -83,7 +84,7 @@ export function FloorScreen({
   const [seating, setSeating] = useState<FloorTable | null>(null);
   const [starting, setStarting] = useState<CounterType | null>(null);
   const [closingDay, setClosingDay] = useState(false);
-  const [panel, setPanel] = useState<'bills' | 'cash' | null>(null);
+  const [panel, setPanel] = useState<'bills' | 'cash' | 'menu' | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   const tileRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const searchBox = useRef<HTMLInputElement>(null);
@@ -186,6 +187,11 @@ export function FloorScreen({
       {can('cash.move', true) || can('drawer.open', true) ? (
         <button className="btn h-10" onClick={() => setPanel('cash')} title="Pay in, pay out, open drawer">
           <Banknote className="h-4 w-4" /> Cash
+        </button>
+      ) : null}
+      {can('menu.stock', true) ? (
+        <button className="btn h-10" onClick={() => setPanel('menu')} title="Switch dishes off or on for the POS, website, app, Swiggy and Zomato">
+          <ToggleRight className="h-4 w-4" /> Menu on/off
         </button>
       ) : null}
       {can('stock.manage') ? <StockButton onClick={onStock} /> : null}
@@ -460,6 +466,7 @@ export function FloorScreen({
       {closingDay && data ? <DayEndDialog floor={data} onClose={() => setClosingDay(false)} /> : null}
       {panel === 'bills' ? <BillsDialog onClose={() => setPanel(null)} /> : null}
       {panel === 'cash' ? <CashDialog onClose={() => setPanel(null)} /> : null}
+      {panel === 'menu' ? <MenuOnOffDialog onClose={() => setPanel(null)} /> : null}
       {starting ? <CounterOrderDialog initialType={starting} onClose={() => setStarting(null)} onOpened={onOpenOrder} /> : null}
       {seating ? <SeatDialog table={seating} onClose={() => setSeating(null)} onSeated={onOpenOrder} /> : null}
     </div>

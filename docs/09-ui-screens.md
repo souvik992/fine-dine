@@ -72,6 +72,9 @@ quantity instead of adding a second line (lines already sent to the kitchen are 
   (Active, Off, Not started, Ended, Used up); Add coupon / Edit.
 - Sold out (P2-11): right-click an item tile to mark it sold out or back on (`menu.stock`). Sold-out tiles stay
   visible, greyed, with a "Sold out" label; choosing one explains why.
+- Menu on/off (floor header and Online orders, `menu.stock`): a table of dishes (find, category, "only dishes switched
+  off") with a switch for **All** (sold out everywhere) and one per channel: POS, then the online channels switched on
+  (Website, App, Swiggy, Zomato). A dish off at the POS shows "Off at POS" on its tile and on the captain app.
 
 ### 3. Settle
 - Bill parts as tabs if split. Tender rows: Cash (with change calc), Card, UPI (shows QR), Due (customer

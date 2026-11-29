@@ -1,4 +1,4 @@
-import { formatINR, newId, type MenuItem, type MenuSnapshot, type OrderItemSnapshot, type OrderSnapshot, type OutletConfig } from '@dinepos/shared';
+import { formatINR, newId, sellsOn, type MenuItem, type MenuSnapshot, type OrderItemSnapshot, type OrderSnapshot, type OutletConfig } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRightLeft, Ban, Bike, DoorOpen, Flame, Merge, MonitorUp, MoveRight, Printer, ReceiptText, Search, Split, TriangleAlert, Wallet } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -175,6 +175,10 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
     if (!menu) return;
     if (!item.available) {
       setToast({ kind: 'error', text: `${item.name} is sold out.${can('menu.stock', true) ? ' Right-click it to put it back on.' : ''}` });
+      return;
+    }
+    if (!sellsOn(item, 'pos')) {
+      setToast({ kind: 'error', text: `${item.name} is switched off at the POS.${can('menu.stock', true) ? ' Switch it back on in Menu on/off.' : ''}` });
       return;
     }
     if (needsChoices(menu, item) || (forceSheet && hasChoices(menu, item))) setSheet({ item, qty });

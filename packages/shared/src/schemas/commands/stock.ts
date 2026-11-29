@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { gstinProblem } from '../../gstin.js';
 import { MAX_QTY_MILLI, STOCK_UNITS } from '../../stock.js';
+import { MENU_CHANNELS } from '../../menu-channels.js';
 import { ulidSchema } from '../envelope.js';
 
 const name = z.string().trim().min(1).max(80);
@@ -79,7 +80,8 @@ export const setRecipeSchema = z
   })
   .strict();
 
-export const setItemAvailabilitySchema = z.object({ itemId: ulidSchema, available: z.boolean() }).strict();
+/** Sold out / back on everywhere; with `channel`, off / on for that one channel only (menu on/off). */
+export const setItemAvailabilitySchema = z.object({ itemId: ulidSchema, available: z.boolean(), channel: z.enum(MENU_CHANNELS).optional() }).strict();
 
 export type UpsertStockItemPayload = z.infer<typeof upsertStockItemSchema>;
 export type AdjustStockPayload = z.infer<typeof adjustStockSchema>;

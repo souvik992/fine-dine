@@ -1,5 +1,5 @@
 import { addOrMerge, changeBy, firedByKot, hasChoices, needsChoices, orderView, visibleItems, type OrderView, type ViewItem } from '@dinepos/client';
-import { formatINR, newId, type MenuItem, type MenuSnapshot } from '@dinepos/shared';
+import { formatINR, newId, sellsOn, type MenuItem, type MenuSnapshot } from '@dinepos/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, Clock, DoorOpen, Minus, Plus, ReceiptText, Search, Send, ShoppingBasket, Trash2, TriangleAlert, Users, WifiOff } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -53,7 +53,7 @@ export function OrderScreen({ orderId, areaId, onBack, onAttention }: { orderId:
   };
   const tapItem = (item: MenuItem, viaPlus: boolean) => {
     if (!canEdit || !m) return;
-    if (!item.available) return sync.notify('error', `${item.name} is sold out.`);
+    if (!sellsOn(item, 'pos')) return sync.notify('error', item.available ? `${item.name} is switched off at the POS.` : `${item.name} is sold out.`);
     if (needsChoices(m, item) || (!viaPlus && hasChoices(m, item))) return setOptions(item);
     add(item, { variantId: null, addonIds: [], qty: 1, note: null, course });
   };
@@ -180,7 +180,7 @@ export function OrderScreen({ orderId, areaId, onBack, onAttention }: { orderId:
 
       <ul className="flex-1 divide-y divide-border" aria-label="Menu">
         {items.map((it) => (
-          <li key={it.id} className={`flex items-center gap-3 px-4 py-2.5 ${it.available ? '' : 'opacity-50'}`} data-item={it.name}>
+          <li key={it.id} className={`flex items-center gap-3 px-4 py-2.5 ${sellsOn(it, 'pos') ? '' : 'opacity-50'}`} data-item={it.name}>
             <button className="min-w-0 flex-1 text-left" onClick={() => tapItem(it, false)} disabled={!canEdit}>
               <span className="flex items-center gap-2 font-semibold">
                 <VegMark veg={it.veg} />
@@ -188,11 +188,11 @@ export function OrderScreen({ orderId, areaId, onBack, onAttention }: { orderId:
               </span>
               <span className="flex gap-2 text-sm text-muted-foreground">
                 <span className="tabular-nums">{it.variants.length ? `from ${formatINR(Math.min(...it.variants.map((v) => v.pricePaise)))}` : formatINR(it.pricePaise)}</span>
-                {!it.available ? <span className="font-bold uppercase text-danger">Sold out</span> : m && hasChoices(m, it) ? <span>· options</span> : null}
+                {!sellsOn(it, 'pos') ? <span className="font-bold uppercase text-danger">{it.available ? 'Off' : 'Sold out'}</span> : m && hasChoices(m, it) ? <span>· options</span> : null}
                 {inBasket.get(it.id) ? <span className="font-semibold text-primary">· {inBasket.get(it.id)} in basket</span> : null}
               </span>
             </button>
-            <button className="btn h-12 w-12 shrink-0 px-0" onClick={() => tapItem(it, true)} disabled={!canEdit || !it.available} aria-label={`Add ${it.name}`}>
+            <button className="btn h-12 w-12 shrink-0 px-0" onClick={() => tapItem(it, true)} disabled={!canEdit || !sellsOn(it, 'pos')} aria-label={`Add ${it.name}`}>
               <Plus className="h-6 w-6" />
             </button>
           </li>

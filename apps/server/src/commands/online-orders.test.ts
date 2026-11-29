@@ -94,6 +94,20 @@ describe('online orders', () => {
     expect(bcHalf.prices?.website).toBe(Math.round((bcHalf.price * 1.1) / 100) * 100); // +10%, to the rupee
   });
 
+  it('menu on/off: a dish off on a channel is published sold out there only; off at the POS it still sells and accepts online', () => {
+    h.run('SetConfig', { values: { 'online.settings': { ...settings, channels: { app: true, website: true, swiggy: true, zomato: true } } } });
+    h.run('SetItemAvailability', { itemId: S.dalMakhani, available: false, channel: 'swiggy' });
+    h.run('SetItemAvailability', { itemId: S.dalMakhani, available: false, channel: 'pos' });
+    h.run('SetItemAvailability', { itemId: BC, available: false, channel: 'website' });
+    const items = publishedMenu(h.db, getConfig(h.db)['online.settings'], getConfig(h.db)).body.items;
+    const dal = items.find((i) => i.id === S.dalMakhani)!;
+    expect(dal).toMatchObject({ available: true, channels: ['app', 'website', 'swiggy', 'zomato'], soldOutOn: ['swiggy'] }); // "pos" is not an online channel
+    expect(items.filter((i) => i.id.startsWith(`${BC}:`)).every((i) => i.soldOutOn?.join() === 'website')).toBe(true); // every size
+    expect(items.find((i) => i.id === S.butterNaan)?.soldOutOn).toBeUndefined();
+    const o = receive(hubOrder()); // a website order with the dal (off at the POS only)
+    expect(h.run('AcceptOnlineOrder', { onlineOrderId: o.id }).result).toBeTruthy();
+  });
+
   it('an order from a channel with its own prices is billed at those prices, so the bill is what the customer paid', () => {
     sync({ website: { pricing: 'custom', markupBp: 1500 } });
     const o = receive(hubOrder()); // priced the way the hub prices it: +15%

@@ -89,7 +89,7 @@ All writes: `POST /v1/commands`. All reads: `GET /v1/...`. Base URL `http://<mas
 | `ReprintKOT` / `ReprintBill` | kotId / billId | reprint | cfg | print job with DUPLICATE | yes |
 | `RetryPrintJobs` | jobIds (1-50, each `failed`, not yet sent again) | kot.fire | - | a new print job per id with the same bytes (no DUPLICATE: it never printed); audit `print.retry` | no |
 | `MarkKotReady` / `MarkKotServed` / `RecallKot` | kotId | kds.bump | | KOT timestamps only (no order version), `kot.status` | |
-| `SetItemAvailability` | itemId, available | menu.stock | | menu.changed | |
+| `SetItemAvailability` | itemId, available, channel? | menu.stock | | menu.changed | |
 | `OpenDrawer` | reason | drawer.open | cfg | ESC/POS drawer kick | yes |
 | `PayIn` / `PayOut` | amountPaise, reason | cash.move | yes | cash register lines | |
 | `DayEnd` | cashCountedPaise | dayend | yes | close business date, Z-report print | |
@@ -258,7 +258,7 @@ Quantities are integer thousandths of the material's unit (`qtyMilli`), costs in
 | `ImportRecipes` | importId, recipes[{ownerKind, ownerId, lines[{stockItemId, qtyMilli}]}] (≤ 2000) | stock.manage | Recipe bulk upload: all or none; each recipe named is replaced (audited `recipe.set`, reason "bulk upload"), the others stay |
 | `SetItemImage` | itemId, dataBase64 (JPG/PNG/WebP, ≤ 600 KB) | admin | Dish photo, stored once by its SHA-256; replaces the dish's photo |
 | `RemoveItemImage` | itemId | admin | Removes the dish's photo |
-| `SetItemAvailability` | itemId, available | menu.stock | Sold out / back on; `menu.changed`; no-op when unchanged |
+| `SetItemAvailability` | itemId, available, channel? (`pos`, `website`, `app`, `swiggy`, `zomato`) | menu.stock | Sold out / back on everywhere; with `channel`, off / on for that channel only (menu on/off, `menu_item_channel_off`); `menu.changed`; no-op when unchanged |
 | `ImportMenu` | importId, items[{name, category, pricePaise, taxRateBp, shortCode, veg, hsnSac}] (≤ 1000) | admin | All or nothing: name or code already on the menu / repeated → `VALIDATION` with `details.problems[{item, message}]`; categories matched ignoring case and spaces, missing ones created |
 
 `FireKOT` also posts `sale` movements for the fired lines' recipes (ADR-0003) and emits `stock.changed`.

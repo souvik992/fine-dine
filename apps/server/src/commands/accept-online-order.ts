@@ -72,7 +72,7 @@ export const acceptOnlineOrder = defineCommand({
     ctx.audit({ entity: 'order', entityId: orderId, action: 'order.open', after: { type: 'online', onlineOrderId: oo.id, number: oo.number } });
 
     // 2. Dishes at the channel price (the DinePOS price unless menu sync says otherwise), then the KOT.
-    const ictx = orderItemContext(db, reload(db, orderId));
+    const ictx = { ...orderItemContext(db, reload(db, orderId)), online: true };
     const insert = db.prepare(
       `INSERT INTO order_item (id, order_id, item_id, variant_id, name_snapshot, qty, unit_price_paise, tax_rate_bp, note, course, status, added_by, added_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

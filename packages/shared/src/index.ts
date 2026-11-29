@@ -5,6 +5,7 @@ export * from './bill-display.js';
 export * from './discovery.js';
 export * from './gstin.js';
 export * from './ids.js';
+export * from './menu-channels.js';
 export * from './menu-csv.js';
 export * from './menu-photo.js';
 export * from './recipe-csv.js';
