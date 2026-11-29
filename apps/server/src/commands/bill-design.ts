@@ -1,6 +1,6 @@
 // Bill appearance shared by PrintBill, the bill preview and PrintSampleBill (Settings › Bill design).
 import type { BillDocument, BillLogoBits } from '@dinepos/printing';
-import { base64ToBytes, calculateBill, financialYearAt, type OutletConfig } from '@dinepos/shared';
+import { base64ToBytes, calculateBill, billNoPattern, financialYearAt, type OutletConfig } from '@dinepos/shared';
 import { printedDateTime } from './billing-support.js';
 
 /** The outlet part of a bill document, from settings. */
@@ -38,7 +38,7 @@ export function sampleBillDocument(cfg: OutletConfig, now: Date, timeZone: strin
   const when = printedDateTime(now, timeZone);
   return {
     outlet: billOutlet(cfg),
-    billNo: `${cfg['bill.prefix']}/${financialYearAt(now, timeZone)}/SAMPLE`,
+    billNo: billNoPattern(cfg['bill.prefix'], financialYearAt(now, timeZone), 'SAMPLE', cfg['bill.numberFormat'].style),
     date: when.date,
     time: when.time,
     orderType: 'dine_in',

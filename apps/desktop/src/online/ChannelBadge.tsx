@@ -11,7 +11,7 @@ const LOOK: Record<Channel, { label: string; title: string; tile: string; text: 
 };
 
 /** The channel's mark: a rounded tile in its colour, drawn here (no image files) so it works offline. Our own lettering. */
-function ChannelLogo({ channel, px }: { channel: Channel; px: number }) {
+export function ChannelLogo({ channel, px }: { channel: Channel; px: number }) {
   return (
     <span className={`inline-flex shrink-0 items-center justify-center rounded-md ${LOOK[channel].tile}`} style={{ width: px, height: px }} aria-hidden="true">
       {channel === 'swiggy' ? (

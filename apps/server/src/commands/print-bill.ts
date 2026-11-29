@@ -119,7 +119,7 @@ export const printBill = defineCommand({
       const last = db.prepare('SELECT bill_no_text, revision FROM bill_document WHERE bill_id = ? ORDER BY revision DESC LIMIT 1').get(billId) as
         | { bill_no_text: string; revision: number }
         | undefined;
-      billNoText = last?.bill_no_text ?? formatBillNo(cfg['bill.prefix'], existing.fy, existing.bill_no);
+      billNoText = last?.bill_no_text ?? formatBillNo(cfg['bill.prefix'], existing.fy, existing.bill_no, cfg['bill.numberFormat']);
       revision = (last?.revision ?? 0) + 1;
       db.prepare(
         `UPDATE bill SET subtotal_paise = ?, discount_paise = ?, discount_reason = ?, service_charge_paise = ?, cgst_paise = ?,
@@ -130,7 +130,7 @@ export const printBill = defineCommand({
       billId = newId();
       const fy = financialYearAt(ctx.now, ctx.timeZone);
       const seq = nextCounter(db, `bill_no:${fy}`);
-      billNoText = formatBillNo(cfg['bill.prefix'], fy, seq);
+      billNoText = formatBillNo(cfg['bill.prefix'], fy, seq, cfg['bill.numberFormat']);
       revision = 1;
       db.prepare(
         `INSERT INTO bill (id, order_id, fy, bill_no, split_no, split_of, subtotal_paise, discount_paise, discount_reason,

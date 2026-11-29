@@ -43,7 +43,7 @@ Every state also has a text label and icon — colour is never the only signal.
 Keyboard map: type a code + Enter (`pt2`, `pt 2`, `2*pt`; an exact code wins, so `C65` works), Shift+Enter
 opens options for an item that has optional ones; in the sheet 1–9/0 toggle options, + / − quantity,
 [ / ] course, Enter adds, Esc cancels; Alt+↑/↓ pick a held line, + / − its quantity, Delete removes it;
-F8 sends all held items to the kitchen (the Order button, or Send to KDS when Settings › Kitchen › Kitchen display (KDS) is on); Esc clears the search, then returns to the floor. Seating a table opens its order.
+F8 sends all held items to the kitchen (the Order button, or Kitchen when Settings › Kitchen › Kitchen display (KDS) is on); Esc clears the search, then returns to the floor. Seating a table opens its order.
 Addon options follow the order they were entered in (menu admin), so hotkeys stay stable.
 Adding an item already waiting in the cart with the same size, add-ons, note and course raises that line's
 quantity instead of adding a second line (lines already sent to the kitchen are never changed). Cart changes and
@@ -56,7 +56,7 @@ quantity instead of adding a second line (lines already sent to the kitchen are 
 - Cart sections: Held (editable) and Fired (grouped by KOT, read-only; actions via context menu).
 - Item tap → modifier sheet: required variation, add-on groups with min/max, quick-note chips, free note,
   course selector.
-- Footer buttons: Order / Send to KDS (F8), Bill (F9; prints or reprints the bill), Settle (F10), More (discount, covers, captain,
+- Footer buttons: Order / Kitchen (F8), Bill (F9; prints or reprints the bill), Settle (F10), More (discount, covers, captain,
   customer, transfer items).
 - Conflict banner when the order changed elsewhere. Built in P2-07: a refused decision (print, settle, split, move,
   merge, move items, change a sent item) shows what was not done and who changed the table, how and when.
@@ -64,7 +64,7 @@ quantity instead of adding a second line (lines already sent to the kitchen are 
   table: its order joins this one), **Move items** (tick lines, pick an occupied table). Whole lines only.
 - After the KOT (P2-04): each sent line has a pencil button: "Keep" stepper (0 = cancel the line), reason chips or
   typed reason, "Not prepared yet" (ingredients back to stock); a manager PIN is asked when the role needs it.
-  Cancelled lines stay in their KOT, struck through. Each KOT group has "Reprint". When the bill is printed the
+  Cancelled lines stay in their KOT, struck through. Each KOT group is numbered within the order (KOT 1, KOT 2…) on a button that prints it again, with the time it was sent on the left ("Sent · 13:05") (the slip keeps its outlet-wide number). When the bill is printed the
   Bill button (F9) prints it again, a DUPLICATE with the same number.
 - Bill dialog (F9): **Discount** (% or ₹ with a reason) or **Coupon code** (as quickPOS: type the code, Apply or Enter;
   it shows what it takes off, or why it cannot be used, and the preview names it "Coupon CODE").

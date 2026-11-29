@@ -3,7 +3,7 @@ import { couponCodeSchema } from '../../coupons.js';
 import { menuSyncSchema, onlineSettingsSchema } from '../../online.js';
 import { z } from 'zod';
 import { gstinProblem } from '../../gstin.js';
-import { BILL_PREFIX_RE } from '../../numbering.js';
+import { BILL_NUMBER_STYLES, BILL_PREFIX_RE } from '../../numbering.js';
 import { billDisplaySchema, billLogoSchema } from '../../bill-display.js';
 import { ulidSchema } from '../envelope.js';
 import { tendersSchema } from './tenders.js';
@@ -99,6 +99,8 @@ export const configSchemas = {
   'outlet.fssai': z.string().trim().regex(/^\d{14}$/, 'FSSAI licence numbers have 14 digits').nullable(),
   'outlet.phone': z.string().trim().max(32).nullable(),
   'bill.prefix': z.string().trim().regex(BILL_PREFIX_RE, '1 to 3 capital letters or digits'),
+  /** How bill numbers are written: a preset style and the counter's digits (with the prefix, at most 16 characters). */
+  'bill.numberFormat': z.object({ style: z.enum(BILL_NUMBER_STYLES), digits: z.number().int().min(4).max(8) }).strict(),
   'bill.footerLines': z.array(text(48)).max(3),
   'bill.roundOffStep': z.union([z.literal(0), z.literal(50), z.literal(100)]),
   'bill.roundOffTie': z.enum(['up', 'down']),
@@ -112,7 +114,7 @@ export const configSchemas = {
   /** P4-02: a kitchen ticket turns amber, then red, after this many minutes without being bumped. */
   'kds.amberMin': z.number().int().min(1).max(120),
   'kds.redMin': z.number().int().min(2).max(240),
-  /** The outlet uses kitchen screens: the order screen says "Send to KDS" (else "Print KOT"). Stations still say which have a screen. */
+  /** The outlet uses kitchen screens: the order screen says "Kitchen" (else "Print KOT"). Stations still say which have a screen. */
   'kds.enabled': z.boolean(),
   /** With kitchen screens on: also print paper KOTs at stations that have a screen (stations without one always print). */
   'kds.printPaper': z.boolean(),

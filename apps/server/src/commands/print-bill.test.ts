@@ -78,6 +78,17 @@ describe('PrintBill', () => {
     expect((o.run('PrintBill', second, {}).result as PrintResult).billNo).toBe('B/26-27/000002');
   });
 
+  it('bill number format: new bills use it and the count carries on; bills already printed keep their number', () => {
+    const first = print();
+    expect(first.billNo).toBe('B/26-27/000001');
+    h.run('SetConfig', { values: { 'bill.prefix': 'INV', 'bill.numberFormat': { style: 'dash', digits: 5 } } });
+    const second = o.open(S.t2).order!.id;
+    o.run('AddItems', second, { items: [line(S.dalMakhani)] });
+    o.run('FireKOT', second, { all: true });
+    expect((o.run('PrintBill', second, {}).result as PrintResult).billNo).toBe('INV-2627-00002');
+    expect(h.run('ReprintBill', { billId: first.billId }).result).toMatchObject({ billNo: 'B/26-27/000001' }); // printed again: same number
+  });
+
   it('marks the order billed and the table BILL_PRINTED', () => {
     const res = o.run('PrintBill', orderId, {});
     expect(res.order).toMatchObject({ state: 'billed', billPrintedAt: '2026-11-02T08:00:00.000Z', bills: [{ billNo: 1, billNoText: 'B/26-27/000001', state: 'printed' }] });

@@ -1,6 +1,6 @@
 import { formatINR, newId, sellsOn, type MenuItem, type MenuSnapshot, type OrderItemSnapshot, type OrderSnapshot, type OutletConfig } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRightLeft, Ban, Bike, DoorOpen, Flame, Merge, MonitorUp, MoveRight, Printer, ReceiptText, Search, Split, TriangleAlert, Wallet } from 'lucide-react';
+import { ArrowLeft, ArrowRightLeft, Ban, Bike, DoorOpen, Flame, Merge, MoveRight, Printer, ReceiptText, Search, Split, TriangleAlert, Wallet } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useScreen } from '../components/use-screen.js';
 import { ApiError } from '../api/client.js';
@@ -11,7 +11,7 @@ import { elapsedMinutes, formatElapsed } from '../floor/floor-model.js';
 import { isCounterOrder, orderTitle } from '../floor/counter-model.js';
 import { CaptainPicker } from './CaptainPicker.js';
 import { Cart } from './Cart.js';
-import { hasChoices, needsChoices, resolveQuickEntry, visibleItems } from './menu-model.js';
+import { firedByKot, hasChoices, needsChoices, resolveQuickEntry, visibleItems } from './menu-model.js';
 import { FiredItemDialog } from './FiredItemDialog.js';
 import { ModifierSheet, type SheetResult } from './ModifierSheet.js';
 import { addOrMerge, changeBy, type LineCommand } from './order-lines.js';
@@ -44,7 +44,7 @@ interface Toast {
 }
 
 /**
- * Order / billing screen (docs/09 §2). Keyboard: type a code + Enter (Shift+Enter for options), F8 Order / Send to KDS,
+ * Order / billing screen (docs/09 §2). Keyboard: type a code + Enter (Shift+Enter for options), F8 Order / Kitchen,
  * Alt+↑/↓ pick a held line, + / − its quantity, Delete removes it, Esc clears the search or goes back.
  */
 export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: () => void }) {
@@ -108,8 +108,9 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
     );
   };
   const reprintKot = (kotId: string, kotNo: number) => {
+    const seq = order ? firedByKot(order.items, order.kots).find((k) => k.kotId === kotId)?.seq : undefined;
     void api.command('ReprintKOT', { kotId }).then(
-      () => setToast({ kind: 'ok', text: `KOT ${String(kotNo).padStart(4, '0')} printed again (DUPLICATE).` }),
+      () => setToast({ kind: 'ok', text: `KOT ${seq ?? String(kotNo).padStart(4, '0')} printed again (DUPLICATE).` }),
       (e: unknown) => setToast({ kind: 'error', text: e instanceof ApiError ? e.message : 'Could not reprint. Try again.' }),
     );
   };
@@ -448,7 +449,7 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
             <button className="btn btn-primary h-12 whitespace-normal px-2 leading-tight" onClick={fire} disabled={held.length === 0} data-testid="send-kitchen">
               {configQuery.data?.['kds.enabled'] ? (
                 <>
-                  <MonitorUp className="h-4 w-4" /> Send to KDS
+                  <Flame className="h-4 w-4" /> Kitchen
                 </>
               ) : (
                 <>

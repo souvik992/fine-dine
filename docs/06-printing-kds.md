@@ -138,7 +138,7 @@ assert on the text preview, not raw bytes.
 - Settings › Kitchen › **Kitchen display (KDS)** switch at the top (`kds.enabled`, off by default). Off: the order
   screen's F8 button says **Order** (the KOT prints at the stations' printers), then **Bill** and **Settle** as usual;
   the kitchen-screen setup (a station's "Has a kitchen screen", where to open the screens, amber/red times, paper
-  option) is hidden. On: the F8 button says **Send to KDS** and that setup shows. **Also print paper KOTs at stations with a screen**
+  option) is hidden. On: the F8 button says **Kitchen** and that setup shows. **Also print paper KOTs at stations with a screen**
   (`kds.printPaper`, on by default): off, a new ticket at a station with a screen is not printed (Reprint KOT still
   prints it); stations without a screen always print.
 - PWA at `/kds?station=<id>`; subscribes to `station:<id>`.

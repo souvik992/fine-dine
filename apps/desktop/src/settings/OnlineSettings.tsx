@@ -4,6 +4,7 @@ import { Link2, Plus, SlidersHorizontal, Trash2, Unlink } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../api/client.js';
 import { useApp } from '../app-context.js';
+import { ChannelLogo } from '../online/ChannelBadge.js';
 import { ErrorText, Field, SectionHeader, SwitchRow, useSave } from './common.js';
 import { MenuSyncDialog } from './MenuSyncDialog.js';
 import { StoreLocationMap } from './StoreLocationMap.js';
@@ -139,7 +140,7 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
         <SettingsCard title="Channels">
           {/* P6-06: Swiggy / Zomato through UrbanPiper on the order hub (the hub admin links the outlet there) */}
           {(['website', 'app', 'swiggy', 'zomato'] as const).map((c) => (
-            <SwitchRow key={c} checked={s.channels[c]} onChange={(v) => set({ channels: { ...s.channels, [c]: v } })} label={CHANNEL_NAME[c]} hint={CHANNEL_HINT[c]}>
+            <SwitchRow key={c} checked={s.channels[c]} onChange={(v) => set({ channels: { ...s.channels, [c]: v } })} label={CHANNEL_NAME[c]} hint={CHANNEL_HINT[c]} icon={<ChannelLogo channel={c} px={36} />}>
               <button type="button" className="btn h-8 px-2 text-xs" onClick={() => setSyncing(c)} title="Menu sync: which dishes this channel lists, and its prices" aria-label={`Menu sync for ${CHANNEL_NAME[c]}`}>
                 <SlidersHorizontal className="h-3.5 w-3.5" /> Menu sync{syncNote(config.data['online.menuSync'][c])}
               </button>
@@ -316,27 +317,27 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
               const setSlots = (next: typeof slots) => setSvc({ hours: { ...svc.hours, [key]: next } });
               return (
                 <tr key={d}>
-                  <td className="w-28 py-1 font-semibold">{name}</td>
+                  <td className="w-28 py-1.5 font-semibold">{name}</td>
                   {slots.map((sl, i) => (
-                    <td key={i} className="whitespace-nowrap py-1 pr-3">
-                      <input type="time" className="input h-9 w-36" value={sl.open} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, open: e.target.value } : x)))} aria-label={`${name} opens ${i + 1}`} />
+                    <td key={i} className="whitespace-nowrap py-1.5 pr-3">
+                      <input type="time" className="input h-11 w-36" value={sl.open} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, open: e.target.value } : x)))} aria-label={`${name} opens ${i + 1}`} />
                       <span className="px-1">–</span>
-                      <input type="time" className="input h-9 w-36" value={sl.close} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, close: e.target.value } : x)))} aria-label={`${name} closes ${i + 1}`} />
+                      <input type="time" className="input h-11 w-36" value={sl.close} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, close: e.target.value } : x)))} aria-label={`${name} closes ${i + 1}`} />
                     </td>
                   ))}
-                  <td className="py-1">
+                  <td className="py-1.5">
                     <div className="flex gap-2">
                     {slots.length < 2 ? (
-                      <button type="button" className="btn h-8 px-2 text-xs" onClick={() => setSlots([...slots, { open: '19:00', close: '23:00' }])}>
+                      <button type="button" className="btn h-11 px-4 text-sm font-semibold" onClick={() => setSlots([...slots, { open: '19:00', close: '23:00' }])}>
                         + second time
                       </button>
                     ) : null}
                     {slots.length > 0 ? (
-                      <button type="button" className="btn h-8 px-2 text-xs" onClick={() => setSlots(slots.slice(0, -1))}>
+                      <button type="button" className="btn h-11 px-4 text-sm font-semibold" onClick={() => setSlots(slots.slice(0, -1))}>
                         {slots.length === 1 ? 'Closed' : 'Remove'}
                       </button>
                     ) : (
-                      <button type="button" className="btn h-8 px-2 text-xs" onClick={() => setSlots([{ open: '12:00', close: '23:00' }])}>
+                      <button type="button" className="btn h-11 px-4 text-sm font-semibold" onClick={() => setSlots([{ open: '12:00', close: '23:00' }])}>
                         Open this day
                       </button>
                     )}
