@@ -15,7 +15,7 @@ interface UserRow {
 }
 
 /** People who can still manage staff (users.manage without a PIN) if `change` is applied. */
-function managersAfter(db: Db, change: { id: string; roleId: string; active: boolean }): number {
+export function managersAfter(db: Db, change: { id: string; roleId: string; active: boolean }): number {
   const rows = db
     .prepare(
       `SELECT u.id, u.role_id, u.active FROM app_user u

@@ -60,6 +60,8 @@ export interface LicenceStatus {
   /** Last day of the grace period. */
   graceEndsAt?: string;
   seats?: LicenceSeats;
+  /** The Free plan (key feature `plan:free`, PosiNext Cloud 2026-11-29): what the paid plans add is refused (plan.ts). */
+  plan?: 'free' | 'full';
   hardwareId: string;
 }
 
@@ -132,14 +134,15 @@ export function licenceStatus(verified: Verified | null, now: Date, hardwareId: 
   const p = verified.payload;
   const expires = Date.parse(p.expiresAt);
   const daysLeft = Math.ceil((expires - now.getTime()) / DAY);
-  const base = { licensee: p.licensee, expiresAt: p.expiresAt, daysLeft, seats: p.seats, hardwareId };
+  const plan: 'free' | 'full' = Array.isArray(p.features) && p.features.includes('plan:free') ? 'free' : 'full';
+  const base = { licensee: p.licensee, expiresAt: p.expiresAt, daysLeft, seats: p.seats, plan, hardwareId };
   if (now.getTime() < expires) {
     const trial = Array.isArray(p.features) && p.features.includes('trial');
     const left = `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`;
     if (daysLeft <= (trial ? TRIAL_WARN_DAYS : WARN_DAYS)) {
       return { ...base, state: 'expiring', canOpenDay: true, message: trial ? `The free trial ends on ${dateText(p.expiresAt)} (${left}). Choose a plan in your DinePOS account to keep billing.` : `The licence ends on ${dateText(p.expiresAt)} (${left}). Renew it in time.` };
     }
-    return { ...base, state: 'ok', canOpenDay: true, message: trial ? `Free trial until ${dateText(p.expiresAt)} (${left}).` : `Licensed to ${p.licensee} until ${dateText(p.expiresAt)}.` };
+    return { ...base, state: 'ok', canOpenDay: true, message: trial ? `Free trial until ${dateText(p.expiresAt)} (${left}).` : plan === 'free' ? `Free plan for ${p.licensee}: one PC, renewed by itself while linked to PosiNext Cloud.` : `Licensed to ${p.licensee} until ${dateText(p.expiresAt)}.` };
   }
   const graceEnds = new Date(expires + GRACE_DAYS * DAY).toISOString();
   if (now.getTime() < Date.parse(graceEnds)) {

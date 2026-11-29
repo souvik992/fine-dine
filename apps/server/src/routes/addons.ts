@@ -10,6 +10,10 @@ import type { Authenticator } from '../auth/authenticate.js';
 import { PosError } from '../core/errors.js';
 import type { RightsPolicy } from '../core/rights.js';
 import type { Db } from '../db/connection.js';
+import { planRequired, storedPlan } from '../licence/plan.js';
+
+/** Add-ons are not in the Free plan (like Zoho POS's Free); Table QR is the QR menu. Their pages and calls are refused. */
+const freeRefusal = (db: Db, id: string) => { if (storedPlan(db) === 'free') throw planRequired(id === 'tableqr' ? 'tableqr' : 'addons'); };
 
 /** Guest pages: own files only; they call only their own server (no inline scripts, no other sites). */
 export const GUEST_CSP = [
@@ -108,8 +112,8 @@ export function addonRoutes(app: FastifyInstance, deps: AddonRouteDeps): void {
     for (const r of a.routes) mount(app, a, r, deps, limiter);
     // guest pages
     for (const [urlPath, s] of a.statics) {
-      app.get(`/a/${id}/${urlPath}`, (_req, reply) => send(reply, a, s.file, s.type));
-      if (urlPath === 'index.html') app.get(`/a/${id}/`, (_req, reply) => send(reply, a, s.file, s.type));
+      app.get(`/a/${id}/${urlPath}`, (_req, reply) => { freeRefusal(deps.db, id); return send(reply, a, s.file, s.type); });
+      if (urlPath === 'index.html') app.get(`/a/${id}/`, (_req, reply) => { freeRefusal(deps.db, id); return send(reply, a, s.file, s.type); });
     }
   }
 }
@@ -117,6 +121,7 @@ export function addonRoutes(app: FastifyInstance, deps: AddonRouteDeps): void {
 function mount(app: FastifyInstance, a: LoadedAddon, r: AddonRoute, deps: AddonRouteDeps, limiter: RateLimiter): void {
   const url = r.access === 'staff' ? `/v1/addons/${a.manifest.id}${r.path}` : `/a/${a.manifest.id}/api${r.path}`;
   const handler = async (req: FastifyRequest, reply: FastifyReply) => {
+    freeRefusal(deps.db, a.manifest.id);
     const relayed = relayedAddress(req.headers[RELAY_HEADER], deps.relaySecret);
     const ip = relayed ?? req.ip;
     if (r.access === 'guest' && !limiter.take(`${a.manifest.id}:${relayed ? 'hub:' : ''}${ip}`)) throw new PosError('RATE_LIMITED', 'Too many requests. Please wait a moment.');

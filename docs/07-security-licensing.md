@@ -75,6 +75,7 @@ active person must be able to manage staff; changing a PIN, role or active flag 
 
 ## Licence (owner's keygen)
 - Key = signed payload `{outletId, hardwareId, expiresAt, seats: {terminals, captains, kds}, features}`
+- Feature `plan:free` (PosiNext Cloud's Free plan, 2026-11-29): `apps/server/src/licence/plan.ts` refuses what the paid plans add (purchases, recipes, more kitchen stations, a second staff manager, WhatsApp bills, add-ons); the cloud signs Free keys with 1 terminal, 0 captains and 0 KDS
   signed with your Ed25519 private key; the app ships only the public key.
 - `hardwareId` = hash of stable machine identifiers (e.g. Windows MachineGuid + system disk serial).
   Reinstall on the same machine → same hardwareId → key still valid.

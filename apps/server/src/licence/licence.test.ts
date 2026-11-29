@@ -10,6 +10,7 @@ import { licenceGateFor } from './from-env.js';
 import { createLicenceGate, unenforcedGate } from './gate.js';
 import { formatHardwareId } from './hardware.js';
 import { licenceStatus, parseKey, verifyKey, type LicencePayload } from './licence.js';
+import { storedPlan } from './plan.js';
 
 // P2-09: a key signed by the vendor for this PC; warning, grace, then no new business date; seats at pairing.
 const DAY = 86_400_000;
@@ -165,6 +166,32 @@ describe('licence in the server', () => {
     const g = gate();
     expect(g.status(h.db, at(40)).state).toBe('expired');
     expect(g.status(h.db, at(1)).state).toBe('expired'); // the PC clock was set back
+  });
+
+  it('the Free plan (plan:free) refuses what the paid plans add; billing, tables and other keys are untouched', () => {
+    h.useLicence(gate());
+    install(issue({ seats: { terminals: 1, captains: 0, kds: 0 }, features: ['plan:free'] }));
+    const st = gate().status(h.db, TEST_NOW());
+    expect([st.state, st.plan]).toEqual(['ok', 'free']);
+    expect(st.message).toMatch(/Free plan/);
+    expect(storedPlan(h.db)).toBe('free'); // the bill's WhatsApp QR and add-on pages are off
+    const refused = (type: string, payload: unknown) => {
+      const err = h.fail(type, payload, 'LICENSE');
+      expect(err.details).toMatchObject({ plan: 'free' });
+      return err.message;
+    };
+    expect(refused('RecordPurchase', { id: newId(), supplierName: 'Dairy', lines: [{ stockItemId: newId(), qtyMilli: 1000, unitCostPaise: 5000 }] })).toMatch(/Purchases is not in the Free plan/);
+    refused('SetRecipe', { ownerKind: 'item', ownerId: S.dalMakhani, lines: [] });
+    refused('UpsertStation', { id: newId(), name: 'Grill' }); // the outlet has its stations already
+    h.run('UpsertStation', { id: S.kitchen, name: 'Main kitchen' }); // changing one it has is fine
+    refused('UpsertUser', { id: newId(), name: 'Second Owner', roleId: '01JR0000000000000000000001', pin: '8642' });
+    h.run('UpsertUser', { id: newId(), name: 'New Cashier', roleId: '01JR0000000000000000000003', pin: '8643' }); // staff are not limited
+    expect(o.open(S.t1).order).toBeDefined(); // tables and billing go on
+
+    // a paid key: everything again
+    install(issue({ expiresAt: at(400).toISOString() }));
+    expect(gate().status(h.db, TEST_NOW()).plan).toBe('full');
+    h.run('UpsertStation', { id: newId(), name: 'Grill' });
   });
 
   it('seats at pairing: the master PC is one terminal; a revoked device frees its seat', () => {

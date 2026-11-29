@@ -11,6 +11,7 @@ import type { BillDocument } from '@dinepos/printing';
 import type { Db } from '../db/connection.js';
 import { linkRow } from '../online/online-support.js';
 import { syncStream } from '../sync/sync-support.js';
+import { storedPlan } from '../licence/plan.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32: no I, O, 0 or 1
 
@@ -30,6 +31,7 @@ export function cloudLink(db: Db): { url: string; key: string } | null {
 
 /** What the bill's QR opens, or null when the outlet is not linked with the cloud. */
 export function whatsappQrUrl(db: Db, billId: string): string | null {
+  if (storedPlan(db) === 'free') return null; // bills on WhatsApp are not in the Free plan
   const link = cloudLink(db);
   return link ? `${link.url}/wa/bill/${shareCode(db, billId)}` : null;
 }

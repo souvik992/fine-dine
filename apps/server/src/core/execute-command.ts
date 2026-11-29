@@ -12,6 +12,7 @@ import type { Actor, AuditEntry, CommandContext, PendingEvent, PendingOutbox, Pe
 import { PosError } from './errors.js';
 import type { EventBus, PrintWaker, PublishedEvent } from './events.js';
 import type { RightsPolicy } from './rights.js';
+import { planRefusal } from '../licence/plan.js';
 
 export interface ExecuteDeps {
   db: Db;
@@ -127,6 +128,12 @@ function runInTransaction(
   if (handler.right) {
     const verdict = deps.rights.check({ db, actor, right: handler.right, commandType: handler.type });
     if (verdict?.approvedBy) approvedBy = verdict.approvedBy;
+  }
+
+  // 4b. The Free plan (licence/plan.ts): what the paid plans add is refused.
+  if (deps.licence?.enforced && deps.licence.status(db, now).plan === 'free') {
+    const refusal = planRefusal(db, handler.type, payload);
+    if (refusal) throw refusal;
   }
 
   // 5. Apply.

@@ -8,6 +8,7 @@ import { requireRight } from '../auth/require-right.js';
 import { PosError } from '../core/errors.js';
 import type { Db } from '../db/connection.js';
 import { cloudLink, hubBill, shareCode } from '../cloud/whatsapp-bill.js';
+import { planRequired, storedPlan } from '../licence/plan.js';
 
 const sendBody = z.object({ mobile: z.string().trim().min(1).max(20) }).strict();
 
@@ -47,12 +48,13 @@ export function whatsappRoutes(app: FastifyInstance, deps: { db: Db; now: () => 
   app.get('/v1/whatsapp', async (req, reply) => {
     requireRight(db, req, 'bill.settle', now());
     let bills = false;
-    if (cloudLink(db)) bills = (await callHub<{ bills?: boolean }>('/v1/pos/whatsapp', { method: 'GET' }).catch(() => null))?.bills === true;
+    if (cloudLink(db) && storedPlan(db) !== 'free') bills = (await callHub<{ bills?: boolean }>('/v1/pos/whatsapp', { method: 'GET' }).catch(() => null))?.bills === true;
     return reply.header('cache-control', 'no-store').send({ linked: cloudLink(db) !== null, bills });
   });
 
   app.post<{ Params: { billId: string } }>('/v1/bills/:billId/whatsapp', async (req) => {
     requireRight(db, req, 'bill.settle', now());
+    if (storedPlan(db) === 'free') throw planRequired('whatsapp');
     const p = sendBody.safeParse(req.body);
     const mobile = p.success ? indianMobile(p.data.mobile) : null;
     if (!mobile) throw new PosError('VALIDATION', "Enter the guest's 10-digit mobile number.");
