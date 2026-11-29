@@ -21,7 +21,7 @@ Every state also has a text label and icon — colour is never the only signal.
 ## Desktop app (Electron)
 ### 1. Floor (built in P1-08: area tabs, table search, health dots, clock, tiles, seat dialog, arrow keys)
 - Top bar: area tabs, search table (type `T7` + Enter), **+ Takeaway** and **+ Delivery** (at the right end of the top bar, on the same line as the modules; start a counter order; the strip of open ones shows above the tables only while any is open), clock, sync/print health dots.
-- Layout / Grid / List switch (icons, remembered per terminal; List is one table a line): Layout shows tables where they were placed in Settings ›
+- Layout / Grid switch (icons, remembered per terminal; the List view was removed 2026-11-26): Layout shows tables where they were placed in Settings ›
   Floor & tables; areas without a saved layout fall back to the grid.
 - Tile: label, covers, elapsed min, amount, captain initials, state label.
 - Kitchen status on the tile (and on the captain's tables): **Cooking n · m min** (plain, then amber / red at the
@@ -43,7 +43,7 @@ Every state also has a text label and icon — colour is never the only signal.
 Keyboard map: type a code + Enter (`pt2`, `pt 2`, `2*pt`; an exact code wins, so `C65` works), Shift+Enter
 opens options for an item that has optional ones; in the sheet 1–9/0 toggle options, + / − quantity,
 [ / ] course, Enter adds, Esc cancels; Alt+↑/↓ pick a held line, + / − its quantity, Delete removes it;
-F8 sends all held items to the kitchen (the KOT button, or Send to KDS when the outlet uses kitchen screens); Esc clears the search, then returns to the floor. Seating a table opens its order.
+F8 sends all held items to the kitchen (the Order button, or Send to KDS when Settings › Kitchen › Kitchen display (KDS) is on); Esc clears the search, then returns to the floor. Seating a table opens its order.
 Addon options follow the order they were entered in (menu admin), so hotkeys stay stable.
 Adding an item already waiting in the cart with the same size, add-ons, note and course raises that line's
 quantity instead of adding a second line (lines already sent to the kitchen are never changed). Cart changes and
@@ -56,7 +56,7 @@ quantity instead of adding a second line (lines already sent to the kitchen are 
 - Cart sections: Held (editable) and Fired (grouped by KOT, read-only; actions via context menu).
 - Item tap → modifier sheet: required variation, add-on groups with min/max, quick-note chips, free note,
   course selector.
-- Footer buttons: KOT / Send to KDS (F8), Bill (F9; prints or reprints the bill), Settle (F10), More (discount, covers, captain,
+- Footer buttons: Order / Send to KDS (F8), Bill (F9; prints or reprints the bill), Settle (F10), More (discount, covers, captain,
   customer, transfer items).
 - Conflict banner when the order changed elsewhere. Built in P2-07: a refused decision (print, settle, split, move,
   merge, move items, change a sent item) shows what was not done and who changed the table, how and when.
@@ -116,8 +116,9 @@ Sections are shown by right; every save is a command, so it is audited and other
   groups, active), categories (station, sort), add-on groups (min/max, options), **Bulk upload** (CSV template,
   row-by-row check against the file and the menu, then `ImportMenu`, all or nothing). Saved variants and options can
   be deactivated but not removed, so old orders keep their meaning.
-- **Kitchen** (admin): stations with their printers and kitchen screen; **Use kitchen screens (KDS)** and **Also print
-  paper KOTs**; where to open the kitchen screens and their amber / red times.
+- **Kitchen** (admin): a **Kitchen display (KDS)** switch at the top (off by default), stations with their printers;
+  only when KDS is on: each station's kitchen screen, **Also print paper KOTs**, where to open the kitchen screens and
+  their amber / red times.
 - **Printers** (admin, quickPOS printer setup): USB printers plugged into the main PC (Use for bills / Set up with
   options); every printer with its connection, paper, what it prints and live status, **Test print**, **Retry failed**,
   **Turn off / on**, **Edit**, **Remove**; **Add printer** in steps (USB, Wi-Fi with Find printers, Bluetooth COM port,
@@ -171,7 +172,10 @@ The button shows how many materials are low or need a count. Tabs:
   each with **Menu sync** (as quickPOS: all dishes / all except / only; prices same as the POS, or a percentage with
   prices per dish or size; Save, and Save and sync now), pickup/delivery, pay online / cash, and **When an order is
   accepted, print** the bill and / or the KOT (what is not printed shows **Print bill** / **Print KOT** on the order
-  card, `PrintOnlineOrder`).
+  card, `PrintOnlineOrder`). Laid out as quickPOS's settings (product owner 2026-11-29): white rounded section cards
+  (Online orders, Channels, Order types, Payments, Accepting orders, When an order is accepted, print), each row a
+  name and one-line explanation with an on/off switch on the right; Accepting orders is two radio cards, Manual (with
+  "Time to accept" 2–15 minutes, tinted when chosen) and Automatic.
 - Settings › Serviceability (as quickPOS): GST on charges, pickup minimum and time, packaging charge, the store's
   location (search as you type, Enter for a wider search, paste coordinates or a map link → Use this point, click the
   map or drag the pin; the address is filled in), up to six delivery bands (km, charge, minimum, free above, time),

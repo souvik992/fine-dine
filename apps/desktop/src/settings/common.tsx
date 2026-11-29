@@ -113,6 +113,29 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
   );
 }
 
+export /** Label and hint on the left, an on/off switch on the right (any extra controls sit before the switch). */
+function SwitchRow({ checked, onChange, label, hint, children }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; children?: ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{label}</p>
+        {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+      </div>
+      {children}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${checked ? 'bg-primary' : 'bg-border'}`}
+      >
+        <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
+      </button>
+    </div>
+  );
+}
+
 export function ErrorText({ error }: { error: string | null }) {
   return error ? (
     <p role="alert" className="mt-3 text-sm font-semibold text-danger">

@@ -44,7 +44,7 @@ interface Toast {
 }
 
 /**
- * Order / billing screen (docs/09 §2). Keyboard: type a code + Enter (Shift+Enter for options), F8 KOT / Send to KDS,
+ * Order / billing screen (docs/09 §2). Keyboard: type a code + Enter (Shift+Enter for options), F8 Order / Send to KDS,
  * Alt+↑/↓ pick a held line, + / − its quantity, Delete removes it, Esc clears the search or goes back.
  */
 export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: () => void }) {
@@ -440,7 +440,7 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
             onReprintKot={reprintKot}
           />
           <div className={`grid w-full grid-cols-3 gap-2 border-t border-border bg-card p-3 ${compact ? '' : 'border-l'}`}>
-            {/* Settings › Kitchen › "Use kitchen screens": new items go to the screens, else a paper KOT */}
+            {/* Settings › Kitchen › "Kitchen display (KDS)": on, new items go to the screens; off (default), Order prints the KOT */}
             <button className="btn btn-primary h-12 whitespace-normal px-2 leading-tight" onClick={fire} disabled={held.length === 0} data-testid="send-kitchen">
               {configQuery.data?.['kds.enabled'] ? (
                 <>
@@ -448,7 +448,7 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
                 </>
               ) : (
                 <>
-                  <Flame className="h-4 w-4" /> KOT
+                  <Flame className="h-4 w-4" /> Order
                 </>
               )}{' '}
               <kbd className="text-xs opacity-80">F8</kbd>

@@ -4,21 +4,39 @@ import { ChefHat, MonitorPlay, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../app-context.js';
 import { Modal } from '../components/Modal.js';
-import { DialogButtons, Empty, ErrorText, Field, SectionHeader, Toggle, useCatalog, useSave, type AdminCatalog } from './common.js';
+import { DialogButtons, Empty, ErrorText, Field, SectionHeader, SwitchRow, Toggle, useCatalog, useSave, type AdminCatalog } from './common.js';
 
 type Station = AdminCatalog['stations'][number];
 type PrinterRow = AdminCatalog['printers'][number];
 
 /** Settings › Kitchen (docs/06): stations receive KOTs and print them on their printers (set up in Settings › Printers); kitchen screens. */
 export function KitchenSettings() {
+  const { api } = useApp();
   const catalog = useCatalog();
+  const config = useQuery({ queryKey: ['config'], queryFn: () => api.get<OutletConfig>('/v1/config') });
+  const { save, error } = useSave();
   const [station, setStation] = useState<Station | 'new' | null>(null);
-  if (!catalog.data) return <p className="text-muted-foreground">Loading…</p>;
+  if (!catalog.data || !config.data) return <p className="text-muted-foreground">Loading…</p>;
+  const kds = config.data['kds.enabled'];
   const { stations, printers } = catalog.data;
   const nameOf = (id: string) => printers.find((p) => p.id === id)?.name ?? '?';
 
   return (
     <div className="max-w-4xl">
+      {/* Off by default: the order screen says Order (paper KOTs at the stations), then Bill and Settle */}
+      <section className="mb-8 rounded-2xl border border-border bg-card px-5 py-2" aria-label="Kitchen screen use">
+        <SwitchRow
+          checked={kds}
+          onChange={(on) => void save('SetConfig', { values: { 'kds.enabled': on } })}
+          label="Kitchen display (KDS)"
+          hint={
+            kds
+              ? 'On: the order screen says Send to KDS; tickets show on the kitchen screens set up below.'
+              : 'Off: the order screen says Order and the KOT prints at the stations’ printers, then Bill and Settle.'
+          }
+        />
+        <ErrorText error={error} />
+      </section>
       <SectionHeader
         title="Kitchen stations"
         subtitle="Each category (or item) belongs to a station; its KOTs print on the station's printers. Printers are set up in Settings › Printers."
@@ -38,7 +56,7 @@ export function KitchenSettings() {
                 <span className="block font-semibold">{s.name}</span>
                 <span className="block text-xs text-muted-foreground">
                   {s.printerIds.length ? `Prints on ${s.printerIds.map(nameOf).join(', ')}` : 'No printer (KOTs are not printed)'}
-                  {s.hasKds ? ' · kitchen screen' : ''}
+                  {kds && s.hasKds ? ' · kitchen screen' : ''}
                 </span>
               </span>
             </button>
@@ -46,14 +64,14 @@ export function KitchenSettings() {
         ))}
       </ul>
 
-      <KitchenScreens />
+      {kds ? <KitchenScreens /> : null}
 
-      {station ? <StationDialog station={station === 'new' ? null : station} printers={printers} onClose={() => setStation(null)} /> : null}
+      {station ? <StationDialog station={station === 'new' ? null : station} printers={printers} kds={kds} onClose={() => setStation(null)} /> : null}
     </div>
   );
 }
 
-function StationDialog({ station, printers, onClose }: { station: Station | null; printers: PrinterRow[]; onClose: () => void }) {
+function StationDialog({ station, printers, kds, onClose }: { station: Station | null; printers: PrinterRow[]; kds: boolean; onClose: () => void }) {
   const { save, busy, error } = useSave();
   const [name, setName] = useState(station?.name ?? '');
   const [hasKds, setHasKds] = useState(station?.hasKds ?? false);
@@ -76,9 +94,11 @@ function StationDialog({ station, printers, onClose }: { station: Station | null
           ))}
           {printers.every((p) => p.role === 'bill') ? <p className="text-xs text-muted-foreground">Add a KOT printer first.</p> : null}
         </div>
-        <div className="mt-3">
-          <Toggle checked={hasKds} onChange={setHasKds} label="Has a kitchen screen (KDS)" hint="Its tickets show on a kitchen screen (Settings › Kitchen › Use kitchen screens)." />
-        </div>
+        {kds ? (
+          <div className="mt-3">
+            <Toggle checked={hasKds} onChange={setHasKds} label="Has a kitchen screen (KDS)" hint="Its tickets show on a kitchen screen." />
+          </div>
+        ) : null}
         <ErrorText error={error} />
         <DialogButtons busy={busy} onCancel={onClose} disabled={!name.trim()} />
       </form>
@@ -104,21 +124,13 @@ function KitchenScreens() {
   return (
     <div className="mt-10">
       <SectionHeader title="Kitchen screens" subtitle="A screen (tablet, TV or PC browser) at a station shows its tickets; cooks tap Ready, then Served." />
-      <div className="mb-3 space-y-3 rounded-xl border border-border bg-card p-4" aria-label="Kitchen screen use">
+      <div className="mb-3 space-y-3 rounded-xl border border-border bg-card p-4" aria-label="Kitchen screen paper">
         <Toggle
-          checked={config.data['kds.enabled']}
-          onChange={(on) => void save('SetConfig', { values: { 'kds.enabled': on } })}
-          label="Use kitchen screens (KDS)"
-          hint="On: the order screen says Send to KDS. Off: it says KOT. Tick “Has a kitchen screen” on each station that has one."
+          checked={config.data['kds.printPaper']}
+          onChange={(on) => void save('SetConfig', { values: { 'kds.printPaper': on } })}
+          label="Also print paper KOTs at stations with a screen"
+          hint="Off: those stations get the ticket only on the screen (Reprint KOT on the order still prints it). Stations without a screen always print. Tick “Has a kitchen screen” on each station that has one."
         />
-        {config.data['kds.enabled'] ? (
-          <Toggle
-            checked={config.data['kds.printPaper']}
-            onChange={(on) => void save('SetConfig', { values: { 'kds.printPaper': on } })}
-            label="Also print paper KOTs at stations with a screen"
-            hint="Off: those stations get the ticket only on the screen (Reprint KOT on the order still prints it). Stations without a screen always print."
-          />
-        ) : null}
       </div>
       <div className="rounded-xl border border-border bg-card p-4">
         <p className="flex items-center gap-2 text-sm">

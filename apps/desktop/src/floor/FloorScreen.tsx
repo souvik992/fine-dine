@@ -1,6 +1,6 @@
 import type { FloorSnapshot, FloorTable, OutletConfig } from '@dinepos/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, Bike, ChartColumn, LayoutGrid, List, Map as MapIcon, MoonStar, Puzzle, ReceiptText, RefreshCw, Search, Settings, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
+import { Banknote, Bike, ChartColumn, LayoutGrid, Map as MapIcon, MoonStar, Puzzle, ReceiptText, RefreshCw, Search, Settings, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ApiError } from '../api/client.js';
 import { useApp } from '../app-context.js';
@@ -24,12 +24,12 @@ import { DayEndDialog } from './DayEndDialog.js';
 import { SeatDialog } from './SeatDialog.js';
 import { TableTile } from './TableTile.js';
 
-type FloorView = 'layout' | 'grid' | 'list';
+type FloorView = 'layout' | 'grid';
 /** The view this terminal used last (Layout when it never chose). */
 function readView(): FloorView {
   try {
     const v = localStorage.getItem('dinepos.floorView');
-    return v === 'grid' || v === 'list' ? v : 'layout';
+    return v === 'grid' || v === 'list' ? 'grid' : 'layout'; // the list view is gone: a terminal that used it gets the grid
   } catch {
     return 'layout';
   }
@@ -376,13 +376,12 @@ export function FloorScreen({
                   [
                     ['layout', MapIcon, 'Layout'],
                     ['grid', LayoutGrid, 'Grid'],
-                    ['list', List, 'List'],
                   ] as const
                 )
                   // the floor plan: offered where it fits; a phone never shows it, so no greyed-out button there
                   .filter(([v]) => v !== 'layout' || (layout && (layoutFits || !compact)))
                   .map(([v, Icon, label]) => {
-                    const on = v === 'layout' ? showLayout : v === 'grid' ? !showLayout && view !== 'list' : view === 'list';
+                    const on = v === 'layout' ? showLayout : !showLayout;
                     return (
                       <button
                         key={v}
@@ -419,8 +418,8 @@ export function FloorScreen({
                 ref={grid}
                 role="grid"
                 aria-label="Tables"
-                // at least two tiles a row on the narrowest phone; one table a line in the list
-                className={view === 'list' ? 'grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr))]' : 'grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(150px,calc(50%_-_0.375rem)),1fr))]'}
+                // at least two tiles a row on the narrowest phone
+                className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(150px,calc(50%_-_0.375rem)),1fr))]"
                 onKeyDown={onGridKey}
               >
                 {tables.map((t, i) => (
@@ -431,7 +430,6 @@ export function FloorScreen({
                     }}
                     table={t}
                     now={now}
-                    row={view === 'list'}
                     focused={i === Math.min(focus, tables.length - 1)}
                     onFocus={() => setFocus(i)}
                     onOpen={open}

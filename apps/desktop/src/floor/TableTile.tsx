@@ -22,14 +22,14 @@ interface Props {
   focused: boolean;
   onOpen: (t: FloorTable) => void;
   onFocus: () => void;
-  /** List view: one line per table. */
-  row?: boolean;
   /** Position and size in the saved floor layout (layout view). */
   style?: CSSProperties;
 }
 
-export const TableTile = forwardRef<HTMLButtonElement, Props>(function TableTile({ table, now, focused, onOpen, onFocus, style, row = false }, ref) {
+export const TableTile = forwardRef<HTMLButtonElement, Props>(function TableTile({ table, now, focused, onOpen, onFocus, style }, ref) {
   const meta = STATE_META[table.state];
+  /** Floor-plan view: the tile is positioned and sized by the saved layout. */
+  const fixed = style !== undefined;
   const Icon = ICONS[meta.icon];
   const elapsed = formatElapsed(elapsedMinutes(table.since, now));
   const amount = table.amountPaise ? formatINR(table.amountPaise) : '';
@@ -87,7 +87,8 @@ export const TableTile = forwardRef<HTMLButtonElement, Props>(function TableTile
     <button
       ref={ref}
       type="button"
-      className={`tile ${meta.className}${row ? ' tile-row' : ''}`}
+      className={`tile ${meta.className}${fixed ? ' overflow-hidden !p-2' : ''}`}
+      title={fixed ? label : undefined}
       data-table={table.label}
       data-state={table.state}
       aria-label={label}
@@ -96,34 +97,54 @@ export const TableTile = forwardRef<HTMLButtonElement, Props>(function TableTile
       onClick={() => onOpen(table)}
       style={style}
     >
-      {row ? (
+      {fixed ? (
+        // floor-plan view: the tile has the table's fixed size (TILE_W × TILE_H, scaled), so everything stays on
+        // three single lines and is cut short rather than spilling out of the tile; the full detail is in the tooltip
         <>
-          <span className="w-12 shrink-0 font-display text-xl font-semibold leading-none">{table.label}</span>
-          <span className="min-w-0 flex-1 space-y-1">
-            <span className="flex items-center gap-1.5 text-sm font-semibold">
-              <Icon className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="truncate">{meta.label}</span>
-              {table.captainName ? (
-                <span className="rounded-full bg-black/10 px-1.5 py-0.5 text-[11px] font-bold" title={`Captain: ${table.captainName}`} data-testid="captain-initials">
-                  {initials(table.captainName)}
+          <span className="flex min-w-0 items-start justify-between gap-1">
+            <span className="truncate font-display text-xl font-semibold leading-none">{table.label}</span>
+            {table.orderId ? (
+              <span className="shrink-0 text-xs font-semibold tabular-nums">{amount}</span>
+            ) : table.seats ? (
+              <span className="shrink-0 text-xs opacity-70">{table.seats} seats</span>
+            ) : null}
+          </span>
+          <span className="flex min-w-0 items-center gap-1 text-xs font-semibold">
+            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{meta.label}</span>
+          </span>
+          {table.orderId || k || table.billRequest || table.booking ? (
+            <span className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-[11px]">
+              {k?.cooking ? (
+                <span className={`flex shrink-0 items-center gap-0.5 rounded px-1 font-bold ${level === 'red' ? 'bg-danger text-white' : level === 'amber' ? 'bg-warn text-black' : 'bg-black/10'}`} data-testid="kitchen-cooking">
+                  <ChefHat className="h-3 w-3" aria-hidden /> {k.cooking}
+                  {waiting !== null ? <span className="tabular-nums">· {formatElapsed(waiting)}</span> : null}
+                </span>
+              ) : null}
+              {k?.ready ? (
+                <span className="flex shrink-0 items-center gap-0.5 rounded bg-ok px-1 font-bold text-white" data-testid="kitchen-ready">
+                  <BellRing className="h-3 w-3" aria-hidden /> {k.ready}
+                </span>
+              ) : null}
+              {table.billRequest ? (
+                <span className="flex shrink-0 items-center rounded bg-[var(--bill)] px-1 text-[var(--bill-ink)]" data-testid="bill-asked">
+                  <ReceiptText className="h-3 w-3" aria-hidden />
+                </span>
+              ) : null}
+              {/* covers and time give way to the kitchen chips (which carry their own wait) when both would not fit */}
+              {table.orderId && !k?.cooking && !k?.ready ? (
+                <span className="flex min-w-0 items-center gap-0.5 opacity-80">
+                  <Users className="h-3 w-3 shrink-0" aria-hidden /> {table.covers ?? 0}
+                  {elapsed ? <span className="truncate">· {elapsed}</span> : null}
+                </span>
+              ) : table.booking ? (
+                <span className="flex min-w-0 items-center gap-0.5 font-semibold" data-testid="booking">
+                  <CalendarClock className="h-3 w-3 shrink-0" aria-hidden />
+                  <span className="truncate">{bookingTime(table.booking.startsAt)} · {table.booking.guestName}</span>
                 </span>
               ) : null}
             </span>
-            {extras}
-          </span>
-          <span className="shrink-0 text-right text-xs">
-            {table.orderId ? (
-              <>
-                <span className="block text-sm font-semibold tabular-nums">{amount}</span>
-                <span className="flex items-center justify-end gap-1 opacity-80">
-                  <Users className="h-3.5 w-3.5" aria-hidden /> {table.covers ?? 0}
-                  {elapsed ? <span>· {elapsed}</span> : null}
-                </span>
-              </>
-            ) : table.seats ? (
-              <span className="opacity-70">{table.seats} seats</span>
-            ) : null}
-          </span>
+          ) : null}
         </>
       ) : (
         <>
