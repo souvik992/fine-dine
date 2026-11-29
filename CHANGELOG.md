@@ -129,3 +129,4 @@ One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 - 2026-11-26 UI Floor: the List view is removed (Layout and Grid remain; a terminal that used List opens in Grid)
 - 2026-11-29 UI Settings › Online orders laid out as section cards with on/off switches (Order types, Payments, Channels, printing) and Manual / Automatic radio cards for accepting, Manual showing "Time to accept"
 - 2026-11-29 UI Settings › Kitchen: a Kitchen display (KDS) switch at the top (off by default); off, the order screen says Order (KOT prints at the stations), Bill and Settle as before, and the kitchen-screen setup is hidden; on, Send to KDS as before
+- 2026-11-29 UI Online orders: the "not taking orders" banner names the real reason (Take online orders switched off, or no business day open) instead of always blaming the business day

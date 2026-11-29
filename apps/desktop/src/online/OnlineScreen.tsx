@@ -316,7 +316,13 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
       ) : null}
       {live && !s.accepting ? (
         <p role="alert" className="mx-4 mt-3 rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
-          No business day is open, so customers cannot order online right now.
+          {s.notAcceptingReason === 'online-off' ? (
+            <>
+              Online orders are switched off, so customers cannot order online right now. Turn on <b>Take online orders</b> in Settings › Online orders.
+            </>
+          ) : (
+            'No business day is open, so customers cannot order online right now.'
+          )}
         </p>
       ) : null}
       {message ? (
