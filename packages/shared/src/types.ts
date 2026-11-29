@@ -1,5 +1,6 @@
 // Wire types shared by the server and every client (docs/03-command-api.md).
 import type { TableBadge } from './addons.js';
+import type { MenuChannel } from './menu-channels.js';
 import type { Right } from './rights.js';
 import type { TableState } from './table-state.js';
 import type { PricingMode } from './tax.js';
@@ -268,6 +269,8 @@ export interface MenuItem {
   hsnSac?: string;
   stationId?: string;
   available: boolean;
+  /** Channels the dish is switched off on (menu on/off), as `available` but for one channel each. Absent: none. */
+  offChannels?: MenuChannel[];
   sort: number;
   variants: MenuVariant[];
   addonGroupIds: string[];

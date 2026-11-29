@@ -31,7 +31,7 @@ export function KitchenSettings() {
           label="Kitchen display (KDS)"
           hint={
             kds
-              ? 'On: the order screen says Send to KDS; tickets show on the kitchen screens set up below.'
+              ? 'On: the order screen says Kitchen; tickets show on the kitchen screens set up below.'
               : 'Off: the order screen says Order and the KOT prints at the stations’ printers, then Bill and Settle.'
           }
         />

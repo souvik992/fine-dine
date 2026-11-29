@@ -117,4 +117,12 @@ describe('SetConfig', () => {
     h.fail('SetConfig', { values: { nope: 1 } }, 'VALIDATION');
     h.fail('SetConfig', { values: { 'outlet.name': 'x' } }, 'FORBIDDEN', { rights: denyAll });
   });
+
+  it('bill number format: saved with the prefix; refused when the two together could pass 16 characters', () => {
+    h.run('SetConfig', { values: { 'bill.numberFormat': { style: 'dash', digits: 5 } } });
+    h.run('SetConfig', { values: { 'bill.prefix': 'ABC', 'bill.numberFormat': { style: 'slash', digits: 6 } } });
+    expect(h.fail('SetConfig', { values: { 'bill.numberFormat': { style: 'slash', digits: 7 } } }, 'VALIDATION').message).toMatch(/17 characters/); // with the saved prefix ABC
+    h.fail('SetConfig', { values: { 'bill.numberFormat': { style: 'slash', digits: 9 } } }, 'VALIDATION');
+    h.fail('SetConfig', { values: { 'bill.numberFormat': { style: 'fancy', digits: 6 } } }, 'VALIDATION');
+  });
 });

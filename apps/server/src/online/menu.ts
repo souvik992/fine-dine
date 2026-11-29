@@ -31,6 +31,8 @@ export interface PublishedMenuBody {
     channels: Array<'app' | 'website' | 'swiggy' | 'zomato'>;
     /** The dish's photo ("<sha256>.webp"), served by the hub once the connector uploaded it. */
     image: string | null;
+    /** Menu on/off: channels the dish is switched off on (shown sold out there), the rest still sell it (contract `MenuItem.soldOutOn`). */
+    soldOutOn?: SalesChannel[];
     /** Menu sync: a channel's own price for it when that channel does not sell at the POS price (contract `MenuItem.prices`). */
     prices?: Partial<Record<SalesChannel, number>>;
   }>;
@@ -57,7 +59,9 @@ export function publishedMenu(db: Db, settings: OnlineSettings, cfg: OutletConfi
   const items: PublishedMenuBody['items'] = [];
   for (const i of menu.items) {
     const channels = on.filter((c) => channelLists(sync[c], i.id));
-    const base = { categoryId: i.categoryId, unit: 'nos', isVeg: i.veg, rateBp: i.taxRateBp, cessBp: 0, priceIncludesTax: false, modifierGroupIds: i.addonGroupIds, available: i.available, channels, image: i.image ?? null };
+    // menu on/off: off on a channel = sold out there only (the dish stays listed, so the platforms keep it)
+    const soldOutOn = channels.filter((c) => (i.offChannels ?? []).includes(c));
+    const base = { categoryId: i.categoryId, unit: 'nos', isVeg: i.veg, rateBp: i.taxRateBp, cessBp: 0, priceIncludesTax: false, modifierGroupIds: i.addonGroupIds, available: i.available, channels, image: i.image ?? null, ...(soldOutOn.length ? { soldOutOn } : {}) };
     const sized = i.variants.length === 0 ? [{ id: i.id, name: i.name, price: i.pricePaise }] : i.variants.map((v) => ({ id: onlineItemId(i.id, v.id), name: `${i.name} (${v.name})`, price: v.pricePaise }));
     for (const s of sized) {
       const prices = channelPrices(sync, channels, s.id, s.price);

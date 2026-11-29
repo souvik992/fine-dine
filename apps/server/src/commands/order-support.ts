@@ -35,6 +35,8 @@ export function reopenIfBilled(ctx: CommandContext, order: OrderRow): void {
 export interface ItemContext {
   areaId: string | null;
   priceListId: string | null;
+  /** An online order being accepted: the POS's own on/off (menu on/off, channel "pos") does not apply to it. */
+  online?: boolean;
 }
 
 export function orderItemContext(db: Db, order: OrderRow): ItemContext {
@@ -69,6 +71,8 @@ export function priceItem(db: Db, ictx: ItemContext, itemId: string, variantId: 
   const item = db.prepare('SELECT * FROM menu_item WHERE id = ?').get(itemId) as MenuItemRow | undefined;
   if (!item || item.active !== 1) throw new PosError('NOT_FOUND', 'Menu item not found.', { itemId });
   if (item.available !== 1) throw new PosError('INVALID_STATE', `${item.name} is not available right now.`, { itemId });
+  if (!ictx.online && db.prepare("SELECT 1 FROM menu_item_channel_off WHERE item_id = ? AND channel = 'pos'").get(itemId))
+    throw new PosError('INVALID_STATE', `${item.name} is switched off at the POS right now.`, { itemId });
 
   const override = (vId: string | null) =>
     ictx.priceListId

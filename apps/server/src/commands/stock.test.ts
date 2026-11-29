@@ -1,8 +1,12 @@
 import { newId } from '@dinepos/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { getMenu } from '../queries/menu.js';
 import { listStock, stockUsage } from '../queries/stock.js';
 import { denyAll, useHarness, type Harness } from '../testing/command-harness.js';
 import { line, orderHelpers, S, seedOutlet } from '../testing/order-fixture.js';
+import type { MenuSnapshot } from '@dinepos/shared';
+
+const getMenuItems = (h: Harness) => (getMenu(h.db) as MenuSnapshot).items;
 
 const balance = (h: Harness, id: string) => h.db.prepare('SELECT on_hand_milli FROM stock_item WHERE id = ?').pluck().get(id) as number;
 const ledgerSum = (h: Harness, id: string) => h.db.prepare('SELECT coalesce(sum(delta_milli), 0) FROM stock_movement WHERE stock_item_id = ?').pluck().get(id) as number;
@@ -241,6 +245,49 @@ describe('SetItemAvailability', () => {
   it('FORBIDDEN without menu.stock; NOT_FOUND for an unknown item', () => {
     expect(h.fail('SetItemAvailability', { itemId: S.dalMakhani, available: false }, 'FORBIDDEN', { rights: denyAll }).details).toEqual({ right: 'menu.stock' });
     h.fail('SetItemAvailability', { itemId: newId(), available: false }, 'NOT_FOUND');
+  });
+});
+
+describe('SetItemAvailability per channel (menu on/off)', () => {
+  const h = useHarness();
+  const o = orderHelpers(h);
+  beforeEach(() => seedOutlet(h));
+  const offOf = (itemId: string) => getMenuItems(h).find((i) => i.id === itemId)!.offChannels;
+
+  it('switches a dish off and on for one channel only, leaving the rest (and the master switch) alone; audited; no-op when unchanged', () => {
+    const events = h.count('event_log', "event = 'menu.changed'");
+    h.run('SetItemAvailability', { itemId: S.dalMakhani, available: false, channel: 'swiggy' });
+    h.run('SetItemAvailability', { itemId: S.dalMakhani, available: false, channel: 'zomato' });
+    h.run('SetItemAvailability', { itemId: S.dalMakhani, available: false, channel: 'swiggy' });
+    expect(offOf(S.dalMakhani)).toEqual(['swiggy', 'zomato']);
+    expect(h.db.prepare('SELECT available FROM menu_item WHERE id = ?').pluck().get(S.dalMakhani)).toBe(1);
+    expect(h.count('audit_event', "action = 'menu_item.channel_off'")).toBe(2);
+    expect(h.count('event_log', "event = 'menu.changed'")).toBe(events + 2);
+    h.run('SetItemAvailability', { itemId: S.dalMakhani, available: true, channel: 'swiggy' });
+    expect(offOf(S.dalMakhani)).toEqual(['zomato']);
+    expect(h.count('audit_event', "action = 'menu_item.channel_on'")).toBe(1);
+  });
+
+  it('off at the POS: new orders cannot add it; online channels still sell it', () => {
+    h.run('SetItemAvailability', { itemId: S.dalMakhani, available: false, channel: 'pos' });
+    const orderId = o.open(S.t1, 2).order!.id;
+    expect(() => o.run('AddItems', orderId, { items: [line(S.dalMakhani)] })).toThrow(/switched off at the POS/);
+    o.run('AddItems', orderId, { items: [line(S.butterNaan)] });
+    h.run('SetItemAvailability', { itemId: S.dalMakhani, available: true, channel: 'pos' });
+    o.run('AddItems', orderId, { items: [line(S.dalMakhani)] });
+  });
+
+  it('VALIDATION for an unknown channel; FORBIDDEN without menu.stock; NOT_FOUND for an unknown item', () => {
+    h.fail('SetItemAvailability', { itemId: S.dalMakhani, available: false, channel: 'ubereats' }, 'VALIDATION');
+    h.fail('SetItemAvailability', { itemId: S.dalMakhani, available: false, channel: 'pos' }, 'FORBIDDEN', { rights: denyAll });
+    h.fail('SetItemAvailability', { itemId: newId(), available: false, channel: 'pos' }, 'NOT_FOUND');
+  });
+
+  it('idempotent replay: the same commandId applies once', () => {
+    const commandId = newId();
+    h.run('SetItemAvailability', { itemId: S.dalMakhani, available: false, channel: 'app' }, { commandId });
+    h.run('SetItemAvailability', { itemId: S.dalMakhani, available: false, channel: 'app' }, { commandId });
+    expect(h.count('audit_event', "action = 'menu_item.channel_off'")).toBe(1);
   });
 });
 

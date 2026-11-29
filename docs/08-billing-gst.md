@@ -79,6 +79,13 @@ Decided 2026-11-02 with the product owner:
   printed at 00:30 on 1 April is in the new FY even if the business date is still 31 March); reports and the
   Z-report use the business date. The number comes from `counter` row `bill_no:<fy>` inside the PrintBill
   transaction, so a refused or rolled-back PrintBill never uses one up.
+- Number format (product owner, 2026-11-30: presets, count carries on): `bill.numberFormat` = { style, digits 4–8 }.
+  Styles: `slash` `B/26-27/000001` (default), `dash` `B-2627-000001`, `compact` `B2627000001`, `noyear` `B/000001`.
+  Only letters, digits, `-` and `/` (GST rule 46(b)). SetConfig refuses a prefix + format whose number could pass 16
+  characters at the full count; a count past its digits grows rather than being cut. Changing the format mid-year
+  keeps the same counter (the next bill gets the next number in the new format); printed bills keep their stored
+  number text. `noyear` numbers repeat each financial year (allowed by the rule; the setting tells the owner to ask
+  their CA).
 - PrintBill is refused while items are held (not yet sent to the kitchen) or nothing is fired, and on an order
   that is already billed (reprint: P2-04). Each print stores the exact document in `bill_document` (append-only,
   one revision per print) so reprints match. A re-issue after a supersede keeps the bill row, number and printed

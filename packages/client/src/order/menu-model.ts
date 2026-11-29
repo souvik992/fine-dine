@@ -1,5 +1,5 @@
 // Pure billing-screen logic (no React): quick entry, search, modifier sheet options and checks.
-import { lineAmount, type MenuAddonGroup, type MenuItem, type MenuSnapshot, type OrderItemSnapshot } from '@dinepos/shared';
+import { lineAmount, type KotSnapshot, type MenuAddonGroup, type MenuItem, type MenuSnapshot, type OrderItemSnapshot } from '@dinepos/shared';
 
 export interface QuickEntry {
   item: MenuItem;
@@ -131,6 +131,10 @@ export interface KotGroup {
   kotNo: number;
   /** For "Reprint KOT". */
   kotId: string | undefined;
+  /** 1, 2, 3… within this order, oldest first (kotNo is the outlet-wide number printed on the slip). */
+  seq: number;
+  /** When it was sent (ISO), from the order's KOTs; absent when not known. */
+  firedAt?: string;
   items: OrderItemSnapshot[];
 }
 
@@ -138,10 +142,18 @@ export interface KotGroup {
  * Sent lines grouped by KOT number (newest first), as the cart shows them. Cancelled lines stay in their KOT
  * (shown struck through) so the table can see what was sent and taken back.
  */
-export function firedByKot(items: readonly OrderItemSnapshot[]): KotGroup[] {
+export function firedByKot(items: readonly OrderItemSnapshot[], kots: readonly Pick<KotSnapshot, 'id' | 'firedAt'>[] = []): KotGroup[] {
   const groups = new Map<number, OrderItemSnapshot[]>();
   for (const i of items) {
     if ((i.status === 'fired' || i.status === 'cancelled') && i.kotNo !== undefined) groups.set(i.kotNo, [...(groups.get(i.kotNo) ?? []), i]);
   }
-  return [...groups.entries()].sort(([a], [b]) => b - a).map(([kotNo, list]) => ({ kotNo, kotId: list[0]!.kotId, items: list }));
+  const firedAt = new Map(kots.map((k) => [k.id, k.firedAt]));
+  return [...groups.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([kotNo, list], i) => {
+      const kotId = list[0]!.kotId;
+      const at = kotId ? firedAt.get(kotId) : undefined;
+      return { kotNo, kotId, seq: i + 1, ...(at ? { firedAt: at } : {}), items: list };
+    })
+    .reverse();
 }

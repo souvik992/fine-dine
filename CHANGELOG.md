@@ -131,3 +131,9 @@ One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 - 2026-11-29 UI Settings › Kitchen: a Kitchen display (KDS) switch at the top (off by default); off, the order screen says Order (KOT prints at the stations), Bill and Settle as before, and the kitchen-screen setup is hidden; on, Send to KDS as before
 - 2026-11-29 UI Online orders: the "not taking orders" banner names the real reason (Take online orders switched off, or no business day open) instead of always blaming the business day
 - 2026-11-29 Free plan (PosiNext Cloud, like Zoho POS's Free): a key with the feature `plan:free` refuses purchases, recipes, a new kitchen station once there is one, a second person who manages staff (LICENSE, `licence/plan.ts`, checked in executeCommand after rights), bills on WhatsApp (no bill QR) and add-on pages (Table QR); captain and KDS seats are 0 on Free keys (pair-device). Tables and billing stay
+- 2026-11-29 Menu on/off per channel: switch a dish off for the POS, website, app, Swiggy or Zomato only (SetItemAvailability `channel`, migration 0022 `menu_item_channel_off`, published to the hub as `soldOutOn`); Menu on/off dialog from the floor and Online orders
+- 2026-11-30 UI Order screen: the F8 button says Kitchen (was Send to KDS) when Settings › Kitchen › Kitchen display (KDS) is on
+- 2026-11-30 UI Order screen: sent KOTs are numbered within the order (KOT 1, KOT 2…) with the time sent, on the reprint button (was "Reprint")
+- 2026-11-30 UI Settings › Online orders › Channels: each channel row shows its mark (website, app, Swiggy, Zomato), as on the Online orders screen
+- 2026-11-30 UI Status dots: "No printer" (red) when no printer is set up, instead of "Printers OK"
+- 2026-11-30 Bill number format (Settings › Outlet & bills): presets B/26-27/000001, B-2627-000001, B2627000001 or B/000001 with 4–8 digits (`bill.numberFormat`); 16-character GST limit checked; the count carries on when changed

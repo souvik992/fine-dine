@@ -114,9 +114,10 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
 }
 
 export /** Label and hint on the left, an on/off switch on the right (any extra controls sit before the switch). */
-function SwitchRow({ checked, onChange, label, hint, children }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; children?: ReactNode }) {
+function SwitchRow({ checked, onChange, label, hint, icon, children }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; icon?: ReactNode; children?: ReactNode }) {
   return (
     <div className="flex items-center gap-3 py-3">
+      {icon}
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{label}</p>
         {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}

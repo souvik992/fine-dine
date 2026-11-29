@@ -124,7 +124,7 @@ export const splitBill = defineCommand({
         billId = newId();
         const fy = financialYearAt(ctx.now, ctx.timeZone);
         const seq = nextCounter(db, `bill_no:${fy}`);
-        billNoText = formatBillNo(cfg['bill.prefix'], fy, seq);
+        billNoText = formatBillNo(cfg['bill.prefix'], fy, seq, cfg['bill.numberFormat']);
         revision = 1;
         db.prepare(
           `INSERT INTO bill (id, order_id, fy, bill_no, split_no, split_of, subtotal_paise, discount_paise, discount_reason, service_charge_paise, cgst_paise,

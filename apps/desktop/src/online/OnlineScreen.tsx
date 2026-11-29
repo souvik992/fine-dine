@@ -1,6 +1,6 @@
 import { formatINR, REJECT_REASONS, type HubOrder, type OnlineOrderView, type OnlineStatus, type OutletConfig, type RejectReason } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, Bike, CheckCircle2, ChefHat, CircleAlert, Clock, Inbox, Map as MapIcon, PackageCheck, Printer, ReceiptText, Wifi, WifiOff } from 'lucide-react';
+import { AlarmClock, Bike, CheckCircle2, ChefHat, CircleAlert, Clock, Inbox, Map as MapIcon, PackageCheck, Printer, ReceiptText, ToggleRight, Wifi, WifiOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { useApp } from '../app-context.js';
@@ -10,6 +10,7 @@ import { ChannelBadge, channelStripe } from './ChannelBadge.js';
 import { DeliveryMap } from './DeliveryMap.js';
 import { board, nextSteps, prepClock, REJECT_LABEL, STATE_LABEL, timeLeft, type Column } from './online-model.js';
 import { ScreenBar } from '../components/ScreenBar.js';
+import { MenuOnOffDialog } from '../menu/MenuOnOffDialog.js';
 
 const COLUMNS: Array<[Column, string, typeof Inbox]> = [
   ['new', 'New', Inbox],
@@ -35,6 +36,7 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
   const status = useQuery({ queryKey: ['online'], queryFn: () => api.get<OnlineStatus>('/v1/online'), refetchInterval: 15_000 });
   const [now, setNow] = useState(() => Date.now());
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [menuOnOff, setMenuOnOff] = useState(false);
   const [dialog, setDialog] = useState<{ kind: 'reject' | 'rider' | 'cancel' | 'payment'; order: OnlineOrderView; to?: 'DELIVERED' | 'PICKED_UP' } | null>(null);
   const config = useQuery({ queryKey: ['config'], queryFn: () => api.get<OutletConfig>('/v1/config'), staleTime: 60_000 });
   const storeLoc = config.data?.['online.settings'].serviceability.location ?? null;
@@ -286,7 +288,17 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
 
   return (
     <div className="flex h-full flex-col">
-      <ScreenBar title="Online orders" onBack={onBack} />
+      <ScreenBar
+        title="Online orders"
+        onBack={onBack}
+        right={
+          can('menu.stock', true) ? (
+            <button className="btn h-10 px-3" onClick={() => setMenuOnOff(true)} title="Switch dishes off or on per channel">
+              <ToggleRight className="h-4 w-4" /> <span className="max-sm:hidden">Menu on/off</span>
+            </button>
+          ) : null
+        }
+      />
       <div className="flex flex-wrap items-center gap-2 px-4 pt-3 text-sm">
         {s ? (
           <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${live ? 'bg-ok/15 text-ok' : 'bg-danger/10 text-danger'}`} data-testid="hub-status">
@@ -384,6 +396,7 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
         />
       ) : null}
       {mapFor?.order.location ? <DeliveryMap order={mapFor} store={storeLoc ? { lat: storeLoc.lat, lng: storeLoc.lng } : null} onClose={() => setMapFor(null)} /> : null}
+      {menuOnOff ? <MenuOnOffDialog onClose={() => setMenuOnOff(false)} /> : null}
       {dialog?.kind === 'cancel' ? <CancelDialog order={dialog.order} onClose={() => setDialog(null)} onCancel={(reason) => void run(dialog.order.id, 'CancelOnlineOrder', { onlineOrderId: dialog.order.id, reason }, `${dialog.order.number} cancelled; its bill is void.`).then(() => setDialog(null))} /> : null}
     </div>
   );

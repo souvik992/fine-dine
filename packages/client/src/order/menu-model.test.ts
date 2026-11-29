@@ -144,4 +144,15 @@ describe('cart helpers', () => {
       [1, ['a', 'd']],
     ]);
   });
+
+  it('numbers the order’s KOTs 1, 2, 3… oldest first, with the time each was sent', () => {
+    const a = { ...line('a', 'fired', 41), kotId: 'k41' };
+    const b = { ...line('b', 'fired', 57), kotId: 'k57' };
+    const groups = firedByKot([b, a], [{ id: 'k41', firedAt: '2026-11-30T13:05:00+05:30' }, { id: 'k57', firedAt: '2026-11-30T13:20:00+05:30' }]);
+    expect(groups.map((g) => [g.kotNo, g.seq, g.firedAt])).toEqual([
+      [57, 2, '2026-11-30T13:20:00+05:30'],
+      [41, 1, '2026-11-30T13:05:00+05:30'],
+    ]);
+    expect(firedByKot([a]).map((g) => [g.seq, g.firedAt])).toEqual([[1, undefined]]);
+  });
 });

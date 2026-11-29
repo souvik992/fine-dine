@@ -1,4 +1,4 @@
-import type { MenuAddonGroup, MenuItem, MenuSnapshot, MenuUnchanged, PricingMode } from '@dinepos/shared';
+import type { MenuAddonGroup, MenuChannel, MenuItem, MenuSnapshot, MenuUnchanged, PricingMode } from '@dinepos/shared';
 import { currentMenuVersion } from '../commands/admin-support.js';
 import { PosError } from '../core/errors.js';
 import type { Db } from '../db/connection.js';
@@ -102,6 +102,11 @@ export function getMenu(db: Db, q: MenuQuery = {}): MenuSnapshot | MenuUnchanged
     groupsByItem.set(l.item_id, [...(groupsByItem.get(l.item_id) ?? []), l.group_id]);
   }
 
+  const offByItem = new Map<string, MenuChannel[]>();
+  for (const o of db.prepare('SELECT item_id, channel FROM menu_item_channel_off ORDER BY channel').all() as Array<{ item_id: string; channel: MenuChannel }>) {
+    offByItem.set(o.item_id, [...(offByItem.get(o.item_id) ?? []), o.channel]);
+  }
+
   const items: MenuItem[] = (
     db.prepare('SELECT m.*, mi.image_name FROM menu_item m LEFT JOIN menu_item_image mi ON mi.item_id = m.id WHERE m.active = 1 ORDER BY m.sort, m.name COLLATE NOCASE').all() as Array<ItemRow & { image_name: string | null }>
   ).map((i) => ({
@@ -115,6 +120,7 @@ export function getMenu(db: Db, q: MenuQuery = {}): MenuSnapshot | MenuUnchanged
     hsnSac: opt(i.hsn_sac),
     stationId: opt(i.station_id),
     available: i.available === 1,
+    offChannels: offByItem.get(i.id) ?? [],
     sort: i.sort ?? 0,
     variants: variantsByItem.get(i.id) ?? [],
     addonGroupIds: groupsByItem.get(i.id) ?? [],

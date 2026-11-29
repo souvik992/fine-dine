@@ -1,5 +1,5 @@
 // Outlet settings from the `config` table, with safe defaults (docs/08; keys in shared configSchemas).
-import { configSchemas, DEFAULT_BILL_DISPLAY, DEFAULT_BILL_PREFIX, DEFAULT_MENU_SYNC, DEFAULT_ONLINE_SETTINGS, type ConfigKey, type OutletConfig } from '@dinepos/shared';
+import { configSchemas, DEFAULT_BILL_DISPLAY, DEFAULT_BILL_NUMBER_FORMAT, DEFAULT_BILL_PREFIX, DEFAULT_MENU_SYNC, DEFAULT_ONLINE_SETTINGS, type ConfigKey, type OutletConfig } from '@dinepos/shared';
 import type { Db } from '../db/connection.js';
 
 export const CONFIG_DEFAULTS: OutletConfig = {
@@ -9,6 +9,7 @@ export const CONFIG_DEFAULTS: OutletConfig = {
   'outlet.fssai': null,
   'outlet.phone': null,
   'bill.prefix': DEFAULT_BILL_PREFIX,
+  'bill.numberFormat': DEFAULT_BILL_NUMBER_FORMAT,
   'bill.footerLines': ['Thank you! Please visit again.'],
   'bill.roundOffStep': 100,
   'bill.roundOffTie': 'up',

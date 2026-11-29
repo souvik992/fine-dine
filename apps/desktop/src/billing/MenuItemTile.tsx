@@ -1,4 +1,4 @@
-import { formatINR, type MenuItem } from '@dinepos/shared';
+import { formatINR, sellsOn, type MenuItem } from '@dinepos/shared';
 import { Image, List } from 'lucide-react';
 import { useState } from 'react';
 import { DishPhoto } from '../components/DishPhoto.js';
@@ -56,21 +56,22 @@ const priceText = (it: MenuItem) => (it.variants.length ? `from ${formatINR(Math
 
 /** One dish on the billing screen: click adds it; right-click marks it sold out (when allowed). */
 export function MenuItemTile({ item: it, view, onChoose, onToggleSoldOut, canMarkSoldOut }: { item: MenuItem; view: MenuView; onChoose: () => void; onToggleSoldOut: () => void; canMarkSoldOut: boolean }) {
+  const onHere = sellsOn(it, 'pos');
   const common = {
     onClick: onChoose,
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();
       onToggleSoldOut();
     },
-    title: it.available ? (canMarkSoldOut ? 'Right-click: mark sold out' : undefined) : 'Sold out',
+    title: it.available ? (onHere ? (canMarkSoldOut ? 'Right-click: mark sold out' : undefined) : 'Switched off at the POS (Menu on/off)') : 'Sold out',
   };
-  const soldOut = <span className="rounded bg-danger px-1.5 font-bold uppercase text-white">Sold out</span>;
+  const soldOut = <span className="rounded bg-danger px-1.5 font-bold uppercase text-white">{it.available ? 'Off at POS' : 'Sold out'}</span>;
   if (view === 'photos') {
     return (
-      <button {...common} className={`flex flex-col overflow-hidden rounded-xl border border-border bg-card text-left hover:border-ring ${it.available ? '' : 'opacity-50'}`}>
+      <button {...common} className={`flex flex-col overflow-hidden rounded-xl border border-border bg-card text-left hover:border-ring ${onHere ? '' : 'opacity-50'}`}>
         <span className="relative block aspect-[4/3] w-full shrink-0">
           <DishPhoto name={it.image} label={it.name} className="absolute inset-0 h-full w-full text-4xl" />
-          {!it.available ? <span className="absolute left-2 top-2 text-xs">{soldOut}</span> : null}
+          {!onHere ? <span className="absolute left-2 top-2 text-xs">{soldOut}</span> : null}
         </span>
         <span className="flex flex-1 flex-col justify-between gap-1 p-2.5">
           <span className="flex items-start gap-2 text-sm font-semibold leading-snug">
@@ -86,13 +87,13 @@ export function MenuItemTile({ item: it, view, onChoose, onToggleSoldOut, canMar
     );
   }
   return (
-    <button {...common} className={`flex min-h-20 flex-col justify-between rounded-xl border border-border bg-card p-3 text-left hover:border-ring ${it.available ? '' : 'opacity-50'}`}>
+    <button {...common} className={`flex min-h-20 flex-col justify-between rounded-xl border border-border bg-card p-3 text-left hover:border-ring ${onHere ? '' : 'opacity-50'}`}>
       <span className="flex items-start gap-2 text-sm font-semibold">
         <VegMark veg={it.veg} />
         {it.name}
       </span>
       <span className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-        {it.available ? <span className="font-mono">{it.shortCode}</span> : soldOut}
+        {onHere ? <span className="font-mono">{it.shortCode}</span> : soldOut}
         <span className="font-semibold tabular-nums text-foreground">{priceText(it)}</span>
       </span>
     </button>

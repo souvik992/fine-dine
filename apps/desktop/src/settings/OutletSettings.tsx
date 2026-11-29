@@ -1,4 +1,4 @@
-import type { OutletConfig } from '@dinepos/shared';
+import { BILL_NUMBER_STYLE_LABEL, BILL_NUMBER_STYLES, billNumberProblem, DEFAULT_BILL_NUMBER_FORMAT, financialYearAt, formatBillNo, MAX_BILL_NO_LENGTH, type BillNumberStyle, type OutletConfig } from '@dinepos/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useApp } from '../app-context.js';
@@ -12,6 +12,8 @@ interface Form {
   gstin: string;
   fssai: string;
   prefix: string;
+  numberStyle: BillNumberStyle;
+  numberDigits: number;
   roundOffStep: '0' | '50' | '100';
   roundOffTie: 'up' | 'down';
   serviceCharge: string;
@@ -32,6 +34,9 @@ function toForm(c: OutletConfig): Form {
     gstin: c['outlet.gstin'] ?? '',
     fssai: c['outlet.fssai'] ?? '',
     prefix: c['bill.prefix'],
+    // a server from before the setting (2026-11-30) does not send it: the default, which is what it prints
+    numberStyle: (c['bill.numberFormat'] ?? DEFAULT_BILL_NUMBER_FORMAT).style,
+    numberDigits: (c['bill.numberFormat'] ?? DEFAULT_BILL_NUMBER_FORMAT).digits,
     roundOffStep: String(c['bill.roundOffStep']) as Form['roundOffStep'],
     roundOffTie: c['bill.roundOffTie'],
     serviceCharge: bpToPercentText(c['bill.serviceChargeBp']),
@@ -61,10 +66,28 @@ export function OutletSettings() {
     setSaved(false);
   };
   const scBp = percentToBp(form.serviceCharge);
+  // what the next bills will look like (this financial year, outlet time zone)
+  const prefixNow = form.prefix.trim().toUpperCase() || 'B';
+  const fyNow = financialYearAt(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const numberFormat = { style: form.numberStyle, digits: form.numberDigits };
+  // a server from before 2026-11-30 has no bill number format: it can only print the default, and refuses the setting
+  const formatSupported = config.data['bill.numberFormat'] !== undefined;
+  const numberProblem = billNumberProblem(prefixNow, numberFormat);
+  const example = (style: BillNumberStyle, seq = 1) => {
+    try {
+      return formatBillNo(prefixNow, fyNow, seq, { style, digits: form.numberDigits });
+    } catch {
+      return null;
+    }
+  };
 
   const submit = async () => {
     if (scBp === null || scBp > 2000) {
       setError('Service charge must be between 0 and 20%.');
+      return;
+    }
+    if (numberProblem) {
+      setError(numberProblem);
       return;
     }
     const next: Partial<OutletConfig> = {
@@ -74,6 +97,7 @@ export function OutletSettings() {
       'outlet.gstin': orNull(form.gstin.toUpperCase()),
       'outlet.fssai': orNull(form.fssai),
       'bill.prefix': form.prefix.trim().toUpperCase(),
+      ...(formatSupported ? { 'bill.numberFormat': numberFormat } : {}),
       'bill.roundOffStep': Number(form.roundOffStep) as 0 | 50 | 100,
       'bill.roundOffTie': form.roundOffTie,
       'bill.serviceChargeBp': scBp,
@@ -82,7 +106,7 @@ export function OutletSettings() {
       'bill.printerId': orNull(form.billPrinterId),
       'kot.default_station_id': orNull(form.defaultStationId),
     };
-    const before = config.data;
+    const before: OutletConfig = { ...config.data, 'bill.numberFormat': config.data['bill.numberFormat'] ?? DEFAULT_BILL_NUMBER_FORMAT };
     const values = Object.fromEntries(Object.entries(next).filter(([k, v]) => JSON.stringify(before[k as keyof OutletConfig]) !== JSON.stringify(v)));
     if (Object.keys(values).length === 0) {
       setSaved(true);
@@ -124,9 +148,44 @@ export function OutletSettings() {
 
       <fieldset className="mt-4 grid grid-cols-2 gap-4 rounded-xl border border-border bg-card p-5">
         <legend className="px-1 text-sm font-bold">Bills</legend>
-        <Field label="Bill number prefix" hint={`Bills look like ${form.prefix.trim().toUpperCase() || 'B'}/26-27/000001 (1–3 letters or digits).`}>
+        <Field label="Bill number prefix" hint="1–3 letters or digits.">
           <input className="input uppercase" value={form.prefix} maxLength={3} onChange={(e) => set({ prefix: e.target.value })} />
         </Field>
+        <Field label="Number digits" hint="The count is padded with zeros to this many digits.">
+          <select className="input" value={form.numberDigits} disabled={!formatSupported} onChange={(e) => set({ numberDigits: Number(e.target.value) })}>
+            {[4, 5, 6, 7, 8].map((d) => (
+              <option key={d} value={d}>
+                {d} digits ({'0'.repeat(d - 1)}1)
+              </option>
+            ))}
+          </select>
+        </Field>
+        <div className="col-span-2">
+          <p className="mb-1.5 text-sm font-semibold">Bill number format (GST)</p>
+          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Bill number format">
+            {BILL_NUMBER_STYLES.map((style) => {
+              const ex = example(style);
+              return (
+                <label key={style} className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 ${form.numberStyle === style ? 'border-primary bg-primary/5' : 'border-border'}`}>
+                  <input type="radio" name="numberStyle" className="mt-1" checked={form.numberStyle === style} disabled={!formatSupported} onChange={() => set({ numberStyle: style })} />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">{BILL_NUMBER_STYLE_LABEL[style]}</span>
+                    <span className="block font-mono text-sm">{ex ?? 'too long for GST'}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          {!formatSupported ? (
+            <p className="mt-1.5 rounded-lg bg-secondary px-3 py-2 text-xs font-semibold" role="status">
+              The DinePOS Server on this outlet is an older version: bills are numbered like {example('slash')}. Update or restart DinePOS Server to choose another format.
+            </p>
+          ) : null}
+          <p className={`mt-1.5 text-xs ${numberProblem ? 'font-semibold text-danger' : 'text-muted-foreground'}`}>
+            {numberProblem ??
+              `Next bills look like ${example(form.numberStyle) ?? ''} (${example(form.numberStyle)?.length ?? 0} of ${MAX_BILL_NO_LENGTH} characters). The count starts again at 1 every 1 April and carries on if you change the format; bills already printed keep their number.${form.numberStyle === 'noyear' ? ' Without the year, numbers repeat each year: ask your CA.' : ''}`}
+          </p>
+        </div>
         <Field label="Service charge (%)" hint="Added only when the guest agrees, bill by bill. 0 turns it off.">
           <input className="input" value={form.serviceCharge} inputMode="decimal" onChange={(e) => set({ serviceCharge: e.target.value })} />
         </Field>
