@@ -138,3 +138,4 @@ One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 - 2026-11-30 UI Status dots: "No printer" (red) when no printer is set up, instead of "Printers OK"
 - 2026-11-30 Bill number format (Settings › Outlet & bills): presets B/26-27/000001, B-2627-000001, B2627000001 or B/000001 with 4–8 digits (`bill.numberFormat`); 16-character GST limit checked; the count carries on when changed
 - 2026-11-30 DinePOS 0.1.16 (Windows and Android): Free plan limits, online-orders banner reason, KDS switch, menu on/off per channel, KOT numbers, bill number format; DinePOS for Android 0.1.16 uploaded to the portal
+- 2026-11-30 DinePOS 0.1.17 (Windows and Android): Settings › Licence › "Request free licence" (a support ticket at PosiNext Cloud; the Free key comes when the PosiNext team approves it); the trial has every feature
