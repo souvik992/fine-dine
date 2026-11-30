@@ -146,3 +146,4 @@ One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 - 2026-12-01 UI Settings › Kitchen: "Kitchen station for items without one" moved here from Outlet & bills
 - 2026-12-01 UI The "← Floor" buttons say "← Back"
 - 2026-12-01 Table QR 1.1.3: an alert leaves as soon as it is accepted or handled; × closes any alert on this terminal (the request stays on the Table QR screen); Settings › Table QR › "Alerts on the terminals": on/off for guest orders, waiter calls and UPI "says paid"
+- 2026-12-01 DinePOS 0.1.18 (Windows and Android) with Table QR 1.1.3: order without kitchen stations, default kitchen, Start day, Day end with PIN and sales report preview, Order/Bill/Settle tiles, Table QR alert choices
