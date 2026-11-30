@@ -46,6 +46,10 @@ async function main(): Promise<void> {
     if (body.result.created === true) created++;
     else if (body.result.created === false) updated++;
   }
+  // Demo data starts the open day (cash in hand ₹0) so the counter opens on the floor; a day opened later (e.g. when
+  // a licence is installed afterwards) asks for Start day as usual.
+  const day = await json<{ businessDate: string | null; started: boolean }>('/v1/day', { headers: { 'x-user-session': session.token, ...device } }).catch(() => null);
+  if (day?.businessDate && !day.started) await command('StartDay', { openingCashPaise: 0 }, session.token);
   await fetch(`${server}/v1/session`, { method: 'DELETE', headers: { 'x-user-session': session.token, ...device } });
   console.warn(`Seed done against ${server}: ${created} created, ${updated} already present (updated in place).`);
   console.warn('Demo sign-in PINs (development only): owner 1234, manager 2345, cashier 1111, captain 3333.');

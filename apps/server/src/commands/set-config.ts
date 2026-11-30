@@ -1,8 +1,30 @@
-import { billNumberProblem, setConfigSchema, type BillNumberFormat, type ConfigKey } from '@dinepos/shared';
+import { billNumberProblem, newId, setConfigSchema, type BillNumberFormat, type ConfigKey } from '@dinepos/shared';
 import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { getConfig, setConfigValue } from '../core/outlet-config.js';
-import { requireRef } from './admin-support.js';
+import { menuChanged, requireRef } from './admin-support.js';
+import type { CommandContext } from '../core/context.js';
+
+/**
+ * Kitchen screens switched on: every dish needs a station (docs/06 "Station routing"), so the outlet gets a default
+ * one when it has none: the station called Kitchen, created when missing, with a kitchen screen. Dishes with no
+ * station of their own go there. A default chosen before is kept. True when the default was set here.
+ */
+function ensureDefaultKitchen(ctx: CommandContext): boolean {
+  const current = getConfig(ctx.db)['kot.default_station_id'];
+  if (current && ctx.db.prepare('SELECT 1 FROM station WHERE id = ?').get(current)) return false;
+  let id = ctx.db.prepare("SELECT id FROM station WHERE lower(trim(name)) = 'kitchen' ORDER BY id LIMIT 1").pluck().get() as string | undefined;
+  if (id) ctx.db.prepare('UPDATE station SET has_kds = 1 WHERE id = ?').run(id);
+  else {
+    id = newId();
+    ctx.db.prepare("INSERT INTO station (id, name, has_kds) VALUES (?, 'Kitchen', 1)").run(id);
+    ctx.audit({ entity: 'station', entityId: id, action: 'station.create', after: { name: 'Kitchen', hasKds: true, reason: 'default kitchen' } });
+  }
+  setConfigValue(ctx.db, 'kot.default_station_id', id);
+  ctx.audit({ entity: 'config', entityId: 'kot.default_station_id', action: 'config.set', before: { value: current }, after: { value: id } });
+  menuChanged(ctx);
+  return true;
+}
 
 /** Outlet and billing settings (docs/03 admin `SetConfig`). Only the keys sent are changed. */
 export const setConfig = defineCommand({
@@ -29,6 +51,7 @@ export const setConfig = defineCommand({
       changed[key] = value;
       ctx.audit({ entity: 'config', entityId: key, action: 'config.set', before: { value: before[key] }, after: { value } });
     }
+    if (changed['kds.enabled'] === true && ensureDefaultKitchen(ctx)) changed['kot.default_station_id'] = getConfig(ctx.db)['kot.default_station_id'];
     if (Object.keys(changed).length > 0) ctx.emit('system', 'config.changed', { keys: Object.keys(changed) });
     return { result: { changed: Object.keys(changed) } };
   },

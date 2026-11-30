@@ -8,7 +8,12 @@ commit, retry until confirmed.
   override per category (e.g. Bar area sends mocktails to the bar counter).
 - Resolution order: area override → item → category → outlet default station. Area overrides and category
   stations are inherited from parent categories. The outlet default is `config` key `kot.default_station_id`;
-  with no station at all `FireKOT` refuses with `INVALID_STATE`. The station is resolved when the item is fired
+  with no station at all `FireKOT` refuses with `INVALID_STATE` while kitchen screens are on (`kds.enabled`: no
+  screen could show it). With kitchen screens off (the default) such an item is **placed without a KOT**: it is
+  marked `fired` with no `kot_id` and no `station_id`, nothing prints, its recipe still uses stock (`sale`
+  movements with no reference), and the result lists it under `placed`; dishes that do have a station get their
+  KOT as usual. Reducing or cancelling such a line sends no change slip (leakage audit as usual). The cart shows these
+  lines under **Ordered · No KOT**. The station is resolved when the item is fired
   (so a table move before firing routes by the new area) and stored on `order_item.station_id`.
 - KOT numbers come from `counter` row `kot_no:<businessDate>`: one sequence per day across all stations, so
   one FireKOT on 3 stations prints KOT 41, 42, 43.
@@ -141,6 +146,10 @@ assert on the text preview, not raw bytes.
   option) is hidden. On: the F8 button says **Kitchen** and that setup shows. **Also print paper KOTs at stations with a screen**
   (`kds.printPaper`, on by default): off, a new ticket at a station with a screen is not printed (Reprint KOT still
   prints it); stations without a screen always print.
+- Switching kitchen screens **on** (`SetConfig` `kds.enabled` false → true) gives the outlet a default kitchen when it has
+  no usable `kot.default_station_id`: the station called Kitchen (created when missing) gets a kitchen screen and
+  becomes the default, so every dish without a station of its own routes there. A default chosen before is kept;
+  switching off and on again creates nothing new.
 - PWA at `/kds?station=<id>`; subscribes to `station:<id>`.
 - Columns: New → Ready. Ticket shows KOT no., table, age timer (amber ≥ 10 min, red ≥ 20 min; configurable),
   items with notes, course.

@@ -15,12 +15,15 @@ export function FiredItemDialog({ item, onClose, run }: { item: OrderItemSnapsho
   const [notPrepared, setNotPrepared] = useState(false);
   const [busy, setBusy] = useState(false);
   const cancelAll = keep === 0;
+  /** Ordered without a KOT (kitchen screens off, no station): no change slip goes anywhere. */
+  const noKot = item.kotNo === undefined;
+  const told = noKot ? '' : ' The kitchen has been told.';
 
   const submit = async () => {
     setBusy(true);
     const ok = cancelAll
-      ? await run('CancelFiredItem', { orderItemId: item.id, reason: reason.trim(), returnToStock: notPrepared }, `${item.name} cancelled. The kitchen has been told.`)
-      : await run('ModifyFiredItem', { orderItemId: item.id, newQty: keep, reason: reason.trim(), returnToStock: notPrepared }, `${item.name} reduced to ${keep}. The kitchen has been told.`);
+      ? await run('CancelFiredItem', { orderItemId: item.id, reason: reason.trim(), returnToStock: notPrepared }, `${item.name} cancelled.${told}`)
+      : await run('ModifyFiredItem', { orderItemId: item.id, newQty: keep, reason: reason.trim(), returnToStock: notPrepared }, `${item.name} reduced to ${keep}.${told}`);
     setBusy(false);
     if (ok) onClose();
   };
@@ -34,7 +37,9 @@ export function FiredItemDialog({ item, onClose, run }: { item: OrderItemSnapsho
         }}
       >
         <p className="mb-3 text-sm text-muted-foreground">
-          Sent on KOT {String(item.kotNo ?? 0).padStart(4, '0')}: {item.qty} ×. The kitchen gets a change slip. To add more, add the item again and send it.
+          {noKot
+            ? `Ordered without a KOT: ${item.qty} ×. No change slip is printed. To add more, add the item again and order it.`
+            : `Sent on KOT ${String(item.kotNo).padStart(4, '0')}: ${item.qty} ×. The kitchen gets a change slip. To add more, add the item again and send it.`}
         </p>
         <div className="flex items-center gap-3">
           <span className="text-sm font-semibold">Keep</span>

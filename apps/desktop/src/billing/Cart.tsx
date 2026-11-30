@@ -85,12 +85,17 @@ export function Cart({ order, selectedId, busy, onSelect, onQty, onRemove, onCha
         ) : null}
 
         {kots.map((k) => (
-          <section key={k.kotNo} className="mb-3" aria-label={`KOT ${k.seq}`} data-testid="kot-group">
+          <section key={k.kotNo} className="mb-3" aria-label={k.noKot ? 'Ordered without KOT' : `KOT ${k.seq}`} data-testid="kot-group">
             <h3 className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">
               <span>
-                Sent{k.firedAt ? <span className="normal-case tracking-normal tabular-nums"> · {kotTime(k.firedAt)}</span> : null}
+                {k.noKot ? 'Ordered' : 'Sent'}
+                {k.firedAt ? <span className="normal-case tracking-normal tabular-nums"> · {kotTime(k.firedAt)}</span> : null}
               </span>
-              {onReprintKot && k.kotId ? (
+              {k.noKot ? (
+                <span className="ml-auto text-sm normal-case tracking-normal text-muted-foreground" title="No kitchen station is set for these items, so no KOT was printed">
+                  No KOT
+                </span>
+              ) : onReprintKot && k.kotId ? (
                 <button
                   className="btn ml-auto h-10 gap-1.5 px-4 text-sm font-bold normal-case tracking-normal text-foreground"
                   disabled={busy}

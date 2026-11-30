@@ -1,7 +1,9 @@
 import type { CashMovementView, DayBill } from '@dinepos/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { requireRight } from '../auth/require-right.js';
+import { requireRight, sessionToken } from '../auth/require-right.js';
+import { resolveSession } from '../auth/sessions.js';
+import { closedZReportText, dayStatus, zReportPreview } from '../queries/day.js';
 import { currentBusinessDate } from '../core/business-day.js';
 import { PosError } from '../core/errors.js';
 import type { Db } from '../db/connection.js';
@@ -9,8 +11,30 @@ import type { Db } from '../db/connection.js';
 const dateQuery = z.object({ date: z.iso.date().optional() }).strict();
 
 /** Today's bills and cash (P2-06): for the cashier's "Bills" and "Cash" screens. Needs the bill.settle right. */
-export function cashierRoutes(app: FastifyInstance, deps: { db: Db; now: () => Date }): void {
-  const { db, now } = deps;
+export function cashierRoutes(app: FastifyInstance, deps: { db: Db; now: () => Date; timeZone: string }): void {
+  const { db, now, timeZone } = deps;
+
+  // The counter asks for the cash in hand (Start day) until the open business date is started.
+  app.get('/v1/day', (req, reply) => {
+    resolveSession(db, sessionToken(req), now());
+    return reply.header('cache-control', 'no-store').send(dayStatus(db));
+  });
+  // Day end › Preview: the sales report as it would print with this counted cash; nothing is saved.
+  app.get('/v1/day-end/preview', (req, reply) => {
+    requireRight(db, req, 'dayend', now());
+    const q = z.object({ cashCountedPaise: z.coerce.number().int().min(0).max(1_000_000_000) }).strict().safeParse(req.query);
+    if (!q.success) throw new PosError('VALIDATION', 'cashCountedPaise must be paise (0 or more).');
+    return reply.header('cache-control', 'no-store').send({ text: zReportPreview(db, q.data.cashCountedPaise, timeZone, now()) });
+  });
+  // A closed day's stored sales report as it prints (Day end › Preview after closing).
+  app.get('/v1/day-end/report', (req, reply) => {
+    requireRight(db, req, 'dayend', now());
+    const q = dateQuery.safeParse(req.query);
+    if (!q.success || !q.data.date) throw new PosError('VALIDATION', 'date must be YYYY-MM-DD.');
+    const text = closedZReportText(db, q.data.date);
+    if (text === null) throw new PosError('NOT_FOUND', `The day ${q.data.date} is not closed.`);
+    return reply.header('cache-control', 'no-store').send({ text });
+  });
   const dateOf = (query: unknown): string => {
     const q = dateQuery.safeParse(query);
     if (!q.success) throw new PosError('VALIDATION', 'date must be YYYY-MM-DD.');

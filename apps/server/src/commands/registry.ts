@@ -23,7 +23,7 @@ import { adjustStock } from './adjust-stock.js';
 import { cancelFiredItem } from './cancel-fired-item.js';
 import { closeReservation } from './close-reservation.js';
 import { createReservation } from './create-reservation.js';
-import { dayEnd } from './day-end.js';
+import { dayEnd, printZReport, startDay } from './day-end.js';
 import { fireKot } from './fire-kot.js';
 import { importMenu } from './import-menu.js';
 import { installLicence } from './install-licence.js';
@@ -180,6 +180,8 @@ export const coreHandlers: readonly CommandHandler<unknown, unknown>[] = [
   payOut,
   openDrawer,
   dayEnd,
+  startDay,
+  printZReport,
 ];
 
 export const commandRegistry: CommandRegistry = createRegistry(coreHandlers);

@@ -369,7 +369,7 @@ function BasketSheet({
           <h3 className="mb-1 text-sm font-bold uppercase tracking-wide text-muted-foreground">Sent to the kitchen</h3>
           {sent.map((k) => (
             <div key={k.kotNo} className="mb-2 rounded-lg bg-secondary p-2">
-              <p className="text-xs font-bold">{kotText(k.kotNo)}</p>
+              <p className="text-xs font-bold">{k.noKot ? 'Ordered (no KOT)' : kotText(k.kotNo)}</p>
               <ul>
                 {k.items.map((i) => (
                   <li key={i.id} className={`flex justify-between text-sm ${i.status === 'cancelled' ? 'text-muted-foreground line-through' : ''}`}>

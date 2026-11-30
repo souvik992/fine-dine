@@ -155,4 +155,13 @@ describe('cart helpers', () => {
     ]);
     expect(firedByKot([a]).map((g) => [g.seq, g.firedAt])).toEqual([[1, undefined]]);
   });
+
+  it('lines placed without a KOT (kitchen screens off, no station) are one "noKot" group after the KOTs, not numbered', () => {
+    const groups = firedByKot([line('a', 'fired', 7), line('p', 'fired'), line('q', 'cancelled'), line('h', 'held')]);
+    expect(groups.map((g) => [g.kotNo, g.seq, g.noKot ?? false, g.items.map((i) => i.id)])).toEqual([
+      [7, 1, false, ['a']],
+      [0, 0, true, ['p', 'q']],
+    ]);
+    expect(firedByKot([line('p', 'fired')]).map((g) => g.noKot)).toEqual([true]);
+  });
 });

@@ -10,6 +10,7 @@ import { PairScreen } from './auth/PairScreen.js';
 import { ManagerPinDialog } from './auth/ManagerPinDialog.js';
 import { LicenceBanner } from './components/LicenceBanner.js';
 import { SetupScreen } from './auth/SetupScreen.js';
+import { StartDayScreen, type DayStatus } from './auth/StartDayScreen.js';
 import { BillingScreen } from './billing/BillingScreen.js';
 import { BookingsScreen } from './bookings/BookingsScreen.js';
 import { OnlineAlerts } from './online/OnlineAlerts.js';
@@ -38,6 +39,8 @@ export function App() {
   const addonNav = { openOrder: (orderId: string) => setScreen({ kind: 'order', orderId }), back: toFloor };
   // Public: first-run setup or the staff list. Refetched whenever nobody is signed in.
   const setup = useQuery({ queryKey: ['setup-state'], queryFn: () => api.get<SetupState>('/v1/setup-state'), enabled: !session, retry: 1 });
+  // Start day: after sign-in, the counter asks for the cash in hand until the open business date is started.
+  const day = useQuery({ queryKey: ['day'], queryFn: () => api.get<DayStatus>('/v1/day'), enabled: !!session && !session.locked && !needsPairing, refetchInterval: 60_000 });
 
   // Locked (Lock button, another window, or before a restart): nothing else of the app is reachable, settings included.
   if (session?.locked && !needsPairing) return <LockScreen />;
@@ -76,6 +79,16 @@ export function App() {
     return (
       <>
         <LoginScreen state={setup.data} onSettings={() => setScreen({ kind: 'settings' })} />
+        <LicenceBanner />
+      </>
+    );
+  }
+
+  // an older server without /v1/day (error) never blocks the counter
+  if (day.data && day.data.businessDate && !day.data.started) {
+    return (
+      <>
+        <StartDayScreen day={day.data} />
         <LicenceBanner />
       </>
     );

@@ -1,7 +1,7 @@
 import type { MenuSnapshot } from '@dinepos/shared';
 import { ULID_RE } from '@dinepos/shared';
 import { describe, expect, it } from 'vitest';
-import { badgesFor, checkOrder, codeBase, formatRupees, guestUrl, readSettings, rupees, stableId, upiLink } from './logic.js';
+import { alertsToShow, badgesFor, checkOrder, codeBase, formatRupees, guestUrl, readSettings, rupees, stableId, upiLink } from './logic.js';
 
 const menu: MenuSnapshot = {
   menuVersion: 1,
@@ -79,8 +79,18 @@ describe('Table QR rules', () => {
     expect(codeBase({ codeAddress: 'hub', baseUrl: '' }, 'http://x', null)).toBe('');
   });
 
+  it('alerts: only waiting requests, of the kinds switched on, not closed on this terminal; newest last as they came', () => {
+    const r = (id: string, kind: 'order' | 'waiter' | 'pay', status: 'pending' | 'accepted' = 'pending') => ({ id, kind, status });
+    const all = [r('a', 'order'), r('b', 'waiter'), r('c', 'pay'), r('d', 'order', 'accepted')];
+    const on = { alertOrder: true, alertWaiter: true, alertPay: true };
+    expect(alertsToShow(all, on, new Set()).map((x) => x.id)).toEqual(['a', 'b', 'c']);
+    expect(alertsToShow(all, { ...on, alertWaiter: false }, new Set()).map((x) => x.id)).toEqual(['a', 'c']);
+    expect(alertsToShow(all, on, new Set(['a', 'c'])).map((x) => x.id)).toEqual(['b']);
+  });
+
   it('settings fall back to safe values', () => {
-    expect(readSettings([])).toEqual({ enabled: false, acceptMode: 'staff', payOnline: false, baseUrl: '', codeAddress: 'wifi', welcome: '' });
+    expect(readSettings([])).toEqual({ enabled: false, acceptMode: 'staff', payOnline: false, baseUrl: '', codeAddress: 'wifi', welcome: '', alertOrder: true, alertWaiter: true, alertPay: true });
+    expect(readSettings([{ key: 'alertWaiter', value: '0' }])).toMatchObject({ alertOrder: true, alertWaiter: false, alertPay: true });
     expect(readSettings([{ key: 'codeAddress', value: 'hub' }]).codeAddress).toBe('hub');
     expect(readSettings([{ key: 'enabled', value: '1' }, { key: 'acceptMode', value: 'auto' }, { key: 'acceptMode', value: 'weird' }]).acceptMode).toBe('staff');
   });

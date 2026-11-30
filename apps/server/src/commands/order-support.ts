@@ -193,9 +193,9 @@ export function emitTableState(ctx: CommandContext, tableId: string | null): voi
     | undefined;
   if (!t) return;
   const order = t.open_order_id ? ctx.db.prepare('SELECT * FROM "order" WHERE id = ?').get(t.open_order_id) as OrderRow | undefined : undefined;
-  // Sent items count even when their KOT belongs to a merged order (P2-03).
+  // Sent items count even when their KOT belongs to a merged order (P2-03), or when they were placed without a KOT.
   const hasKot = order
-    ? ctx.db.prepare('SELECT 1 FROM kot WHERE order_id = @id UNION ALL SELECT 1 FROM order_item WHERE order_id = @id AND kot_id IS NOT NULL LIMIT 1').get({ id: order.id }) !== undefined
+    ? ctx.db.prepare(`SELECT 1 FROM kot WHERE order_id = @id UNION ALL SELECT 1 FROM order_item WHERE order_id = @id AND (kot_id IS NOT NULL OR status = 'fired') LIMIT 1`).get({ id: order.id }) !== undefined
     : false;
   const kitchen = order && hasKot ? kitchenCounts(ctx.db, order.id, screenStations(ctx.db, ctx.now)) : null;
   const state = deriveTableState(

@@ -160,7 +160,7 @@ describe.skipIf(!hubThere)('online orders through the real order hub', () => {
       await d.getByRole('button', { name: 'Save', exact: true }).click();
       await d.waitFor({ state: 'detached' });
     }
-    await page.getByRole('button', { name: 'Floor', exact: true }).click();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
   });
 
   it('a pickup order (cash at pickup) arrives, is accepted (KOT + bill), marked ready and collected; the customer sees it', async () => {

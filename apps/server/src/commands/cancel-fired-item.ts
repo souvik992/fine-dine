@@ -25,12 +25,12 @@ export const cancelFiredItem = defineCommand({
       entityId: line.id,
       action: 'item.cancel_fired',
       before: { qty: line.qty, status: 'fired', kotNo: line.kot_no },
-      after: { status: 'cancelled', slipKotNo: slip.kotNo, returnToStock: p.returnToStock },
+      after: { status: 'cancelled', slipKotNo: slip?.kotNo ?? null, returnToStock: p.returnToStock },
       reason: p.reason,
       leakage: true,
     });
     reopenIfBilled(ctx, o);
     emitTableState(ctx, o.table_id);
-    return { result: { orderItemId: line.id, kotId: slip.id, kotNo: slip.kotNo } };
+    return { result: { orderItemId: line.id, kotId: slip?.id ?? null, kotNo: slip?.kotNo ?? null } };
   },
 });

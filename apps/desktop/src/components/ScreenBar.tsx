@@ -7,7 +7,7 @@ import { UserBadge } from './UserBadge.js';
  * the way back and the title (as Floor and Settings), and the screen's own tabs or filters on a light row below.
  * On a phone the back button is just the arrow (its name stays for screen readers) and the staff badge is left out.
  */
-export function ScreenBar({ title, onBack, backLabel = 'Floor', right, badge = true, children }: { title: string; onBack: () => void; backLabel?: string; right?: ReactNode; badge?: boolean; children?: ReactNode }) {
+export function ScreenBar({ title, onBack, backLabel = 'Back', right, badge = true, children }: { title: string; onBack: () => void; backLabel?: string; right?: ReactNode; badge?: boolean; children?: ReactNode }) {
   return (
     <header className="shrink-0">
       <div className="appbar short:min-h-12 sm:px-4">

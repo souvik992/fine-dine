@@ -17,9 +17,26 @@ export interface QrSettings {
    */
   codeAddress: 'wifi' | 'hub';
   welcome: string;
+  /** Alerts on the terminals for each kind of guest request (the requests still show on the Table QR screen). */
+  alertOrder: boolean;
+  alertWaiter: boolean;
+  alertPay: boolean;
 }
 
-export const DEFAULT_SETTINGS: QrSettings = { enabled: false, acceptMode: 'staff', payOnline: false, baseUrl: '', codeAddress: 'wifi', welcome: '' };
+export const DEFAULT_SETTINGS: QrSettings = { enabled: false, acceptMode: 'staff', payOnline: false, baseUrl: '', codeAddress: 'wifi', welcome: '', alertOrder: true, alertWaiter: true, alertPay: true };
+
+/**
+ * The guest requests the corner alerts show: waiting ones whose kind has alerts on, minus those closed (×) on this
+ * terminal. Accepted, rejected or done requests leave at once.
+ */
+export function alertsToShow<T extends { id: string; kind: RequestKind; status: RequestStatus }>(
+  requests: readonly T[],
+  s: Pick<QrSettings, 'alertOrder' | 'alertWaiter' | 'alertPay'>,
+  closed: ReadonlySet<string>,
+): T[] {
+  const on: Record<RequestKind, boolean> = { order: s.alertOrder, waiter: s.alertWaiter, pay: s.alertPay };
+  return requests.filter((r) => r.status === 'pending' && on[r.kind] && !closed.has(r.id));
+}
 
 export type RequestKind = 'order' | 'waiter' | 'pay';
 export type RequestStatus = 'pending' | 'accepted' | 'rejected' | 'done';
@@ -157,5 +174,8 @@ export function readSettings(rows: ReadonlyArray<{ key: string; value: string }>
     baseUrl: m.get('baseUrl') ?? '',
     codeAddress: m.get('codeAddress') === 'hub' ? 'hub' : 'wifi',
     welcome: m.get('welcome') ?? '',
+    alertOrder: m.get('alertOrder') !== '0',
+    alertWaiter: m.get('alertWaiter') !== '0',
+    alertPay: m.get('alertPay') !== '0',
   };
 }

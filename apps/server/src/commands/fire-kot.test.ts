@@ -130,11 +130,12 @@ describe('FireKOT', () => {
     expect(kotResult(o.run('FireKOT', orderId, { all: true }))[0]!.stationId).toBe(S.kitchen);
   });
 
-  it('INVALID_STATE when nothing is held, an id is not held, or no station can be found', () => {
+  it('INVALID_STATE when nothing is held, an id is not held, or (kitchen screens on) no station can be found', () => {
     h.fail('FireKOT', { all: true }, 'INVALID_STATE', { orderId, expectedVersion: 1 });
     h.fail('FireKOT', { itemIds: [newId()] }, 'INVALID_STATE', { orderId, expectedVersion: 1 });
     o.run('AddItems', orderId, { items: [line(S.dalMakhani)] });
     h.db.prepare('UPDATE category SET station_id = NULL').run();
+    h.db.prepare(`INSERT INTO config (key, value) VALUES ('kds.enabled', 'true') ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run();
     h.fail('FireKOT', { all: true }, 'INVALID_STATE', { orderId, expectedVersion: 2 });
   });
 

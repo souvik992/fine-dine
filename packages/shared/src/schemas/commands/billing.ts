@@ -89,7 +89,12 @@ export const payInSchema = z.object({ amountPaise: z.number().int().min(1).max(1
 export const payOutSchema = payInSchema;
 export const openDrawerSchema = z.object({ reason: cashReason }).strict();
 
-export const dayEndSchema = z.object({ cashCountedPaise: paise }).strict();
+/** `print` false: the sales report (Z-report) is kept but not printed; PrintZReport prints it later. */
+export const dayEndSchema = z.object({ cashCountedPaise: paise, print: z.boolean().optional() }).strict();
+/** Start of the business date: the cash in hand (counted toward the cash expected at day end). */
+export const startDaySchema = z.object({ openingCashPaise: paise }).strict();
+/** Prints the stored sales report (Z-report) of a closed business date. */
+export const printZReportSchema = z.object({ businessDate: z.iso.date() }).strict();
 
 /** Outlet settings stored in the `config` table (one JSON value per key). */
 export const configSchemas = {
@@ -151,5 +156,6 @@ export const setConfigSchema = z
 export type PrintBillPayload = z.infer<typeof printBillSchema>;
 export type SettlePayload = z.infer<typeof settleSchema>;
 export type DayEndPayload = z.infer<typeof dayEndSchema>;
+export type StartDayPayload = z.infer<typeof startDaySchema>;
 export type SplitBillPayload = z.infer<typeof splitBillSchema>;
 export type SetConfigPayload = z.infer<typeof setConfigSchema>;
