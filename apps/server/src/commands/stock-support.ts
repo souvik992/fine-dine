@@ -119,11 +119,22 @@ export function recipeUse(db: Db, orderItemIds: string[]): Map<string, number> {
  * "Not prepared" on a cancel or reduction (P2-04, ADR-0003): what those portions would have used goes back to
  * stock as an `adjust` movement referenced to the change slip, with the reason. Returns the materials touched.
  */
-export function returnToStock(ctx: CommandContext, kotId: string, lines: UseLine[], reason: string): string[] {
+export function returnToStock(ctx: CommandContext, kotId: string | null, lines: UseLine[], reason: string): string[] {
   const touched: string[] = [];
   for (const [stockItemId, qty] of [...recipeUseOf(ctx.db, lines)].sort(([a], [b]) => a.localeCompare(b))) {
     if (qty <= 0) continue;
-    postMovement(ctx, { stockItemId, deltaMilli: qty, kind: 'adjust', refType: 'kot', refId: kotId, reason: `Not prepared: ${reason}` });
+    postMovement(ctx, { stockItemId, deltaMilli: qty, kind: 'adjust', refType: kotId ? 'kot' : null, refId: kotId, reason: `Not prepared: ${reason}` });
+    touched.push(stockItemId);
+  }
+  return touched;
+}
+
+/** Called by FireKOT for dishes placed without a KOT (kitchen screens off, no station): `sale` movements with no reference. */
+export function consumeWithoutKot(ctx: CommandContext, orderItemIds: string[]): string[] {
+  const touched: string[] = [];
+  for (const [stockItemId, qty] of [...recipeUse(ctx.db, orderItemIds)].sort(([a], [b]) => a.localeCompare(b))) {
+    if (qty <= 0) continue;
+    postMovement(ctx, { stockItemId, deltaMilli: -qty, kind: 'sale', reason: 'Ordered without a KOT' });
     touched.push(stockItemId);
   }
   return touched;

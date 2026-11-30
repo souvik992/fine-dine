@@ -136,19 +136,25 @@ export interface KotGroup {
   /** When it was sent (ISO), from the order's KOTs; absent when not known. */
   firedAt?: string;
   items: OrderItemSnapshot[];
+  /** Lines ordered without a KOT (kitchen screens off and no station): kotNo and seq are 0, nothing to reprint. */
+  noKot?: true;
 }
 
 /**
  * Sent lines grouped by KOT number (newest first), as the cart shows them. Cancelled lines stay in their KOT
- * (shown struck through) so the table can see what was sent and taken back.
+ * (shown struck through) so the table can see what was sent and taken back. Lines ordered without a KOT come last,
+ * as one group.
  */
 export function firedByKot(items: readonly OrderItemSnapshot[], kots: readonly Pick<KotSnapshot, 'id' | 'firedAt'>[] = []): KotGroup[] {
   const groups = new Map<number, OrderItemSnapshot[]>();
+  const noKot: OrderItemSnapshot[] = [];
   for (const i of items) {
-    if ((i.status === 'fired' || i.status === 'cancelled') && i.kotNo !== undefined) groups.set(i.kotNo, [...(groups.get(i.kotNo) ?? []), i]);
+    if (i.status !== 'fired' && i.status !== 'cancelled') continue;
+    if (i.kotNo !== undefined) groups.set(i.kotNo, [...(groups.get(i.kotNo) ?? []), i]);
+    else noKot.push(i);
   }
   const firedAt = new Map(kots.map((k) => [k.id, k.firedAt]));
-  return [...groups.entries()]
+  const withKot: KotGroup[] = [...groups.entries()]
     .sort(([a], [b]) => a - b)
     .map(([kotNo, list], i) => {
       const kotId = list[0]!.kotId;
@@ -156,4 +162,18 @@ export function firedByKot(items: readonly OrderItemSnapshot[], kots: readonly P
       return { kotNo, kotId, seq: i + 1, ...(at ? { firedAt: at } : {}), items: list };
     })
     .reverse();
+  return noKot.length ? [...withKot, { kotNo: 0, kotId: undefined, seq: 0, noKot: true, items: noKot }] : withKot;
+}
+
+/**
+ * The message after Order / Send to kitchen, from a FireKOT result: "KOT 0012, 0013 sent to the kitchen." and/or
+ * the dishes ordered without a KOT (kitchen screens off and no kitchen station set).
+ */
+export function firedMessage(result: { kots?: Array<{ kotNo: number }>; placed?: string[] } | undefined): string {
+  const nos = (result?.kots ?? []).map((k) => String(k.kotNo).padStart(4, '0'));
+  const placed = result?.placed?.length ?? 0;
+  const sent = nos.length ? `KOT ${nos.join(', ')} sent to the kitchen.` : '';
+  if (!placed) return sent || 'Sent to the kitchen.';
+  const noKot = `${placed === 1 ? '1 item' : `${placed} items`} ordered without a KOT (no kitchen station set).`;
+  return sent ? `${sent} ${noKot}` : `Order placed. ${noKot}`;
 }

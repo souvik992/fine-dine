@@ -15,6 +15,11 @@ export class ApiError extends Error {
 
 export interface CommandOptions {
   orderId?: string;
+  /**
+   * A PIN typed with the action itself (Day end asks for it up front). Sent with the first try; a wrong one is
+   * thrown as PIN_REQUIRED instead of opening the manager-PIN prompt.
+   */
+  managerPin?: string;
   expectedVersion?: number;
   /** Reuse an id when the user retries the same action (idempotent replay on the server). */
   commandId?: string;
@@ -108,14 +113,14 @@ export class ApiClient {
       payload,
       createdAt: new Date().toISOString(),
     });
-    let managerPin: string | null = null;
+    let managerPin: string | null = opts.managerPin ?? null;
     for (;;) {
       try {
         return await this.sendCommand<R>(body, managerPin, opts);
       } catch (err) {
         // A manager approves by PIN; the same command (same commandId) is sent again with it.
         const askable = err instanceof ApiError && err.code === 'PIN_REQUIRED' && (err.details as { reason?: string } | undefined)?.reason !== 'too_many_tries';
-        if (!askable || !this.opts.requestManagerPin) throw err;
+        if (!askable || !this.opts.requestManagerPin || opts.managerPin !== undefined) throw err;
         managerPin = await this.opts.requestManagerPin(err);
         if (managerPin === null) throw err;
       }

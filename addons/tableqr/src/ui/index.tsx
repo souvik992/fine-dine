@@ -3,7 +3,7 @@
 import qrcode from 'qrcode-generator';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { formatRupees, type QrSettings, type RequestKind, type RequestStatus } from '../logic.js';
+import { alertsToShow, formatRupees, type QrSettings, type RequestKind, type RequestStatus } from '../logic.js';
 import './ui.css';
 
 interface Host {
@@ -159,13 +159,25 @@ function Actions({ host, r, onDone }: { host: Host; r: Request; onDone: () => vo
   );
 }
 
-function RequestCard({ host, r, onDone, compact }: { host: Host; r: Request; onDone: () => void; compact?: boolean }) {
+function RequestCard({ host, r, onDone, compact, onClose }: { host: Host; r: Request; onDone: () => void; compact?: boolean; onClose?: () => void }) {
   return (
     <li className={`qr:rounded-xl qr:border qr:bg-card qr:p-3 ${r.status === 'pending' ? (r.kind === 'pay' ? 'qr:border-warn' : 'qr:border-danger') : 'qr:border-border qr:opacity-80'}`} data-qr-request={r.kind}>
-      <div className="qr:flex qr:items-baseline qr:gap-2">
+      <div className="qr:flex qr:items-center qr:gap-2">
         <span className="qr:text-lg qr:font-bold">{r.table}</span>
         <span className={`qr:rounded qr:px-1.5 qr:text-xs qr:font-bold ${r.status === 'pending' ? (r.kind === 'pay' ? 'qr:bg-warn qr:text-black' : 'qr:bg-danger qr:text-white') : 'qr:bg-black/10'}`}>{KIND[r.kind]}</span>
         <span className="qr:ml-auto qr:text-xs qr:text-muted-foreground">{ago(r.createdAt)}</span>
+        {onClose ? (
+          <button
+            type="button"
+            className="qr:-mr-1 qr:flex qr:h-7 qr:w-7 qr:items-center qr:justify-center qr:rounded-full qr:text-lg qr:leading-none qr:text-muted-foreground qr:hover:bg-black/10"
+            onClick={onClose}
+            aria-label={`Close ${KIND[r.kind]} from ${r.table}`}
+            title="Close this alert (the request stays on the Table QR screen)"
+            data-qr-close
+          >
+            ×
+          </button>
+        ) : null}
       </div>
       {r.kind === 'order' ? (
         <ul className="qr:mt-1 qr:text-sm">
@@ -193,12 +205,39 @@ function RequestCard({ host, r, onDone, compact }: { host: Host; r: Request; onD
   );
 }
 
-/** Always on: a stack of waiting guest requests in the corner, with a chime for each new one. */
+const CLOSED_KEY = 'tableqr.closedAlerts';
+/** Alerts closed with × on this terminal (kept across restarts; the last 200). */
+function loadClosed(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '[]') as string[]);
+  } catch {
+    return new Set();
+  }
+}
+function saveClosed(ids: Set<string>): void {
+  try {
+    localStorage.setItem(CLOSED_KEY, JSON.stringify([...ids].slice(-200)));
+  } catch {
+    // storage blocked: closing still works until the app restarts
+  }
+}
+
+/**
+ * Always on: a stack of waiting guest requests in the corner, with a chime for each new one. Only the kinds switched on
+ * in Settings › Table QR; a request leaves as soon as it is accepted or handled, and × closes one on this terminal.
+ */
 function Alerts({ host }: { host: Host }) {
   const { data, reload } = useRequests(host);
   const seen = useRef<Set<string> | null>(null);
   const [hidden, setHidden] = useState(false);
-  const pending = (data?.requests ?? []).filter((r) => r.status === 'pending');
+  const [closed, setClosed] = useState<Set<string>>(loadClosed);
+  const close = (id: string) =>
+    setClosed((prev) => {
+      const next = new Set(prev).add(id);
+      saveClosed(next);
+      return next;
+    });
+  const pending = data ? alertsToShow(data.requests, data.settings, closed) : [];
   useEffect(() => {
     if (!data) return;
     const ids = new Set(pending.map((r) => r.id));
@@ -226,7 +265,17 @@ function Alerts({ host }: { host: Host }) {
       </div>
       <ul className="qr:max-h-[60vh] qr:space-y-2 qr:overflow-y-auto">
         {pending.slice(0, 5).map((r) => (
-          <RequestCard key={r.id} host={host} r={r} onDone={() => void reload()} compact />
+          <RequestCard
+            key={r.id}
+            host={host}
+            r={r}
+            compact
+            onClose={() => close(r.id)}
+            onDone={() => {
+              close(r.id); // handled: gone at once, before the next refresh
+              void reload();
+            }}
+          />
         ))}
       </ul>
       {pending.length > 5 ? <p className="qr:mt-2 qr:text-sm qr:text-muted-foreground">+ {pending.length - 5} more on the Table QR screen</p> : null}
@@ -242,7 +291,7 @@ function Screen({ host }: { host: Host }) {
     <div className="qr:flex qr:h-full qr:flex-col">
       <header className="qr:flex qr:items-center qr:gap-3 qr:border-b qr:border-border qr:bg-card qr:px-4 qr:py-2.5">
         <button className="btn" onClick={host.back}>
-          ← Floor
+          ← Back
         </button>
         <h1 className="qr:font-display qr:text-xl qr:font-semibold">Table QR</h1>
         {data && !data.settings.enabled ? <span className="qr:text-sm qr:text-danger">Switched off in Settings › Table QR: guests cannot order.</span> : null}
@@ -385,6 +434,22 @@ function Settings({ host }: { host: Host }) {
             ))}
           </select>
         </Field>
+        <fieldset className="qr:space-y-2" data-qr-alert-kinds>
+          <legend className="qr:text-sm qr:font-semibold">Alerts on the terminals</legend>
+          <p className="qr:text-xs qr:text-muted-foreground">A box in the corner with a chime. Every request still shows on the Table QR screen.</p>
+          {(
+            [
+              ['alertOrder', 'Guest orders'],
+              ['alertWaiter', 'Waiter calls'],
+              ['alertPay', 'Guests who say they paid by UPI'],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key} className="qr:flex qr:items-center qr:gap-3">
+              <input type="checkbox" checked={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.checked })} className="qr:h-5 qr:w-5" />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
         <Field label="Welcome line" hint="Shown at the top of the guest menu, e.g. “Order here, pay at the counter”.">
           <input className="input" maxLength={200} value={form.welcome} onChange={(e) => setForm({ ...form, welcome: e.target.value })} />
         </Field>

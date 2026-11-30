@@ -139,3 +139,10 @@ One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 - 2026-11-30 Bill number format (Settings › Outlet & bills): presets B/26-27/000001, B-2627-000001, B2627000001 or B/000001 with 4–8 digits (`bill.numberFormat`); 16-character GST limit checked; the count carries on when changed
 - 2026-11-30 DinePOS 0.1.16 (Windows and Android): Free plan limits, online-orders banner reason, KDS switch, menu on/off per channel, KOT numbers, bill number format; DinePOS for Android 0.1.16 uploaded to the portal
 - 2026-11-30 DinePOS 0.1.17 (Windows and Android): Settings › Licence › "Request free licence" (a support ticket at PosiNext Cloud; the Free key comes when the PosiNext team approves it); the trial has every feature
+- 2026-12-01 Order with Kitchen display (KDS) off: dishes with no kitchen station are placed without a KOT (no print; still billed and taken from stock) instead of being refused; dishes with a station print their KOT as before. With KDS on a station is still required
+- 2026-12-01 Kitchen display switched on: a default Kitchen station (created if missing, with a screen) becomes the outlet's default station, so every dish without a station goes there
+- 2026-12-01 UI Order screen: Order / Kitchen, Bill and Settle are always pressable (they say what to do first when they cannot act) and are big coloured tiles (red, dark, green) with their F-key and a count of new items on Order
+- 2026-12-01 Start day: after sign-in the counter asks for the cash in hand (`StartDay`, counted toward cash expected) before the floor opens; Day end asks for a PIN, offers Preview sales report and Print sales report (`DayEnd` `print`, `PrintZReport`), and signs out when done
+- 2026-12-01 UI Settings › Kitchen: "Kitchen station for items without one" moved here from Outlet & bills
+- 2026-12-01 UI The "← Floor" buttons say "← Back"
+- 2026-12-01 Table QR 1.1.3: an alert leaves as soon as it is accepted or handled; × closes any alert on this terminal (the request stays on the Table QR screen); Settings › Table QR › "Alerts on the terminals": on/off for guest orders, waiter calls and UPI "says paid"

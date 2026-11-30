@@ -87,7 +87,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       onSent: (e, res) => {
         if (res.order) keepOrder(res.order);
         if (e.type === 'OpenTable' || e.type === 'FireKOT' || e.type === 'SetCovers') void qc.invalidateQueries({ queryKey: ['floor'] });
-        if (e.type === 'FireKOT') notify('ok', `${e.offline ? `Table ${e.table.label}: ` : ''}${firedMessage(res.result as { kots?: Array<{ kotNo: number }> })}`);
+        if (e.type === 'FireKOT') notify('ok', `${e.offline ? `Table ${e.table.label}: ` : ''}${firedMessage(res.result as { kots?: Array<{ kotNo: number }>; placed?: string[] })}`);
       },
       onSnapshot: keepOrder,
       onSkipped: (e, why) => notify('ok', `Table ${e.table.label}: ${why}`),

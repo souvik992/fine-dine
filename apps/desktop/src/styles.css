@@ -94,6 +94,12 @@
   .appbar { @apply flex shrink-0 items-center gap-2 bg-primary px-3 text-primary-foreground; min-height: 3.5rem; }
   .appbar .btn:not(.btn-primary) { @apply border-transparent text-foreground; }
   .btn-outline { @apply border-primary text-primary enabled:hover:bg-accent; }
+  /* the order screen's Order / Kitchen, Bill and Settle: big coloured tiles, always pressable (they say why when they can't act) */
+  .action-btn { @apply relative flex h-16 flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-base font-bold shadow-md transition hover:-translate-y-px hover:shadow-lg hover:brightness-110 active:translate-y-0 active:scale-[.98] active:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2; }
+  .action-btn kbd { @apply rounded bg-white/20 px-1.5 font-sans text-[10px] font-semibold leading-4 tracking-wide; }
+  .action-order { @apply bg-primary text-primary-foreground; }
+  .action-bill { @apply bg-foreground text-background; }
+  .action-settle { @apply bg-ok text-white; }
   /* filters and counts: round, light; chosen = brand colour */
   .pill { @apply inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-3 text-xs font-semibold; }
   .pill[aria-checked="true"] { @apply border-primary bg-primary text-primary-foreground; }

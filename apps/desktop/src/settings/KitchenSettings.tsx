@@ -31,10 +31,30 @@ export function KitchenSettings() {
           label="Kitchen display (KDS)"
           hint={
             kds
-              ? 'On: the order screen says Kitchen; tickets show on the kitchen screens set up below.'
-              : 'Off: the order screen says Order and the KOT prints at the stations’ printers, then Bill and Settle.'
+              ? 'On: the order screen says Kitchen; tickets show on the kitchen screens set up below. Dishes without a station of their own go to the default kitchen.'
+              : 'Off: the order screen says Order. Dishes with a station print their KOT at its printers; the rest are just ordered. Then Bill and Settle. Switching on adds a default Kitchen for every dish without a station.'
           }
         />
+        <div className="border-t border-border py-3">
+          <Field
+            label="Kitchen station for items without one"
+            hint={kds ? 'Their KOT goes to this station. None: such items cannot be sent while the kitchen display is on.' : 'Their KOT prints at this station. None: such items are just ordered, with no KOT.'}
+          >
+            <select
+              className="input"
+              aria-label="Kitchen station for items without one"
+              value={config.data['kot.default_station_id'] ?? ''}
+              onChange={(e) => void save('SetConfig', { values: { 'kot.default_station_id': e.target.value || null } })}
+            >
+              <option value="">{kds ? 'None (refuse to send)' : 'None (order without a KOT)'}</option>
+              {stations.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
         <ErrorText error={error} />
       </section>
       <SectionHeader

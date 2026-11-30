@@ -20,7 +20,6 @@ interface Form {
   upiVpa: string;
   upiPayee: string;
   billPrinterId: string;
-  defaultStationId: string;
 }
 
 const lines = (s: string) => s.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -43,7 +42,6 @@ function toForm(c: OutletConfig): Form {
     upiVpa: c['bill.upiVpa'] ?? '',
     upiPayee: c['bill.upiPayeeName'] ?? '',
     billPrinterId: c['bill.printerId'] ?? '',
-    defaultStationId: c['kot.default_station_id'] ?? '',
   };
 }
 
@@ -104,7 +102,6 @@ export function OutletSettings() {
       'bill.upiVpa': orNull(form.upiVpa),
       'bill.upiPayeeName': orNull(form.upiPayee),
       'bill.printerId': orNull(form.billPrinterId),
-      'kot.default_station_id': orNull(form.defaultStationId),
     };
     const before: OutletConfig = { ...config.data, 'bill.numberFormat': config.data['bill.numberFormat'] ?? DEFAULT_BILL_NUMBER_FORMAT };
     const values = Object.fromEntries(Object.entries(next).filter(([k, v]) => JSON.stringify(before[k as keyof OutletConfig]) !== JSON.stringify(v)));
@@ -214,16 +211,6 @@ export function OutletSettings() {
             {printers.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Kitchen station for items without one">
-          <select className="input" value={form.defaultStationId} onChange={(e) => set({ defaultStationId: e.target.value })}>
-            <option value="">None (refuse to send)</option>
-            {catalog.data?.stations.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
               </option>
             ))}
           </select>

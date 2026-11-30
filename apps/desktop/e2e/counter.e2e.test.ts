@@ -106,7 +106,14 @@ describe('takeaway and delivery from the floor', () => {
     await page.getByRole('button', { name: /Asha \(Owner\)/ }).click({ timeout: 20_000 });
     await page.keyboard.type('1234');
     await page.keyboard.press('Enter');
+    // the business date opened with the licence is not started yet: the counter asks for the cash in hand first
+    const start = page.getByTestId('start-day');
+    await start.waitFor({ timeout: 10_000 });
+    await start.getByLabel('Cash in hand (₹)').fill('2000');
+    await start.getByRole('button', { name: 'Start day' }).click();
     await page.waitForSelector('[data-table="T1"]', { timeout: 10_000 });
+    const day = (await (await fetch(`${SERVER}/v1/day`, { headers: { 'x-user-session': token } })).json()) as { started: boolean; openingCashPaise: number };
+    expect(day).toMatchObject({ started: true, openingCashPaise: 200_000 });
   }, 120_000);
 
   afterAll(async () => {
@@ -246,5 +253,24 @@ describe('takeaway and delivery from the floor', () => {
     const bills = (await (await fetch(`${SERVER}/v1/bills`, { headers: { 'x-user-session': token } })).json()) as { bills: Array<{ table: string; totalPaise: number }> };
     expect(bills.bills.find((b) => b.table === 'Takeaway #4')?.totalPaise).toBe(27_300);
     await page.getByRole('button', { name: /Floor|Back/ }).first().click().catch(() => undefined);
+  });
+
+  it('day end asks for a PIN and offers a preview of the sales report; it is refused while orders are open', async () => {
+    await page.waitForSelector('[data-table="T1"]', { timeout: 10_000 });
+    await page.getByRole('button', { name: 'Day end' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Day end' });
+    await dlg.getByLabel('Cash counted in the drawer (₹)').fill('2000');
+    await dlg.getByRole('button', { name: 'Preview sales report' }).click();
+    await expect.poll(() => dlg.getByTestId('z-preview').innerText(), { timeout: 5_000 }).toMatch(/\d{4}-\d{2}-\d{2}/);
+    await dlg.getByLabel('Print sales report').waitFor();
+    expect(await dlg.getByRole('button', { name: 'Close the day' }).isDisabled()).toBe(true); // no PIN yet
+    await dlg.getByLabel('Your PIN').fill('9999');
+    await dlg.getByRole('button', { name: 'Close the day' }).click();
+    await expect.poll(() => dlg.getByRole('alert').innerText(), { timeout: 5_000 }).toMatch(/PIN/);
+    await dlg.getByLabel('Your PIN').fill('1234');
+    await dlg.getByRole('button', { name: 'Close the day' }).click();
+    await expect.poll(() => dlg.getByRole('alert').innerText(), { timeout: 5_000 }).toMatch(/still open/);
+    await page.screenshot({ path: path.join(SHOTS, 'dinepos-day-end.png') });
+    await page.keyboard.press('Escape');
   });
 });

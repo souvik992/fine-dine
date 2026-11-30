@@ -46,8 +46,5 @@ export function fireChoices(items: readonly OrderItemSnapshot[]): Array<{ label:
 
 export const kotText = (kotNo: number) => `KOT ${String(kotNo).padStart(4, '0')}`;
 
-/** "KOT 0012 sent" / "KOT 0012, 0013 sent" from a FireKOT result (one KOT per kitchen station). */
-export function firedMessage(result: { kots?: Array<{ kotNo: number }> } | undefined): string {
-  const nos = (result?.kots ?? []).map((k) => String(k.kotNo).padStart(4, '0'));
-  return nos.length ? `KOT ${nos.join(', ')} sent to the kitchen.` : 'Sent to the kitchen.';
-}
+/** The message after a Fire (shared with the counter screen; see @dinepos/client). */
+export { firedMessage } from '@dinepos/client';

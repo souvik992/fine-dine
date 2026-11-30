@@ -40,5 +40,8 @@ describe('captain basket', () => {
     expect(kotText(7)).toBe('KOT 0007');
     expect(firedMessage({ kots: [{ kotNo: 12 }, { kotNo: 13 }] })).toBe('KOT 0012, 0013 sent to the kitchen.');
     expect(firedMessage(undefined)).toBe('Sent to the kitchen.');
+    // kitchen screens off: dishes with no kitchen station are ordered without a KOT
+    expect(firedMessage({ kots: [{ kotNo: 12 }], placed: ['a', 'b'] })).toBe('KOT 0012 sent to the kitchen. 2 items ordered without a KOT (no kitchen station set).');
+    expect(firedMessage({ kots: [], placed: ['a'] })).toBe('Order placed. 1 item ordered without a KOT (no kitchen station set).');
   });
 });

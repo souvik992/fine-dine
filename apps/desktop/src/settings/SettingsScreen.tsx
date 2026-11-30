@@ -61,11 +61,11 @@ export function SettingsScreen({ onBack, initial }: { onBack: () => void; initia
     <div className="flex h-full flex-col">
       <header className="appbar short:min-h-12">
         {/* a phone: the arrow goes back to the list from a section, and to the floor from the list */}
-        <button className="btn h-10 w-10 px-0 md:hidden" onClick={listOnPhone ? onBack : () => setListOnPhone(true)} aria-label={listOnPhone ? (session ? 'Floor' : 'Back') : 'All settings'}>
+        <button className="btn h-10 w-10 px-0 md:hidden" onClick={listOnPhone ? onBack : () => setListOnPhone(true)} aria-label={listOnPhone ? 'Back' : 'All settings'}>
           <ArrowLeft className="h-5 w-5" />
         </button>
         <button className="btn max-md:hidden" onClick={onBack}>
-          <ArrowLeft className="h-4 w-4" /> {session ? 'Floor' : 'Back'}
+          <ArrowLeft className="h-4 w-4" /> Back
         </button>
         <h1 className="min-w-0 truncate font-display text-xl font-semibold md:ml-1">
           <span className={listOnPhone ? '' : 'max-md:hidden'}>Settings</span>

@@ -57,7 +57,9 @@ quantity instead of adding a second line (lines already sent to the kitchen are 
 - Item tap → modifier sheet: required variation, add-on groups with min/max, quick-note chips, free note,
   course selector.
 - Footer buttons: Order / Kitchen (F8), Bill (F9; prints or reprints the bill), Settle (F10), More (discount, covers, captain,
-  customer, transfer items).
+  customer, transfer items). Order / Kitchen, Bill and Settle are big coloured tiles (brand red, dark, green), never greyed
+  out: pressed when they cannot act, they say what to do first (place the order, print the bill). Order shows a count of
+  new items.
 - Conflict banner when the order changed elsewhere. Built in P2-07: a refused decision (print, settle, split, move,
   merge, move items, change a sent item) shows what was not done and who changed the table, how and when.
 - Table actions (P2-03) in the order header, by right: **Move** (pick a free table), **Merge** (pick an occupied

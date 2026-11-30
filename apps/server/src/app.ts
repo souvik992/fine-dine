@@ -333,7 +333,7 @@ export function buildApp(deps: AppDeps): DinePosApp {
   sessionRoutes(app, { db, now, timeZone });
   stockRoutes(app, { db, now });
   couponRoutes(app, { db, now, timeZone });
-  cashierRoutes(app, { db, now });
+  cashierRoutes(app, { db, now, timeZone });
   deviceRoutes(app, { db, now });
   reportRoutes(app, { db, now, timeZone });
   webAppRoutes(app, 'captain', deps.captainDir ?? defaultWebDir('captain'));

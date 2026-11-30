@@ -1,4 +1,5 @@
-// Shared by ModifyFiredItem and CancelFiredItem: find the fired line, send a change slip to its station.
+// Shared by ModifyFiredItem and CancelFiredItem: find the fired line, send a change slip to its station (none for a
+// dish placed without a KOT: kitchen screens off and no station).
 import type { KotKind } from '@dinepos/printing';
 import type { OrderRow } from '../core/command-handler.js';
 import type { CommandContext } from '../core/context.js';
@@ -16,9 +17,10 @@ export interface FiredLine {
   tax_rate_bp: number;
   note: string | null;
   course: number;
-  station_id: string;
-  kot_id: string;
-  kot_no: number;
+  /** Null for a dish placed without a KOT. */
+  station_id: string | null;
+  kot_id: string | null;
+  kot_no: number | null;
   added_by: string | null;
   added_at: string;
   original_order_id: string | null;
@@ -46,7 +48,15 @@ export function sendChangeSlip(
   order: OrderRow,
   line: FiredLine,
   change: { kind: Extract<KotKind, 'modify' | 'cancel'>; removedQty: number; nowQty: number | null; reason: string; stock: UseLine | null },
-): { id: string; kotNo: number } {
+): { id: string; kotNo: number } | null {
+  if (!line.kot_id || !line.station_id) {
+    // placed without a KOT: no kitchen to tell; "not prepared" still returns the stock
+    if (change.stock) {
+      const touched = returnToStock(ctx, null, [change.stock], change.reason);
+      if (touched.length) stockChanged(ctx, touched);
+    }
+    return null;
+  }
   const station = ctx.db.prepare('SELECT id, name FROM station WHERE id = ?').get(line.station_id) as { id: string; name: string };
   const addons = ctx.db.prepare('SELECT name_snapshot AS name, qty FROM order_item_addon WHERE order_item_id = ? ORDER BY name_snapshot').all(line.id) as Array<{
     name: string;
@@ -59,7 +69,7 @@ export function sendChangeSlip(
     change.kind,
     [{ qty: -change.removedQty, nowQty: change.nowQty, name: line.name_snapshot, course: line.course, note: line.note, addons: change.kind === 'cancel' ? addons : [] }],
     kotHeader(ctx, order),
-    { forKotNo: line.kot_no, reason: change.reason },
+    { forKotNo: line.kot_no ?? 0, reason: change.reason },
   );
   if (change.stock) {
     const touched = returnToStock(ctx, slip.id, [change.stock], `KOT ${slip.kotNo}, ${change.reason}`);

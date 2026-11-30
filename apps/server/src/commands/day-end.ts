@@ -1,5 +1,5 @@
 import { renderZReport, type ZReportData } from '@dinepos/printing';
-import { dayEndSchema, lineAmount } from '@dinepos/shared';
+import { dayEndSchema, lineAmount, printZReportSchema, startDaySchema } from '@dinepos/shared';
 import { openNextBusinessDay } from '../core/business-day.js';
 import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
@@ -76,7 +76,7 @@ export function buildZReport(db: Db, businessDate: string, cashCountedPaise: num
     byMode,
     byArea,
     byCategory: [...cats.entries()].map(([name, c]) => ({ name, ...c })).sort((a, b) => b.amountPaise - a.amountPaise),
-    cancelledAfterFire: one(`SELECT count(*) FROM order_item oi JOIN "order" o ON o.id = oi.order_id WHERE o.business_date = ? AND oi.status = 'cancelled' AND oi.kot_id IS NOT NULL`),
+    cancelledAfterFire: one(`SELECT count(*) FROM order_item oi JOIN "order" o ON o.id = oi.order_id WHERE o.business_date = ? AND oi.status = 'cancelled'`),
     cashExpectedPaise: cashPayments + payIn - payOut,
     cashCountedPaise,
     voids: db
@@ -103,6 +103,8 @@ export const dayEnd = defineCommand({
   needsOrder: false,
   apply(ctx, p) {
     const { db } = ctx;
+    // the person closing confirms with a PIN (their own, or a manager's): closing cannot be undone
+    if (ctx.actor.userId) ctx.approve({ right: 'dayend' }, 'Enter your PIN to close the day.');
     const open = db
       .prepare(`SELECT o.id, COALESCE(t.label, CASE o.type WHEN 'delivery' THEN 'Delivery' ELSE 'Takeaway' END || COALESCE(' #' || o.ticket_no, '')) AS label FROM "order" o LEFT JOIN dining_table t ON t.id = o.table_id WHERE o.state IN ('open', 'billed') ORDER BY 2`)
       .all() as Array<{ id: string; label: string }>;
@@ -133,7 +135,7 @@ export const dayEnd = defineCommand({
     const next = licence.canOpenDay ? openNextBusinessDay(db, ctx.timeZone, ctx.now, `day end of ${ctx.businessDate}`) : null;
 
     const printer = billPrinter(db, cfg);
-    if (printer) {
+    if (printer && p.print !== false) {
       const { bytes, preview } = renderZReport(z, { paper: printer.paper });
       ctx.print({ printerId: printer.id, docKind: 'zreport', refId: ctx.businessDate, bytes, previewText: preview });
     }
@@ -155,6 +157,44 @@ export const dayEnd = defineCommand({
     });
     ctx.emit('system', 'day.changed', { businessDate: next, closedDate: ctx.businessDate });
     ctx.outbox('day.closed', { businessDate: ctx.businessDate, zReport: z });
-    return { result: { closedDate: ctx.businessDate, nextDate: next, zReport: z, printerId: printer?.id ?? null, ...(next ? {} : { licence: licence.message }) } };
+    return { result: { closedDate: ctx.businessDate, nextDate: next, zReport: z, printerId: p.print !== false ? (printer?.id ?? null) : null, ...(next ? {} : { licence: licence.message }) } };
+  },
+});
+
+/** Start of the business date (the counter's Start day screen): records the cash in hand, once per date. */
+export const startDay = defineCommand({
+  type: 'StartDay',
+  schema: startDaySchema,
+  right: 'bill.settle',
+  needsOrder: false,
+  apply(ctx, p) {
+    const done = ctx.db.prepare("SELECT 1 FROM cash_movement WHERE business_date = ? AND kind = 'opening'").get(ctx.businessDate);
+    if (done) throw new PosError('INVALID_STATE', `The day ${ctx.businessDate} is already started.`);
+    ctx.db
+      .prepare("INSERT INTO cash_movement (id, business_date, kind, amount_paise, reason, user_id, at) VALUES (?, ?, 'opening', ?, 'start of day', ?, ?)")
+      .run(ctx.commandId, ctx.businessDate, p.openingCashPaise, ctx.actor.userId, ctx.nowIso);
+    ctx.audit({ entity: 'business_day', entityId: ctx.businessDate, action: 'day.start', after: { openingCashPaise: p.openingCashPaise } });
+    ctx.emit('system', 'day.changed', { businessDate: ctx.businessDate, started: true });
+    ctx.emit('cash', 'cash.changed', { kind: 'opening', amountPaise: p.openingCashPaise });
+    return { result: { businessDate: ctx.businessDate, openingCashPaise: p.openingCashPaise } };
+  },
+});
+
+/** Prints the stored sales report (Z-report) of a closed business date on the bill printer (day end's Print option). */
+export const printZReport = defineCommand({
+  type: 'PrintZReport',
+  schema: printZReportSchema,
+  right: 'dayend',
+  needsOrder: false,
+  allowWhenDayClosed: true,
+  apply(ctx, p) {
+    const json = ctx.db.prepare('SELECT z_report_json FROM business_day WHERE date = ? AND closed_at IS NOT NULL').pluck().get(p.businessDate) as string | null | undefined;
+    if (!json) throw new PosError('NOT_FOUND', `The day ${p.businessDate} is not closed, so it has no sales report yet.`);
+    const printer = billPrinter(ctx.db, getConfig(ctx.db));
+    if (!printer) throw new PosError('INVALID_STATE', 'No bill printer is set up (Settings › Printers).');
+    const { bytes, preview } = renderZReport(JSON.parse(json) as ZReportData, { paper: printer.paper });
+    ctx.print({ printerId: printer.id, docKind: 'zreport', refId: p.businessDate, bytes, previewText: preview });
+    ctx.audit({ entity: 'business_day', entityId: p.businessDate, action: 'day.zreport_print' });
+    return { result: { businessDate: p.businessDate, printerId: printer.id } };
   },
 });

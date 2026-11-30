@@ -96,6 +96,10 @@ const settingsSchema = z
     baseUrl: z.union([z.literal(''), z.string().trim().max(200).regex(/^https?:\/\/[^\s/?#]+(:\d+)?\/?$/, 'Use an address such as http://192.168.1.20:7420')]),
     codeAddress: z.enum(['wifi', 'hub']).default('wifi'),
     welcome: z.string().trim().max(200),
+    // older terminals do not send these: alerts stay on
+    alertOrder: z.boolean().default(true),
+    alertWaiter: z.boolean().default(true),
+    alertPay: z.boolean().default(true),
   })
   .strict();
 const codesSchema = z.object({ tableIds: z.array(id26).max(500).optional(), renew: z.boolean().default(false) }).strict();
@@ -147,6 +151,9 @@ export function register(host: Host): void {
         ['baseUrl', p.baseUrl.replace(/\/+$/, '')],
         ['codeAddress', p.codeAddress],
         ['welcome', p.welcome],
+        ['alertOrder', p.alertOrder ? '1' : '0'],
+        ['alertWaiter', p.alertWaiter ? '1' : '0'],
+        ['alertPay', p.alertPay ? '1' : '0'],
       ];
       for (const [k, v] of rows) ctx.db.prepare('INSERT INTO tableqr_setting (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, v);
       ctx.audit({ entity: 'tableqr', entityId: 'settings', action: 'tableqr.settings', before, after: p });

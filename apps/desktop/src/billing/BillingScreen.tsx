@@ -11,7 +11,7 @@ import { elapsedMinutes, formatElapsed } from '../floor/floor-model.js';
 import { isCounterOrder, orderTitle } from '../floor/counter-model.js';
 import { CaptainPicker } from './CaptainPicker.js';
 import { Cart } from './Cart.js';
-import { firedByKot, hasChoices, needsChoices, resolveQuickEntry, visibleItems } from './menu-model.js';
+import { firedByKot, firedMessage, hasChoices, needsChoices, resolveQuickEntry, visibleItems } from './menu-model.js';
 import { FiredItemDialog } from './FiredItemDialog.js';
 import { ModifierSheet, type SheetResult } from './ModifierSheet.js';
 import { addOrMerge, changeBy, type LineCommand } from './order-lines.js';
@@ -98,6 +98,8 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
   const parts = order?.bills.filter((b) => b.state === 'printed' || b.state === 'settled') ?? [];
   const unpaidParts = order?.state === 'billed' ? parts.filter((b) => b.state === 'printed').length : 0;
   const canPrint = order?.state === 'open' && held.length === 0 && firedCount > 0 && configQuery.data !== undefined;
+  /** Settings › Kitchen › Kitchen display: on, F8 says Kitchen; off (the default), F8 says Order. */
+  const kdsOn = configQuery.data?.['kds.enabled'] === true;
 
   /** F9 on a printed bill reprints it (DUPLICATE, same number; a manager PIN when the role needs one). */
   const reprintBill = () => {
@@ -118,11 +120,12 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
   const openBill = () => {
     if (canPrint) setDialog('bill');
     else if (printedBill) reprintBill();
-    else if (held.length) setToast({ kind: 'error', text: 'Send the new items to the kitchen (F8) before printing the bill.' });
-    else setToast({ kind: 'error', text: 'Nothing to bill yet.' });
+    else if (held.length) setToast({ kind: 'error', text: kdsOn ? 'Send the new items to the kitchen (F8) before printing the bill.' : 'Place the order (F8) before printing the bill.' });
+    else setToast({ kind: 'error', text: 'Nothing to bill yet. Add items and place the order first.' });
   };
   const openSettle = () => {
     if (printedBill) setDialog('settle');
+    else if (held.length || !firedCount) setToast({ kind: 'error', text: kdsOn ? 'Send the items to the kitchen (F8), then print the bill (F9) before settling.' : 'Place the order (F8), then print the bill (F9) before settling.' });
     else setToast({ kind: 'error', text: 'Print the bill first (F9).' });
   };
 
@@ -200,11 +203,11 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
 
   const fire = () => {
     if (held.length === 0) {
-      setToast({ kind: 'error', text: 'Nothing new to send to the kitchen.' });
+      setToast({ kind: 'error', text: kdsOn ? 'Nothing new to send to the kitchen.' : 'Nothing new to order. Add items first.' });
       return;
     }
-    void session.run<{ kots: Array<{ kotNo: number }> }>('FireKOT', { all: true }).then(
-      (r) => setToast({ kind: 'ok', text: `Sent to kitchen: KOT ${r.result.kots.map((k) => String(k.kotNo).padStart(4, '0')).join(', ')}` }),
+    void session.run<{ kots: Array<{ kotNo: number }>; placed?: string[] }>('FireKOT', { all: true }).then(
+      (r) => setToast({ kind: 'ok', text: firedMessage(r.result) }),
       (e: unknown) => setToast({ kind: 'error', text: e instanceof ApiError ? e.message : 'Could not send the KOT.' }),
     );
   };
@@ -283,8 +286,8 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
       {/* the brand-coloured top bar, as on the floor; its buttons and the captain list stay light */}
       <header className="appbar flex-wrap gap-x-3 gap-y-2 py-2 short:min-h-12 short:py-1.5 lg:px-4 [&_.text-muted-foreground]:text-primary-foreground/80">
         {/* a phone: just the arrow (its name stays "Floor"), so the title and time fit on the first line */}
-        <button className={`btn ${compact ? 'w-10 px-0' : ''}`} onClick={onBack} title="Back to floor (Esc)" aria-label={compact ? 'Floor' : undefined}>
-          <ArrowLeft className="h-4 w-4" /> {compact ? null : 'Floor'}
+        <button className={`btn ${compact ? 'w-10 px-0' : ''}`} onClick={onBack} title="Back to floor (Esc)" aria-label={compact ? 'Back' : undefined}>
+          <ArrowLeft className="h-4 w-4" /> {compact ? null : 'Back'}
         </button>
         <h1 className="min-w-0 truncate font-display text-xl font-semibold" data-testid="order-title">
           {tableTitle}
@@ -446,28 +449,28 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
           />
           <div className={`grid w-full grid-cols-3 gap-2 border-t border-border bg-card p-3 ${compact ? '' : 'border-l'}`}>
             {/* Settings › Kitchen › "Kitchen display (KDS)": on, new items go to the screens; off (default), Order prints the KOT */}
-            <button className="btn btn-primary h-12 whitespace-normal px-2 leading-tight" onClick={fire} disabled={held.length === 0} data-testid="send-kitchen">
-              {configQuery.data?.['kds.enabled'] ? (
-                <>
-                  <Flame className="h-4 w-4" /> Kitchen
-                </>
-              ) : (
-                <>
-                  <Flame className="h-4 w-4" /> Order
-                </>
-              )}{' '}
-              <kbd className="text-xs opacity-80">F8</kbd>
+            <button className="action-btn action-order" onClick={fire} data-testid="send-kitchen" title={kdsOn ? 'Send the new items to the kitchen' : 'Place the order'}>
+              <span className="flex items-center gap-1.5">
+                <Flame className="h-5 w-5" /> {kdsOn ? 'Kitchen' : 'Order'}
+              </span>
+              <kbd>F8</kbd>
+              {held.length ? (
+                <span className="absolute -right-1.5 -top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-card px-1.5 text-xs font-bold text-primary shadow ring-2 ring-primary" aria-label={`${held.length} new`}>
+                  {held.length}
+                </span>
+              ) : null}
             </button>
-            <button
-              className="btn h-12 px-2"
-              onClick={openBill}
-              disabled={!canPrint && !printedBill}
-              title={printedBill ? 'Print the bill again' : 'Print the bill'}
-            >
-              <Printer className="h-4 w-4" /> Bill <kbd className="text-xs">F9</kbd>
+            <button className="action-btn action-bill" onClick={openBill} title={printedBill ? 'Print the bill again' : 'Print the bill'}>
+              <span className="flex items-center gap-1.5">
+                <Printer className="h-5 w-5" /> Bill
+              </span>
+              <kbd>F9</kbd>
             </button>
-            <button className="btn h-12" onClick={openSettle} disabled={!printedBill}>
-              <Wallet className="h-4 w-4" /> Settle <kbd className="text-xs">F10</kbd>
+            <button className="action-btn action-settle" onClick={openSettle} title="Take the payment">
+              <span className="flex items-center gap-1.5">
+                <Wallet className="h-5 w-5" /> Settle
+              </span>
+              <kbd>F10</kbd>
             </button>
           </div>
         </div>

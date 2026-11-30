@@ -58,12 +58,12 @@ export const modifyFiredItem = defineCommand({
       entityId: line.id,
       action: 'item.modify_fired',
       before: { qty: line.qty, kotNo: line.kot_no },
-      after: { qty: p.newQty, cancelledLineId: cancelledId, slipKotNo: slip.kotNo, returnToStock: p.returnToStock },
+      after: { qty: p.newQty, cancelledLineId: cancelledId, slipKotNo: slip?.kotNo ?? null, returnToStock: p.returnToStock },
       reason: p.reason,
       leakage: true,
     });
     reopenIfBilled(ctx, o);
     emitTableState(ctx, o.table_id);
-    return { result: { orderItemId: line.id, qty: p.newQty, kotId: slip.id, kotNo: slip.kotNo } };
+    return { result: { orderItemId: line.id, qty: p.newQty, kotId: slip?.id ?? null, kotNo: slip?.kotNo ?? null } };
   },
 });

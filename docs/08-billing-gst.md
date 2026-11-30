@@ -114,6 +114,14 @@ Decided 2026-11-02 with the product owner:
   counted (a difference is a leakage flag). Stored in `business_day.z_report_json`, printed on the bill printer.
   The next business date opens in the same transaction; `processed_command` older than 7 days and all but the
   last 10,000 `event_log` rows are pruned.
+- Day start and day end on the counter (product owner 2026-12-01): after sign-in the desktop shows **Start day** until
+  the open business date is started; `StartDay` (right `bill.settle`) records the cash in hand once per date as an
+  `opening` cash movement, which counts toward cash expected. `GET /v1/day` says whether it is started. Demo seeding
+  starts the day with ₹0. **Day end** asks for the PIN of the person closing (`DayEnd` calls `approve` with
+  `dayend`: their own PIN or a manager's), offers **Preview sales report** (`GET /v1/day-end/preview`, the report as it
+  would print; nothing saved) and **Print sales report** (`print`: false keeps the report unprinted). After closing:
+  Print sales report again (`PrintZReport` from the stored report), Preview (`GET /v1/day-end/report?date=`), and
+  **Done · sign out** signs out so the next person starts the new day.
 
 ## Online orders (P4-06; product owner 2026-11-03)
 - The bill is DinePOS's own, at its menu prices (exclusive of GST, as orders without a table are), with no service
