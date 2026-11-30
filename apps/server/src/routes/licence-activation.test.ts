@@ -32,7 +32,7 @@ beforeEach(async () => {
   db = createTestDb();
   const fakeFetch = ((url: string | URL, init?: RequestInit) => {
     const u = String(url);
-    if (u.endsWith('/v1/activate')) {
+    if (u.endsWith('/v1/activate') || u.endsWith('/v1/free-licence/request')) {
       calls.push({ url: u, body: JSON.parse(init?.body as string) as Record<string, unknown> });
       return answer();
     }
@@ -105,5 +105,24 @@ describe('licence activation through DinePOS Cloud (P7-03)', () => {
     expect((await activate({ mode: 'trial', email: 'a@b.in', password: 'x' }, cashier)).json()).toMatchObject({ error: { code: 'FORBIDDEN' } });
     expect((await activate({ mode: 'trial', email: '', password: '' })).json()).toMatchObject({ error: { code: 'VALIDATION' } });
     expect(calls).toHaveLength(0);
+  });
+
+  it('Request free licence: the cloud gets the account, this PC and the product; the ticket number comes back; nothing installed', async () => {
+    const ask = (payload: Record<string, unknown>, token = owner) => app.inject({ method: 'POST', url: '/v1/licence/free-request', headers: { 'x-user-session': token }, payload });
+    answer = ok({ ticket: 1042, status: 'pending', again: false });
+    const r = await ask({ email: 'asha@spicegarden.in', password: 'tandoor-2026' });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ ticket: 1042, again: false });
+    expect(calls[0]!.url).toBe('https://cloud.test/v1/free-licence/request');
+    expect(calls[0]!.body).toMatchObject({ email: 'asha@spicegarden.in', hardwareId: HW, product: 'fine_dine' });
+    expect(typeof calls[0]!.body.outletName).toBe('string');
+    expect(db.prepare('SELECT licence_key FROM licence WHERE id = 1').pluck().get()).toBeNull();
+    // the cloud's refusal is shown as it says
+    answer = () => Promise.resolve(new Response(JSON.stringify({ error: { code: 'ALREADY_LICENSED', message: 'This PC already has a DinePOS licence.' } }), { status: 409 }));
+    expect((await ask({ email: 'a@b.in', password: 'x' })).json()).toMatchObject({ error: { code: 'INVALID_STATE', message: 'This PC already has a DinePOS licence.', details: { reason: 'already_licensed' } } });
+    // the admin right and an email and password are needed
+    expect((await ask({ email: 'a@b.in', password: 'x' }, cashier)).json()).toMatchObject({ error: { code: 'FORBIDDEN' } });
+    expect((await ask({ email: '', password: '' })).json()).toMatchObject({ error: { code: 'VALIDATION' } });
+    expect(calls).toHaveLength(2);
   });
 });

@@ -1,7 +1,7 @@
 import type { LicenceInfo } from '@dinepos/shared';
 import { ApiError } from '@dinepos/client';
 import { useQuery } from '@tanstack/react-query';
-import { Copy, KeyRound, LogIn, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react';
+import { Copy, Gift, KeyRound, LogIn, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../app-context.js';
 import { ErrorText, SectionHeader, useSave } from './common.js';
@@ -20,14 +20,16 @@ const STATE_TEXT: Record<LicenceInfo['state'], string> = {
 const PORTAL = 'https://portal.posinext.com';
 
 /**
- * P7-03: activate this PC with a DinePOS account: a 30-day free trial, or the key the account already has for this PC.
+ * P7-03: activate this PC with a DinePOS account: a 30-day free trial (every feature), or the key the account already
+ * has for this PC. When the trial has ended, "Request free licence" asks for the Free plan (2026-11-30): a support ticket,
+ * approved by the PosiNext team; then the Free key arrives by itself (linked outlet) or with "Sign in".
  * The outlet server talks to DinePOS Cloud; the password is never stored.
  */
 function AccountActivation({ onDone }: { onDone: () => Promise<unknown> }) {
   const { api } = useApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState<'trial' | 'signin' | null>(null);
+  const [busy, setBusy] = useState<'trial' | 'signin' | 'free' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const go = async (mode: 'trial' | 'signin') => {
@@ -45,12 +47,32 @@ function AccountActivation({ onDone }: { onDone: () => Promise<unknown> }) {
       setBusy(null);
     }
   };
+  const requestFree = async () => {
+    setBusy('free');
+    setError(null);
+    setDone(null);
+    try {
+      const r = await api.send<{ ticket: number | null; again: boolean }>('POST', '/v1/licence/free-request', { email: email.trim(), password });
+      setPassword('');
+      const num = r.ticket ? ` (ticket #${r.ticket})` : '';
+      setDone(
+        r.again
+          ? `Your request is already with the PosiNext team${num}. We email you when it is approved.`
+          : `Request sent${num}. We email you when it is approved; then press “Sign in and get my licence” (a linked outlet gets it by itself).`,
+      );
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not reach the outlet server.');
+    } finally {
+      setBusy(null);
+    }
+  };
   const ready = email.trim().length > 3 && password.length > 0 && busy === null;
   return (
     <div className="mb-6 rounded-xl border border-border bg-card p-4" data-testid="licence-account">
       <p className="font-semibold">Your DinePOS account</p>
       <p className="mb-3 text-sm text-muted-foreground">
-        Sign in to start a 30-day free trial on this PC, or to get the licence your account already has for it. No account yet? Create one at{' '}
+        Sign in to start a 30-day free trial with every feature on this PC, or to get the licence your account already has for it. After the trial, request the
+        free licence (one billing PC). No account yet? Create one at{' '}
         <span className="font-semibold text-foreground">portal.posinext.com</span>.
       </p>
       <form
@@ -74,6 +96,9 @@ function AccountActivation({ onDone }: { onDone: () => Promise<unknown> }) {
           </button>
           <button type="submit" className="btn" disabled={!ready}>
             <LogIn className="h-4 w-4" /> {busy === 'signin' ? 'Signing in…' : 'Sign in and get my licence'}
+          </button>
+          <button type="button" className="btn" disabled={!ready} onClick={() => void requestFree()}>
+            <Gift className="h-4 w-4" /> {busy === 'free' ? 'Sending…' : 'Request free licence'}
           </button>
           <span className="text-xs text-muted-foreground">Needs internet once. Billing then works offline.</span>
         </div>
