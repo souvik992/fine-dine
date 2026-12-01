@@ -3,6 +3,7 @@ import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { emitTableState, reopenIfBilled } from './order-support.js';
 import { loadOrder, requireLive, sendMoveNotices, tableLabel, touchOther, type FiredMove } from './table-support.js';
+import { comboParentOf, componentsOf } from './combo-support.js';
 
 /**
  * Moves whole lines (held or sent) to another open order (docs/03). Sent lines keep their KOT link; their stations
@@ -20,11 +21,19 @@ export const transferItems = defineCommand({
     const to = loadOrder(ctx, p.toOrderId);
     requireLive(to, `The order on ${tableLabel(ctx, to.table_id)}`);
     const { db } = ctx;
+    // a combo moves with its dishes (live ones), whichever of them was picked
+    const ids = new Set<string>();
+    for (const id of p.itemIds) {
+      const parent = comboParentOf(db, id) ?? id;
+      ids.add(parent);
+      for (const c of componentsOf(db, parent)) if (c.status !== 'cancelled') ids.add(c.id);
+    }
+    const itemIds = [...ids];
     const rows = db
       .prepare(`SELECT id, status, station_id, qty, name_snapshot AS name, course, note FROM order_item WHERE order_id = ? AND id IN (SELECT value FROM json_each(?))`)
-      .all(from.id, JSON.stringify(p.itemIds)) as Array<FiredMove & { id: string; status: string }>;
-    if (rows.length !== p.itemIds.length) {
-      const missing = p.itemIds.filter((id) => !rows.some((r) => r.id === id));
+      .all(from.id, JSON.stringify(itemIds)) as Array<FiredMove & { id: string; status: string }>;
+    if (rows.length !== itemIds.length) {
+      const missing = itemIds.filter((id) => !rows.some((r) => r.id === id));
       throw new PosError('NOT_FOUND', 'Some items are not on this order.', { orderItemIds: missing });
     }
     const cancelled = rows.filter((r) => r.status === 'cancelled');

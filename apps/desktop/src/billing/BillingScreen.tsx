@@ -20,6 +20,7 @@ import { PrintBillDialog } from './PrintBillDialog.js';
 import { SettleDialog } from './SettleDialog.js';
 import { SplitDialog } from './SplitDialog.js';
 import { MenuItemTile, MenuViewSwitch, useMenuView } from './MenuItemTile.js';
+import { ComboSheet } from './ComboSheet.js';
 import { ReleaseTableDialog } from './ReleaseTableDialog.js';
 import { TableActionsDialog, type TableAction } from './TableActionsDialog.js';
 import { useOrderSession } from './useOrderSession.js';
@@ -164,7 +165,7 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
 
   /** The same item again (same size, add-ons, note, course) raises its held line instead of adding a new one. */
   const addLine = (item: MenuItem, r: Omit<SheetResult, 'addonIds'> & { addonIds?: string[] }) => {
-    const line = { id: newId(), itemId: item.id, variantId: r.variantId, qty: r.qty, addons: (r.addonIds ?? []).map((addonId) => ({ addonId, qty: 1 })), note: r.note, course: r.course };
+    const line = { id: newId(), itemId: item.id, variantId: r.variantId, qty: r.qty, addons: (r.addonIds ?? []).map((addonId) => ({ addonId, qty: 1 })), note: r.note, course: r.course, ...(item.combo ? { combo: r.combo ?? [] } : {}) };
     setSelectedId(line.id);
     void runLatest((o) => {
       const cmd = addOrMerge(o, line);
@@ -560,7 +561,21 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
           </div>
         </Modal>
       ) : null}
-      {sheet ? (
+      {sheet?.item.combo ? (
+        <ComboSheet
+          item={sheet.item}
+          initialQty={sheet.qty}
+          onClose={() => {
+            setSheet(null);
+            searchBox.current?.focus();
+          }}
+          onAdd={(r) => {
+            addLine(sheet.item, r);
+            setSheet(null);
+            searchBox.current?.focus();
+          }}
+        />
+      ) : sheet ? (
         <ModifierSheet
           menu={menu}
           item={sheet.item}

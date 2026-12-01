@@ -17,6 +17,13 @@ interface Props {
 function LineMeta({ item }: { item: OrderItemSnapshot }) {
   return (
     <>
+      {(item.comboItems ?? []).map((d, i) => (
+        <div key={i} className={`text-xs text-muted-foreground ${d.status === 'cancelled' ? 'line-through' : ''}`}>
+          • {d.qty > 1 ? `${d.qty} × ` : ''}
+          {d.name}
+          {d.kotNo ? ` · KOT ${d.kotNo}` : ''}
+        </div>
+      ))}
       {item.addons.map((a) => (
         <div key={a.addonId} className="text-xs text-muted-foreground">
           + {a.qty > 1 ? `${a.qty} × ` : ''}

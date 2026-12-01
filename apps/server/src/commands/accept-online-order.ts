@@ -10,6 +10,7 @@ import { fireKot } from './fire-kot.js';
 import { orderItemContext, priceAddons, priceItem, writeAddons } from './order-support.js';
 import { printBill } from './print-bill.js';
 import { settleBill } from './settle.js';
+import { insertComponents, resolveCombo } from './combo-support.js';
 
 interface AcceptResult {
   orderId: string;
@@ -82,6 +83,9 @@ export const acceptOnlineOrder = defineCommand({
       const item = priceItem(db, ictx, l.itemId, l.variantId);
       insert.run(id, orderId, item.itemId, item.variantId, item.nameSnapshot, l.qty, l.unitPricePaise, item.taxRateBp, l.note, 1, 'held', ctx.actor.userId, ctx.nowIso);
       writeAddons(db, id, priceAddons(db, l.itemId, l.addons.map((a) => ({ addonId: a.addonId, qty: a.qty }))));
+      // a combo: its dishes as ₹0 lines (the chosen ones and the fixed ones), sent to their kitchens with it
+      const combo = resolveCombo(db, l.itemId, l.combo);
+      if (combo) insertComponents(ctx, ictx, orderId, { id, qty: l.qty, taxRateBp: item.taxRateBp, course: 1, note: l.note }, combo.components);
     }
     // Settings › Online orders › When an order is accepted, print: what is not printed now prints from the order card
     fireKot.apply(withoutPrint(ctx, settings.printOnAccept.kot ? null : 'kot'), fireKotSchema.parse({ all: true }), reload(db, orderId));

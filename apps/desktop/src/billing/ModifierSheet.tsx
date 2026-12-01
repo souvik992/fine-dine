@@ -10,6 +10,8 @@ export interface SheetResult {
   qty: number;
   note: string | null;
   course: number;
+  /** A combo: the options chosen (ComboSheet). */
+  combo?: string[];
 }
 
 const QUICK_NOTES = ['Less spicy', 'No onion', 'No garlic', 'Jain', 'Extra hot'];

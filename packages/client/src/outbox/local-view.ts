@@ -1,6 +1,6 @@
 // What the phone shows for an order: the last snapshot from the server plus the changes still in the outbox
 // (pure). Names and prices of waiting dishes come from the cached menu; totals use the same calculator as the server.
-import { calculateBill, type MenuSnapshot, type OrderItemSnapshot, type OrderSnapshot } from '@dinepos/shared';
+import { calculateBill, pickCombo, type MenuSnapshot, type OrderItemSnapshot, type OrderSnapshot } from '@dinepos/shared';
 import type { OutboxEntry } from './outbox.js';
 
 export interface ViewItem extends OrderItemSnapshot {
@@ -25,24 +25,29 @@ interface AddLine {
   addons?: Array<{ addonId: string; qty: number }>;
   note?: string | null;
   course?: number;
+  combo?: string[];
 }
 
 function newItem(menu: MenuSnapshot | undefined, l: AddLine): ViewItem {
   const item = menu?.items.find((i) => i.id === l.itemId);
   const variant = l.variantId ? item?.variants.find((v) => v.id === l.variantId) : undefined;
   const addonById = new Map(menu?.addonGroups.flatMap((g) => g.addons).map((a) => [a.id, a]) ?? []);
+  // a combo waiting on this phone: its dishes and the extra for premium choices, as the server will make them
+  const pick = item?.combo ? pickCombo(item.combo, l.combo ?? []) : null;
+  const combo = pick && !('problem' in pick) ? pick : null;
   return {
     id: l.id,
     itemId: l.itemId,
     ...(l.variantId ? { variantId: l.variantId } : {}),
     name: item ? (variant ? `${item.name} (${variant.name})` : item.name) : 'Dish',
     qty: l.qty,
-    unitPricePaise: variant?.pricePaise ?? item?.pricePaise ?? 0,
+    unitPricePaise: (variant?.pricePaise ?? item?.pricePaise ?? 0) + (combo?.extraPaise ?? 0),
     taxRateBp: item?.taxRateBp ?? 0,
     addons: (l.addons ?? []).map((a) => ({ addonId: a.addonId, qty: a.qty, name: addonById.get(a.addonId)?.name ?? 'Add-on', pricePaise: addonById.get(a.addonId)?.pricePaise ?? 0 })),
     ...(l.note ? { note: l.note } : {}),
     course: l.course ?? 1,
     status: 'held',
+    ...(combo ? { comboItems: combo.components.map((c) => ({ name: c.option.name, qty: c.option.qty * l.qty, status: 'held' as const })) } : {}),
     waiting: true,
   };
 }

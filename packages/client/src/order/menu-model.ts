@@ -1,5 +1,5 @@
 // Pure billing-screen logic (no React): quick entry, search, modifier sheet options and checks.
-import { lineAmount, type KotSnapshot, type MenuAddonGroup, type MenuItem, type MenuSnapshot, type OrderItemSnapshot } from '@dinepos/shared';
+import { lineAmount, type KotSnapshot, type MenuAddonGroup, type MenuItem, type MenuSnapshot, type OrderItemSnapshot, comboHasChoices } from '@dinepos/shared';
 
 export interface QuickEntry {
   item: MenuItem;
@@ -61,12 +61,12 @@ export function groupsOf(menu: MenuSnapshot, item: MenuItem): MenuAddonGroup[] {
 
 /** The sheet must open when the item cannot be added without a choice (a variant, or a required addon). */
 export function needsChoices(menu: MenuSnapshot, item: MenuItem): boolean {
-  return item.variants.length > 0 || groupsOf(menu, item).some((g) => g.minSelect > 0);
+  return item.variants.length > 0 || groupsOf(menu, item).some((g) => g.minSelect > 0) || comboHasChoices(item.combo);
 }
 
 /** True when the item has anything to choose at all (Shift+Enter / click opens the sheet). */
 export function hasChoices(menu: MenuSnapshot, item: MenuItem): boolean {
-  return item.variants.length > 0 || groupsOf(menu, item).length > 0;
+  return item.variants.length > 0 || groupsOf(menu, item).length > 0 || comboHasChoices(item.combo);
 }
 
 export interface SheetOption {

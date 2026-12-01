@@ -107,6 +107,25 @@ states are as before (KOT_RUNNING until the bill).
   order does not check it. Off on an online channel: published to the hub as `soldOutOn` (contract `MenuItem`), so
   the website / app hide it and Swiggy / Zomato show it out of stock there only (UrbanPiper item action per platform).
 
+## Combos (migration 0024)
+- `combo_group (id, combo_item_id, name, fixed, min_select, max_select, sort)` and `combo_option (id, group_id, item_id,
+  variant_id, qty, extra_paise, sort)`. A menu item with groups is a combo, sold at its own price and GST rate (product
+  owner, 2026-12-01). A fixed group's dishes always come; a choice group offers options (choose min..max), a premium
+  option may cost `extra_paise` more. A combo has no sizes or add-on groups and brings ordinary dishes only (no
+  nesting). Saved with `UpsertMenuItem.combo` (null = ordinary dish, left out = unchanged), audited `menu_item.combo`.
+- On an order a combo is its own line (price + extras for the chosen options, the combo's GST rate) plus one ₹0 line per
+  dish (`order_item_combo (order_item_id, parent_id, option_id, qty_per)`), quantity = combo qty × dish qty, same
+  course and kitchen note. `AddItems` line `combo` = the chosen option ids (shared `pickCombo` checks them).
+- The dishes go to their own kitchens on their own KOTs, use their own recipes and show on the kitchen screens; the combo
+  line is placed without a ticket. Sending, moving, changing, reducing or cancelling the combo does the same to its
+  dishes; a dish of a combo cannot be changed on its own (INVALID_STATE, reason `combo_component`).
+- The order snapshot lists the combo line with `comboItems` (its dishes are not separate `items`). The bill prints the
+  combo with its dishes under it ("  - 2 x Butter Naan", no amounts). Item-wise and category reports and the Z report
+  count the combo, not its dishes; kitchen reports count the dishes.
+- Online: each choice group is published as a modifier group `cmbg:<groupId>` with options `cmb:<optionId>` at their
+  extra price (no hub change: website, app, Swiggy and Zomato show option groups already). Fixed dishes are not
+  published; DinePOS adds them when it accepts the order.
+
 ## Menu timings (migration 0023)
 - `menu_times (kind, ref_id, windows_json)`, primary key (kind, ref_id); kind is `category` or `item`. A row: that
   category or dish sells only in its windows (shared `menuTimesSchema`: up to 6 of `{ days 0 = Sunday … 6, from, to }`

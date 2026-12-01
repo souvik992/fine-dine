@@ -1,6 +1,6 @@
 // Helpers shared by PrintBill, Settle and DayEnd.
 import type { PaperWidth } from '@dinepos/printing';
-import { isoInZone, type BillLineInput, type PricingMode } from '@dinepos/shared';
+import { isoInZone, type BillLineInput, type PricingMode, comboLine } from '@dinepos/shared';
 import type { OrderRow } from '../core/command-handler.js';
 import type { OutletConfig } from '@dinepos/shared';
 import type { Db } from '../db/connection.js';
@@ -32,6 +32,8 @@ export interface BillableItem {
   unitPricePaise: number;
   taxRateBp: number;
   addons: Array<{ name: string; qty: number; pricePaise: number }>;
+  /** A combo: its dishes as printed under it ("2 x Butter Naan"). */
+  includes?: string[];
 }
 
 /** Items the guest pays for: fired and not cancelled (held items must be sent or removed first). */
@@ -40,10 +42,17 @@ export function billableItems(db: Db, orderId: string): { items: BillableItem[];
     .prepare(`SELECT id, name_snapshot, qty, unit_price_paise, tax_rate_bp, status FROM order_item WHERE order_id = ? ORDER BY added_at, rowid`)
     .all(orderId) as Array<{ id: string; name_snapshot: string; qty: number; unit_price_paise: number; tax_rate_bp: number; status: string }>;
   const addonsOf = db.prepare('SELECT name_snapshot AS name, qty, price_paise AS pricePaise FROM order_item_addon WHERE order_item_id = ? ORDER BY rowid');
+  // combos: their dishes print under the combo line ("2 x Butter Naan"); cancelled dishes are left out
+  const links = db
+    .prepare(`SELECT c.order_item_id AS id, c.parent_id AS parent, i.name_snapshot AS name, i.qty, i.status FROM order_item_combo c JOIN order_item i ON i.id = c.order_item_id WHERE i.order_id = ? ORDER BY i.rowid`)
+    .all(orderId) as Array<{ id: string; parent: string; name: string; qty: number; status: string }>;
+  const inCombo = new Set(links.map((l) => l.id));
+  const dishes = new Map<string, string[]>();
+  for (const l of links) if (l.status === 'fired') dishes.set(l.parent, [...(dishes.get(l.parent) ?? []), comboLine(l.qty, l.name)]);
   return {
     heldCount: rows.filter((r) => r.status === 'held').length,
     items: rows
-      .filter((r) => r.status === 'fired')
+      .filter((r) => r.status === 'fired' && !inCombo.has(r.id))
       .map((r) => ({
         id: r.id,
         name: r.name_snapshot,
@@ -51,6 +60,7 @@ export function billableItems(db: Db, orderId: string): { items: BillableItem[];
         unitPricePaise: r.unit_price_paise,
         taxRateBp: r.tax_rate_bp,
         addons: addonsOf.all(r.id) as BillableItem['addons'],
+        ...(dishes.has(r.id) ? { includes: dishes.get(r.id)! } : {}),
       })),
   };
 }

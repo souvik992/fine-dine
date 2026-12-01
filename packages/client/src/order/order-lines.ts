@@ -12,6 +12,8 @@ export interface NewLine {
   addons: Array<{ addonId: string; qty: number }>;
   note: string | null;
   course: number;
+  /** A combo: the options chosen in its choice groups (fixed dishes come by themselves). */
+  combo?: string[];
 }
 
 export type LineCommand = { type: 'AddItems'; payload: { items: NewLine[] } } | { type: 'UpdateHeldItem'; payload: { orderItemId: string; qty: number } };
@@ -28,6 +30,8 @@ const addonKey = (addons: ReadonlyArray<{ addonId: string; qty: number }>) =>
  * changed: the kitchen gets the extra on a new KOT.
  */
 export function addOrMerge(order: Pick<OrderSnapshot, 'items'>, line: NewLine): LineCommand {
+  // a combo with choices is always its own line (the order does not say what was chosen on the other one)
+  if (line.combo?.length) return { type: 'AddItems', payload: { items: [line] } };
   const key = addonKey(line.addons);
   const same = order.items.find(
     (i) =>

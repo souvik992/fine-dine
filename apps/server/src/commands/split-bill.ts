@@ -147,6 +147,7 @@ export const splitBill = defineCommand({
                 unitPricePaise: it.unitPricePaise,
                 amountPaise: it.unitPricePaise * it.qty,
                 addons: it.addons.map((a) => ({ name: a.name, qty: a.qty, amountPaise: a.pricePaise * a.qty })),
+                ...(it.includes ? { includes: it.includes } : {}),
               },
         );
       });

@@ -1,6 +1,7 @@
 import type { MenuAddonGroup, MenuChannel, MenuItem, MenuSnapshot, MenuUnchanged, PricingMode } from '@dinepos/shared';
 import { currentMenuVersion } from '../commands/admin-support.js';
 import { timesByRef } from '../commands/menu-times-support.js';
+import { combosByItem } from '../commands/combo-support.js';
 import { PosError } from '../core/errors.js';
 import type { Db } from '../db/connection.js';
 
@@ -56,6 +57,7 @@ export function getMenu(db: Db, q: MenuQuery = {}): MenuSnapshot | MenuUnchanged
     (s) => ({ id: s.id, name: s.name, hasKds: s.has_kds === 1 }),
   );
 
+  const combos = combosByItem(db);
   const catTimes = timesByRef(db, 'category');
   const itemTimes = timesByRef(db, 'item');
   const categories = (
@@ -128,6 +130,7 @@ export function getMenu(db: Db, q: MenuQuery = {}): MenuSnapshot | MenuUnchanged
     available: i.available === 1,
     offChannels: offByItem.get(i.id) ?? [],
     ...(itemTimes.get(i.id) ? { times: itemTimes.get(i.id)! } : {}),
+    ...(combos.has(i.id) ? { combo: combos.get(i.id)! } : {}),
     sort: i.sort ?? 0,
     variants: variantsByItem.get(i.id) ?? [],
     addonGroupIds: groupsByItem.get(i.id) ?? [],
