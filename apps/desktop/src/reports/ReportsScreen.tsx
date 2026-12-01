@@ -4,6 +4,7 @@ import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../app-context.js';
 import { AuditList, LeakageDashboard } from './LeakageViews.js';
+import { SalesReportView } from './SalesReportView.js';
 import { ScreenBar } from '../components/ScreenBar.js';
 
 type Preset = 'today' | 'yesterday' | 'week' | 'month' | 'custom';
@@ -35,18 +36,18 @@ function show(v: ReportRow[string] | undefined, c: ReportColumn): string {
 export function ReportsScreen({ onBack }: { onBack: () => void }) {
   const { api } = useApp();
   const list = useQuery({ queryKey: ['reports'], queryFn: () => api.get<{ reports: ReportInfo[]; businessDate: string }>('/v1/reports') });
-  const [key, setKey] = useState('daily');
-  const [preset, setPreset] = useState<Preset>('today');
+  const [key, setKey] = useState('dsr'); // opens on the daily sales report
+  const [preset, setPreset] = useState<Preset>('custom'); // opens on the date boxes (from and to = today's business date)
   const today = list.data?.businessDate ?? '';
   const [custom, setCustom] = useState<{ from: string; to: string } | null>(null);
   const range = preset === 'custom' ? (custom ?? { from: today, to: today }) : presetRange(preset, today);
   const table = useQuery({
     queryKey: ['report', key, range.from, range.to],
     queryFn: () => api.get<ReportTable>(`/v1/reports/${key}?from=${range.from}&to=${range.to}`),
-    enabled: !!today && range.from <= range.to && key !== 'leakage' && key !== 'audit',
+    enabled: !!today && range.from <= range.to && key !== 'leakage' && key !== 'audit' && key !== 'dsr',
   });
   const groups = [...new Set(list.data?.reports.map((r) => r.group) ?? [])];
-  const special = key === 'leakage' || key === 'audit';
+  const special = key === 'leakage' || key === 'audit' || key === 'dsr';
 
   const download = () => {
     if (!table.data) return;
@@ -66,6 +67,7 @@ export function ReportsScreen({ onBack }: { onBack: () => void }) {
           Report
           <select className="input h-10 min-w-0 flex-1" value={key} onChange={(e) => setKey(e.target.value)} aria-label="Report">
             <optgroup label="Owner's view">
+              <option value="dsr">Daily sales report (DSR)</option>
               <option value="leakage">Leakage dashboard</option>
               <option value="audit">Audit log</option>
             </optgroup>
@@ -89,6 +91,7 @@ export function ReportsScreen({ onBack }: { onBack: () => void }) {
             <p className="mb-1 px-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Owner's view</p>
             {(
               [
+                ['dsr', 'Daily sales report (DSR)'],
                 ['leakage', 'Leakage dashboard'],
                 ['audit', 'Audit log'],
               ] as const
@@ -113,12 +116,13 @@ export function ReportsScreen({ onBack }: { onBack: () => void }) {
         </nav>
         <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
           <div className="mb-4 flex flex-wrap items-center gap-3">
-            <div className="flex gap-1" role="tablist" aria-label="Dates">
+            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Dates">
               {PRESETS.map(([p, label]) => (
                 <button
                   key={p}
                   role="tab"
-                  className="tab"
+                  // the chosen one is filled; the others are outlined buttons, so they read as something to press
+                  className={preset === p ? 'tab border border-primary' : 'tab border border-border bg-card text-foreground shadow-sm hover:border-ring'}
                   aria-selected={preset === p}
                   onClick={() => {
                     setPreset(p);
@@ -142,6 +146,7 @@ export function ReportsScreen({ onBack }: { onBack: () => void }) {
             </button>
           </div>
 
+          {key === 'dsr' && today ? <SalesReportView from={range.from} to={range.to} /> : null}
           {key === 'leakage' && today ? <LeakageDashboard from={range.from} to={range.to} /> : null}
           {key === 'audit' && today ? (
             <>

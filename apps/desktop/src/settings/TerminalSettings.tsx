@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { ApiClient, ApiError } from '../api/client.js';
 import { normaliseServerUrl } from '../api/settings.js';
 import { useApp } from '../app-context.js';
+import { IDLE_MAX, IDLE_MIN, saveIdleLock, useIdleLockSetting } from '../auth/idle-lock.js';
+import { SwitchRow } from './common.js';
 
 interface Health {
   ok: boolean;
@@ -80,6 +82,53 @@ export function TerminalSettings({ onSaved }: { onSaved: () => void }) {
           </button>
         </div>
       </form>
+
+      <ScreenTimeout />
     </div>
+  );
+}
+
+/**
+ * Screen timeout: when on, the terminal locks itself after this many minutes with nobody touching it (the sign-in
+ * stays; the same person's PIN opens it, like the Lock button). Kept on this terminal only.
+ */
+function ScreenTimeout() {
+  const setting = useIdleLockSetting();
+  const [minutes, setMinutes] = useState(String(setting.minutes));
+  const n = Number(minutes);
+  const valid = Number.isInteger(n) && n >= IDLE_MIN && n <= IDLE_MAX;
+  return (
+    <section className="mt-6 rounded-xl border border-border bg-card px-5 py-2" aria-label="Screen timeout">
+      <SwitchRow
+        checked={setting.on}
+        onChange={(on) => saveIdleLock({ on, minutes: valid ? n : setting.minutes })}
+        label="Screen timeout"
+        hint={setting.on ? 'On: the screen locks when nobody uses this terminal for a while. The same person types their PIN to carry on.' : 'Off: the screen stays open until someone presses Lock or signs out.'}
+      />
+      {setting.on ? (
+        <div className="border-t border-border py-3">
+          <label htmlFor="idle-minutes" className="block text-sm font-semibold">
+            Lock after (minutes of no use)
+          </label>
+          <div className="mt-1 flex items-center gap-2">
+            <input
+              id="idle-minutes"
+              className="input w-24 text-center"
+              inputMode="numeric"
+              maxLength={3}
+              value={minutes}
+              onChange={(e) => {
+                const v = e.target.value.replace(/\D/g, '');
+                setMinutes(v);
+                const m = Number(v);
+                if (Number.isInteger(m) && m >= IDLE_MIN && m <= IDLE_MAX) saveIdleLock({ on: true, minutes: m });
+              }}
+            />
+            <span className="text-sm text-muted-foreground">minutes</span>
+          </div>
+          <p className={`mt-1 text-xs ${valid ? 'text-muted-foreground' : 'font-semibold text-danger'}`}>{valid ? 'Saved on this terminal.' : `Enter ${IDLE_MIN} to ${IDLE_MAX} minutes.`}</p>
+        </div>
+      ) : null}
+    </section>
   );
 }

@@ -1,50 +1,52 @@
 import { renderZReport, type ZReportData } from '@dinepos/printing';
-import { dayEndSchema, lineAmount, printZReportSchema, startDaySchema } from '@dinepos/shared';
+import { dayEndSchema, lineAmount, printSalesReportSchema, printZReportSchema, startDaySchema } from '@dinepos/shared';
+import { salesReportFor } from '../queries/day.js';
 import { openNextBusinessDay } from '../core/business-day.js';
 import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { getConfig } from '../core/outlet-config.js';
 import type { Db } from '../db/connection.js';
 import { billPrinter, printedDateTime } from './billing-support.js';
+import { zReportDetail } from './zreport-support.js';
 
 const KEEP_PROCESSED_DAYS = 7;
 const KEEP_EVENTS = 10_000;
 /** Finished print jobs keep their record (when, which printer, done or failed); their ticket bytes only this long. */
 const KEEP_PRINT_BYTES_DAYS = 30;
 
-/** Z-report figures for one business date (all its orders are settled or void when this runs). */
-export function buildZReport(db: Db, businessDate: string, cashCountedPaise: number, outletName: string, closedAt: string): ZReportData {
+/** The sales report (DSR) over business dates from..to (all settled, void and cancelled there). */
+export function buildSalesReport(db: Db, from: string, to: string, cashCountedPaise: number, outletName: string, closedAt: string, timeZone = 'Asia/Kolkata', opts: { allItems?: boolean } = {}): ZReportData {
   const totals = db
     .prepare(
       `SELECT count(*) AS bills, COALESCE(sum(b.subtotal_paise), 0) AS gross, COALESCE(sum(b.discount_paise), 0) AS discount,
               COALESCE(sum(b.service_charge_paise), 0) AS sc, COALESCE(sum(b.cgst_paise), 0) AS cgst, COALESCE(sum(b.sgst_paise), 0) AS sgst,
               COALESCE(sum(b.igst_paise), 0) AS igst, COALESCE(sum(b.round_off_paise), 0) AS ro, COALESCE(sum(b.total_paise), 0) AS net
-       FROM bill b JOIN "order" o ON o.id = b.order_id WHERE o.business_date = ? AND b.state = 'settled'`,
+       FROM bill b JOIN "order" o ON o.id = b.order_id WHERE o.business_date BETWEEN ? AND ? AND b.state = 'settled'`,
     )
-    .get(businessDate) as { bills: number; gross: number; discount: number; sc: number; cgst: number; sgst: number; igst: number; ro: number; net: number };
+    .get(from, to) as { bills: number; gross: number; discount: number; sc: number; cgst: number; sgst: number; igst: number; ro: number; net: number };
 
   const byMode = db
     .prepare(
-      `SELECT p.mode, sum(p.amount_paise) AS amountPaise FROM payment p JOIN bill b ON b.id = p.bill_id JOIN "order" o ON o.id = b.order_id
-       WHERE o.business_date = ? AND b.state = 'settled' GROUP BY p.mode ORDER BY p.mode`,
+      `SELECT p.mode, sum(p.amount_paise) AS amountPaise, count(DISTINCT b.id) AS count FROM payment p JOIN bill b ON b.id = p.bill_id JOIN "order" o ON o.id = b.order_id
+       WHERE o.business_date BETWEEN ? AND ? AND b.state = 'settled' GROUP BY p.mode ORDER BY p.mode`,
     )
-    .all(businessDate) as ZReportData['byMode'];
+    .all(from, to) as ZReportData['byMode'];
 
   const byArea = db
     .prepare(
       `SELECT COALESCE(a.name, 'Takeaway') AS name, count(*) AS bills, sum(b.total_paise) AS amountPaise
        FROM bill b JOIN "order" o ON o.id = b.order_id LEFT JOIN dining_table t ON t.id = o.table_id LEFT JOIN area a ON a.id = t.area_id
-       WHERE o.business_date = ? AND b.state = 'settled' GROUP BY 1 ORDER BY 1`,
+       WHERE o.business_date BETWEEN ? AND ? AND b.state = 'settled' GROUP BY 1 ORDER BY 1`,
     )
-    .all(businessDate) as ZReportData['byArea'];
+    .all(from, to) as ZReportData['byArea'];
 
   const lines = db
     .prepare(
       `SELECT oi.id, oi.qty, oi.unit_price_paise, oi.tax_rate_bp, COALESCE(c.name, 'Other') AS category
        FROM order_item oi JOIN "order" o ON o.id = oi.order_id LEFT JOIN menu_item mi ON mi.id = oi.item_id LEFT JOIN category c ON c.id = mi.category_id
-       WHERE o.business_date = ? AND o.state = 'settled' AND oi.status = 'fired' AND oi.id NOT IN (SELECT order_item_id FROM order_item_combo)`,
+       WHERE o.business_date BETWEEN ? AND ? AND o.state = 'settled' AND oi.status = 'fired' AND oi.id NOT IN (SELECT order_item_id FROM order_item_combo)`,
     )
-    .all(businessDate) as Array<{ id: string; qty: number; unit_price_paise: number; tax_rate_bp: number; category: string }>;
+    .all(from, to) as Array<{ id: string; qty: number; unit_price_paise: number; tax_rate_bp: number; category: string }>;
   const addonsOf = db.prepare('SELECT qty, price_paise AS pricePaise FROM order_item_addon WHERE order_item_id = ?');
   const cats = new Map<string, { qty: number; amountPaise: number }>();
   for (const l of lines) {
@@ -53,18 +55,20 @@ export function buildZReport(db: Db, businessDate: string, cashCountedPaise: num
     cats.set(l.category, { qty: c.qty + l.qty, amountPaise: c.amountPaise + amount });
   }
 
-  const one = (sql: string) => (db.prepare(sql).pluck().get(businessDate) as number | null) ?? 0;
+  const one = (sql: string) => (db.prepare(sql).pluck().get(from, to) as number | null) ?? 0;
   const cashPayments = byMode.find((m) => m.mode === 'cash')?.amountPaise ?? 0;
-  const payIn = one(`SELECT sum(amount_paise) FROM cash_movement WHERE business_date = ? AND kind IN ('opening', 'pay_in')`);
-  const payOut = one(`SELECT sum(amount_paise) FROM cash_movement WHERE business_date = ? AND kind = 'pay_out'`);
+  const payIn = one(`SELECT sum(amount_paise) FROM cash_movement WHERE business_date BETWEEN ? AND ? AND kind IN ('opening', 'pay_in')`);
+  const payOut = one(`SELECT sum(amount_paise) FROM cash_movement WHERE business_date BETWEEN ? AND ? AND kind = 'pay_out'`);
 
   return {
     outletName,
-    businessDate,
+    businessDate: from,
+    ...(to !== from ? { toDate: to } : {}),
+    ...(opts.allItems ? { allItems: true } : {}),
     closedAt,
     bills: totals.bills,
-    covers: one(`SELECT sum(covers) FROM "order" WHERE business_date = ? AND state = 'settled'`),
-    kots: one(`SELECT count(*) FROM kot WHERE business_date = ?`),
+    covers: one(`SELECT sum(covers) FROM "order" WHERE business_date BETWEEN ? AND ? AND state = 'settled'`),
+    kots: one(`SELECT count(*) FROM kot WHERE business_date BETWEEN ? AND ?`),
     grossSalesPaise: totals.gross,
     discountPaise: totals.discount,
     serviceChargePaise: totals.sc,
@@ -76,19 +80,25 @@ export function buildZReport(db: Db, businessDate: string, cashCountedPaise: num
     byMode,
     byArea,
     byCategory: [...cats.entries()].map(([name, c]) => ({ name, ...c })).sort((a, b) => b.amountPaise - a.amountPaise),
-    cancelledAfterFire: one(`SELECT count(*) FROM order_item oi JOIN "order" o ON o.id = oi.order_id WHERE o.business_date = ? AND oi.status = 'cancelled'`),
+    cancelledAfterFire: one(`SELECT count(*) FROM order_item oi JOIN "order" o ON o.id = oi.order_id WHERE o.business_date BETWEEN ? AND ? AND oi.status = 'cancelled' AND oi.id NOT IN (SELECT order_item_id FROM order_item_combo)`),
     cashExpectedPaise: cashPayments + payIn - payOut,
     cashCountedPaise,
     voids: db
       .prepare(
         `SELECT (SELECT d.bill_no_text FROM bill_document d WHERE d.bill_id = b.id ORDER BY d.revision DESC LIMIT 1) AS billNo, b.total_paise AS amountPaise,
                 (SELECT a.reason FROM audit_event a WHERE a.entity_id = b.id AND a.action = 'bill.void' ORDER BY a.seq DESC LIMIT 1) AS reason
-         FROM bill b JOIN "order" o ON o.id = b.order_id WHERE o.business_date = ? AND b.state = 'void' AND b.bill_no IS NOT NULL ORDER BY b.fy, b.bill_no`,
+         FROM bill b JOIN "order" o ON o.id = b.order_id WHERE o.business_date BETWEEN ? AND ? AND b.state = 'void' AND b.bill_no IS NOT NULL ORDER BY b.fy, b.bill_no`,
       )
-      .all(businessDate) as NonNullable<ZReportData['voids']>,
-    payInPaise: one(`SELECT sum(amount_paise) FROM cash_movement WHERE business_date = ? AND kind = 'pay_in'`),
+      .all(from, to) as NonNullable<ZReportData['voids']>,
+    payInPaise: one(`SELECT sum(amount_paise) FROM cash_movement WHERE business_date BETWEEN ? AND ? AND kind = 'pay_in'`),
     payOutPaise: payOut,
+    ...zReportDetail(db, from, to, timeZone, opts),
   };
+}
+
+/** The day-end sales report (Z report) of one business date. */
+export function buildZReport(db: Db, businessDate: string, cashCountedPaise: number, outletName: string, closedAt: string, timeZone = 'Asia/Kolkata'): ZReportData {
+  return buildSalesReport(db, businessDate, businessDate, cashCountedPaise, outletName, closedAt, timeZone);
 }
 
 /**
@@ -116,7 +126,7 @@ export const dayEnd = defineCommand({
 
     const cfg = getConfig(db);
     const when = printedDateTime(ctx.now, ctx.timeZone);
-    const z = buildZReport(db, ctx.businessDate, p.cashCountedPaise, cfg['outlet.name'], `${when.date} ${when.time}`);
+    const z = buildZReport(db, ctx.businessDate, p.cashCountedPaise, cfg['outlet.name'], `${when.date} ${when.time}`, ctx.timeZone);
     db.prepare('UPDATE business_day SET closed_at = ?, closed_by = ?, z_report_json = ? WHERE date = ? AND closed_at IS NULL').run(
       ctx.nowIso,
       ctx.actor.userId,
@@ -180,6 +190,24 @@ export const startDay = defineCommand({
   },
 });
 
+/** Reports › Daily sales report: the full report over the dates (every dish), on the bill printer. reports.view. */
+export const printSalesReport = defineCommand({
+  type: 'PrintSalesReport',
+  schema: printSalesReportSchema,
+  right: 'reports.view',
+  needsOrder: false,
+  allowWhenDayClosed: true,
+  apply(ctx, p) {
+    const printer = billPrinter(ctx.db, getConfig(ctx.db));
+    if (!printer) throw new PosError('INVALID_STATE', 'No bill printer is set up (Settings › Printers).');
+    const z = salesReportFor(ctx.db, p.from, p.to, ctx.timeZone, ctx.now);
+    const { bytes, preview } = renderZReport(z, { paper: printer.paper });
+    ctx.print({ printerId: printer.id, docKind: 'zreport', refId: p.from === p.to ? p.from : `${p.from}..${p.to}`, bytes, previewText: preview });
+    ctx.audit({ entity: 'business_day', entityId: p.from, action: 'report.dsr_print', after: { from: p.from, to: p.to } });
+    return { result: { from: p.from, to: p.to, printerId: printer.id } };
+  },
+});
+
 /** Day end's Print: the stored sales report of a closed date, or the open day's report so far, on the bill printer. */
 export const printZReport = defineCommand({
   type: 'PrintZReport',
@@ -197,7 +225,7 @@ export const printZReport = defineCommand({
     } else {
       // the open day so far: the line "Closed" says it is not closed yet
       const when = printedDateTime(ctx.now, ctx.timeZone);
-      z = buildZReport(ctx.db, ctx.businessDate, p.cashCountedPaise ?? 0, cfg['outlet.name'], `${when.date} ${when.time} (open)`);
+      z = buildZReport(ctx.db, ctx.businessDate, p.cashCountedPaise ?? 0, cfg['outlet.name'], `${when.date} ${when.time} (open)`, ctx.timeZone);
     }
     const printer = billPrinter(ctx.db, cfg);
     if (!printer) throw new PosError('INVALID_STATE', 'No bill printer is set up (Settings › Printers).');
