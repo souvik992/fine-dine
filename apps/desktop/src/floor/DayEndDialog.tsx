@@ -29,9 +29,9 @@ function ReportPreview({ text }: { text: string }) {
 /** Day end's "Sales report": Preview and Print as square coloured buttons, the preview under them. */
 function SalesReport({ preview, onPreview, onPrint, printing, note }: { preview: string | null; onPreview: () => void; onPrint: () => void; printing: boolean; note: string | null }) {
   return (
-    <section className="mt-4 rounded-xl border border-border bg-secondary/50 p-3" aria-label="Sales report">
-      <h3 className="mb-2 text-center text-sm font-bold">Sales report</h3>
-      <div className="flex justify-center gap-3">
+    <section className="mt-4" aria-label="Sales report">
+      <fieldset className="mx-auto flex w-fit justify-center gap-3 rounded-xl border border-border bg-secondary/50 px-5 pb-4 pt-2">
+        <legend className="px-1 text-sm font-bold">Sales report</legend>
         <button type="button" className="action-btn action-bill h-20 w-20 gap-1 text-sm" onClick={onPreview} aria-pressed={preview !== null} title="See the sales report as it prints">
           <Eye className="h-6 w-6" />
           Preview
@@ -40,8 +40,8 @@ function SalesReport({ preview, onPreview, onPrint, printing, note }: { preview:
           <Printer className="h-6 w-6" />
           {printing ? 'Printing…' : 'Print'}
         </button>
-      </div>
-      {note ? <p className="mt-2 text-sm" role="status">{note}</p> : null}
+      </fieldset>
+      {note ? <p className="mt-2 text-center text-sm" role="status">{note}</p> : null}
       {preview ? <ReportPreview text={preview} /> : null}
     </section>
   );

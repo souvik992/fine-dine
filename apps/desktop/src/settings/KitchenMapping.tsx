@@ -66,7 +66,7 @@ function CategoryMapping({ catalog }: { catalog: AdminCatalog }) {
         A category’s dishes go to its kitchen, unless a dish has its own (see By dish).
         {unmapped ? <span className="ml-1 font-semibold text-danger">{unmapped} {unmapped === 1 ? 'category has' : 'categories have'} no kitchen.</span> : null}
       </p>
-      <div className="sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2" aria-label="Send ticked categories">
+      <div className="sticky top-0 z-10 mb-3 flex flex-wrap items-center justify-end gap-2 rounded-xl border border-border bg-card p-2" aria-label="Send ticked categories">
         <ChefHat className="ml-1 h-5 w-5 text-primary" />
         <span className="text-sm font-semibold">{picked.size} ticked</span>
         <span className="text-sm text-muted-foreground">→</span>
@@ -204,7 +204,7 @@ function DishMapping({ catalog }: { catalog: AdminCatalog }) {
           <input type="checkbox" className="h-4 w-4" checked={onlyUnmapped} onChange={(e) => setOnlyUnmapped(e.target.checked)} /> Only without a kitchen
         </label>
       </div>
-      <div className="sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2" aria-label="Send ticked dishes">
+      <div className="sticky top-0 z-10 mb-3 flex flex-wrap items-center justify-end gap-2 rounded-xl border border-border bg-card p-2" aria-label="Send ticked dishes">
         <ChefHat className="ml-1 h-5 w-5 text-primary" />
         <span className="text-sm font-semibold">{picked.size} ticked</span>
         <span className="text-sm text-muted-foreground">→</span>
