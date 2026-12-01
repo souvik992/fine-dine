@@ -89,10 +89,10 @@ export function SettingsScreen({ onBack, initial }: { onBack: () => void; initia
                 }}
                 aria-current={on ? 'page' : undefined}
                 className={`flex w-full shrink-0 items-center gap-3 px-3 py-3 text-left transition-colors md:gap-2.5 md:px-2.5 md:py-2 ${
-                  terminal ? 'mt-2 rounded-xl border border-primary/25 bg-accent' : 'border-b border-border last:border-b-0 md:mb-1 md:rounded-xl md:border md:border-transparent'
+                  `border-b border-border last:border-b-0 md:mb-1 md:rounded-xl md:border md:border-transparent ${terminal ? 'mt-3' : ''}`
                 } ${on ? 'md:!border-primary md:bg-accent' : 'hover:bg-secondary'}`}
               >
-                <Icon className={`h-6 w-6 shrink-0 md:h-5 md:w-5 ${terminal || on ? 'text-primary' : 'text-foreground/80'}`} />
+                <Icon className={`h-6 w-6 shrink-0 md:h-5 md:w-5 ${on ? 'text-primary' : 'text-foreground/80'}`} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold md:text-sm">{label}</span>
                   <span className="block truncate text-xs text-muted-foreground">{hint}</span>
