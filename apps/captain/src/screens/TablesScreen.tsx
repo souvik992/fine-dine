@@ -1,6 +1,7 @@
 import { formatINR, type FloorSnapshot, type FloorTable, type OutletConfig } from '@dinepos/shared';
-import { useQuery } from '@tanstack/react-query';
-import { BellRing, ChefHat, Clock, Lock, LogOut, Minus, Plus, ReceiptText, TriangleAlert, Users, WifiOff } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { clearTableCall, tableCalls, type TableCall } from '@dinepos/client';
+import { BellRing, ChefHat, Clock, ConciergeBell, GlassWater, Lock, LogOut, Minus, Plus, ReceiptText, TriangleAlert, Users, WifiOff } from 'lucide-react';
 import { BrandMark } from '@dinepos/web-shell';
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../app-context.js';
@@ -18,7 +19,17 @@ import { OrderScreen } from './OrderScreen.js';
  * comes first and opens by default when there are any; tiles show the order's captain and "Bill asked".
  */
 export function TablesScreen() {
-  const { session, signOut, lock, stream, can } = useApp();
+  const { session, signOut, lock, stream, can, api } = useApp();
+  const qc = useQueryClient();
+  const [callError, setCallError] = useState<string | null>(null);
+  // a waiter / water / bill icon tapped: served, gone from every screen (needs the connection)
+  const serve = (c: TableCall) => {
+    setCallError(null);
+    void clearTableCall(api, c).then(
+      () => qc.invalidateQueries({ queryKey: ['floor'] }),
+      () => setCallError(stream === 'live' ? 'Could not mark it served. Try again.' : 'Offline: mark it served when the connection is back.'),
+    );
+  };
   const sync = useSync();
   const floor = useQuery({ queryKey: ['floor'], queryFn: () => sync.cachedGet<FloorSnapshot>('/v1/floor'), refetchInterval: 60_000 });
   // kitchen screens (KDS) off: a sent order reads "Order placed" (nobody reports cooking)
@@ -111,9 +122,10 @@ export function TablesScreen() {
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Tables">
           {tables.map((t) => {
             const w = waiting.get(t.id);
+            const calls = tableCalls(t);
             return (
-              <li key={t.id}>
-                <button className={`tile w-full ${STATE_CLASS[t.state]}`} data-table={t.label} data-state={t.state} disabled={t.state === 'BLOCKED'} onClick={() => pick(t)}>
+              <li key={t.id} className="relative pt-[22px]" data-table={t.label} data-state={t.state}>
+                <button className={`tile w-full ${STATE_CLASS[t.state]} ${calls.length ? 'pt-8' : ''}`} disabled={t.state === 'BLOCKED'} onClick={() => pick(t)}>
                   <span className="flex items-start justify-between">
                     <span className="font-display text-2xl font-bold">{t.label}</span>
                     {t.covers ? (
@@ -132,9 +144,9 @@ export function TablesScreen() {
                       </span>
                     ) : null}
                   </span>
-                  {t.badges?.length ? (
+                  {t.badges?.some((b) => !b.icon) ? (
                     <span className="flex flex-wrap gap-1" data-testid="table-badges">
-                      {t.badges.map((b) => (
+                      {t.badges.filter((b) => !b.icon).map((b) => (
                         <span key={`${b.addonId}:${b.key}`} className={`rounded px-1.5 text-xs font-bold ${b.tone === 'alert' ? 'animate-pulse bg-danger text-white' : b.tone === 'warn' ? 'bg-warn text-black' : 'bg-black/10'}`} data-badge={`${b.addonId}:${b.key}`}>
                           {b.label}
                         </span>
@@ -155,11 +167,6 @@ export function TablesScreen() {
                       ) : null}
                     </span>
                   ) : null}
-                  {t.billRequest ? (
-                    <span className="flex items-center gap-1 text-xs font-bold" data-testid="bill-asked">
-                      <ReceiptText className="h-3 w-3" /> Bill asked
-                    </span>
-                  ) : null}
                   {w ? (
                     <span className={`flex items-center gap-1 text-xs font-bold ${w.attention ? 'text-danger' : ''}`} data-testid="table-waiting">
                       {w.attention ? <TriangleAlert className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
@@ -172,6 +179,7 @@ export function TablesScreen() {
                     </span>
                   ) : null}
                 </button>
+                <CallIcons calls={calls} label={t.label} onServe={serve} />
               </li>
             );
           })}
@@ -197,8 +205,43 @@ export function TablesScreen() {
           </Sheet>
         )
       ) : null}
+      {callError ? (
+        <p role="alert" className="fixed inset-x-3 bottom-4 z-50 rounded-lg bg-danger px-4 py-3 text-center text-sm font-semibold text-white shadow" onClick={() => setCallError(null)}>
+          {callError}
+        </p>
+      ) : null}
       {attentionSheet}
     </div>
+  );
+}
+
+const CALL_ICON = { waiter: ConciergeBell, water: GlassWater, bill: ReceiptText } as const;
+
+/** Waiter, water and bill calls on the tile's top-right corner; a tap marks one served. */
+function CallIcons({ calls, label, onServe }: { calls: TableCall[]; label: string; onServe: (c: TableCall) => void }) {
+  if (!calls.length) return null;
+  return (
+    <span className="absolute left-1/2 top-0 z-10 flex -translate-x-1/2 gap-4">
+      {calls.map((c) => {
+        const Icon = CALL_ICON[c.icon];
+        return (
+          <button
+            key={c.id}
+            type="button"
+            className={`flex h-11 w-11 items-center justify-center rounded-lg border border-black/10 bg-white text-neutral-700 shadow-sm ${c.alert ? 'animate-pulse' : ''}`}
+            aria-label={`${label}: ${c.title}. Mark served`}
+            title={`${c.title}: tap when served`}
+            disabled={!c.clear}
+            onClick={() => onServe(c)}
+            data-call={c.icon}
+            data-badge={c.id === 'bill' ? undefined : c.id}
+            data-testid={c.id === 'bill' ? 'bill-asked' : undefined}
+          >
+            <Icon className="h-6 w-6" aria-hidden />
+          </button>
+        );
+      })}
+    </span>
   );
 }
 

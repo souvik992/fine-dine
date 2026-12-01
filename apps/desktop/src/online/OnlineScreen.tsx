@@ -1,6 +1,6 @@
 import { formatINR, REJECT_REASONS, type OnlineOrderView, type OnlineStatus, type OutletConfig, type RejectReason } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, Bike, CheckCircle2, ChefHat, CircleAlert, Clock, Inbox, Map as MapIcon, PackageCheck, Printer, ReceiptText, ToggleRight, Wifi, WifiOff } from 'lucide-react';
+import { AlarmClock, TruckElectric, CheckCircle2, ChefHat, CircleAlert, Clock, Inbox, Map as MapIcon, PackageCheck, Printer, ReceiptText, ToggleRight, Wifi, WifiOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { useApp } from '../app-context.js';
@@ -16,7 +16,7 @@ const COLUMNS: Array<[Column, string, typeof Inbox]> = [
   ['new', 'New', Inbox],
   ['kitchen', 'Preparing', ChefHat],
   ['ready', 'Ready', PackageCheck],
-  ['out', 'On the way', Bike],
+  ['out', 'On the way', TruckElectric],
 ];
 const CHANNEL_LABEL = { website: 'Website', app: 'App', swiggy: 'Swiggy', zomato: 'Zomato' } as const;
 const STEP_LABEL = { PREPARING: 'Preparing', READY: 'Ready', OUT_FOR_DELIVERY: 'Out for delivery', DELIVERED: 'Delivered', PICKED_UP: 'Collected' } as const;
@@ -249,7 +249,7 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
                         : void run(o.id, 'AdvanceOnlineOrder', { onlineOrderId: o.id, to }, `${o.number}: ${STEP_LABEL[to].toLowerCase()}.`)
                   }
                 >
-                  {to === 'OUT_FOR_DELIVERY' ? <Bike className="h-4 w-4" /> : null}
+                  {to === 'OUT_FOR_DELIVERY' ? <TruckElectric className="h-4 w-4" /> : null}
                   {STEP_LABEL[to]}
                 </button>
               ))}
@@ -462,7 +462,7 @@ function RiderDialog({ order, onClose, onSend }: { order: OnlineOrderView; onClo
           Back
         </button>
         <button className="btn btn-primary" disabled={!name.trim()} onClick={() => onSend(name.trim(), phone.trim() || null)}>
-          <Bike className="h-4 w-4" /> Send out
+          <TruckElectric className="h-4 w-4" /> Send out
         </button>
       </div>
     </Modal>

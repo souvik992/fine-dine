@@ -88,6 +88,8 @@ export const setCoversSchema = z.object({ covers: z.number().int().min(1).max(99
 export const assignCaptainSchema = z.object({ captainId: ulidSchema.nullable() }).strict();
 /** P3-04: a captain asks the counter for this table's bill. */
 export const requestBillSchema = z.object({}).strict();
+/** The bill call on a tile tapped as served (the bill was brought, or the guests changed their mind). */
+export const clearBillRequestSchema = z.object({ orderId: ulidSchema }).strict();
 
 /** Exactly one selector: specific held items, one course, or everything held. */
 export const fireKotSchema = z.union([

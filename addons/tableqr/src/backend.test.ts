@@ -91,7 +91,7 @@ async function anOrder(token: string, covers: number | null = 2) {
   const dish = m.items.find((i) => i.available && i.variants.length === 0 && i.addonGroupIds.length === 0)!;
   return guest<Placed>('POST', '/order', { t: token, guestId: GUEST, covers, lines: [{ itemId: dish.id, qty: 2, note: 'less oil' }] });
 }
-const tableBadges = async (tableId: string) => (await app.inject({ method: 'GET', url: '/v1/floor' })).json<{ tables: Array<{ id: string; badges?: Array<{ label: string }> }> }>().tables.find((t) => t.id === tableId)!.badges ?? [];
+const tableBadges = async (tableId: string) => (await app.inject({ method: 'GET', url: '/v1/floor' })).json<{ tables: Array<{ id: string; badges?: Array<{ key: string; label: string; icon?: string }> }> }>().tables.find((t) => t.id === tableId)!.badges ?? [];
 
 describe('Table QR', () => {
   it('codes per table on the Wi-Fi address; a guest sees the table and the menu (available dishes only)', async () => {
@@ -164,9 +164,33 @@ describe('Table QR', () => {
     const a = await guest<Placed>('POST', '/call', { t: token, guestId: GUEST });
     const b = await guest<Placed>('POST', '/call', { t: token, guestId: 'another-guest-9' });
     expect(b.body.requestId).toBe(a.body.requestId);
-    expect((await tableBadges(tableId)).map((x) => x.label)).toEqual(['Waiter called']);
+    expect(await tableBadges(tableId)).toEqual([expect.objectContaining({ key: 'waiter', label: 'Waiter called', icon: 'waiter' })]);
     await staff('POST', `/requests/${a.body.requestId}/done`);
     expect(await tableBadges(tableId)).toEqual([]);
+  });
+
+  it('water: a corner icon on the tile until staff mark it done (asking twice is one request)', async () => {
+    const { token, tableId } = await setUp();
+    const a = await guest<Placed>('POST', '/water', { t: token, guestId: GUEST });
+    expect((await guest<Placed>('POST', '/water', { t: token, guestId: GUEST })).body.requestId).toBe(a.body.requestId);
+    await guest<Placed>('POST', '/call', { t: token, guestId: GUEST });
+    expect((await tableBadges(tableId)).map((x) => [x.key, x.icon])).toEqual([
+      ['waiter', 'waiter'],
+      ['water', 'water'],
+    ]);
+    await staff('POST', `/requests/${a.body.requestId}/done`);
+    expect((await tableBadges(tableId)).map((x) => x.key)).toEqual(['waiter']);
+  });
+
+  it('tapping the waiter or water icon on a tile marks that call served', async () => {
+    const { token, tableId } = await setUp();
+    await guest<Placed>('POST', '/call', { t: token, guestId: GUEST });
+    await guest<Placed>('POST', '/water', { t: token, guestId: GUEST });
+    expect((await staff<{ cleared: number }>('POST', '/badges/water/clear', { tableId })).body.cleared).toBe(1);
+    expect((await tableBadges(tableId)).map((x) => x.key)).toEqual(['waiter']);
+    await staff('POST', '/badges/waiter/clear', { tableId });
+    expect(await tableBadges(tableId)).toEqual([]);
+    expect((await staff('POST', '/badges/order/clear', { tableId })).status).toBe(404);
   });
 
   it('ask for the bill, then pay by UPI: the guest says paid, the cashier confirms and the bill is settled as UPI', async () => {

@@ -1,5 +1,5 @@
 import { formatINR, type CounterOrder } from '@dinepos/shared';
-import { Bike, Phone, ShoppingBag } from 'lucide-react';
+import { TruckElectric, Phone, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
 import { counterOrdersOf, COUNTER_TYPE_LABEL, STAGE_META, type CounterType } from './counter-model.js';
 import { elapsedMinutes, formatElapsed } from './floor-model.js';
@@ -42,7 +42,7 @@ export function CounterOrders({ orders, now, onOpen }: { orders: CounterOrder[] 
 
 function CounterCard({ order: o, now, onOpen }: { order: CounterOrder; now: Date; onOpen: (orderId: string) => void }) {
   const stage = STAGE_META[o.stage];
-  const Icon = o.type === 'delivery' ? Bike : ShoppingBag;
+  const Icon = o.type === 'delivery' ? TruckElectric : ShoppingBag;
   const title = `${COUNTER_TYPE_LABEL[o.type]}${o.ticketNo ? ` #${o.ticketNo}` : ''}`;
   const elapsed = formatElapsed(elapsedMinutes(o.since, now));
   const items = `${o.itemCount} item${o.itemCount === 1 ? '' : 's'}`;

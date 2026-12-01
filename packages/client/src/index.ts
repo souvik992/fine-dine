@@ -7,3 +7,4 @@ export * from './order/order-lines.js';
 export * from './order/order-session.js';
 export * from './outbox/outbox.js';
 export * from './outbox/local-view.js';
+export * from './table-calls.js';

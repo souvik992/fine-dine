@@ -186,10 +186,10 @@ describe('takeaway and delivery from the floor', () => {
     await page.keyboard.press('Enter'); // no discount: print
     await bill.waitFor({ state: 'detached' });
     await page.keyboard.press('F10');
-    await page.getByRole('dialog', { name: /^Settle B\// }).waitFor();
+    await page.getByRole('dialog', { name: /^Pay B\// }).waitFor();
     await page.keyboard.type('1000');
     await page.keyboard.press('Enter');
-    const done = page.getByRole('dialog', { name: 'Bill settled' });
+    const done = page.getByRole('dialog', { name: 'Bill paid' });
     await done.waitFor();
     expect(await done.innerText()).not.toMatch(/table is free/);
     await page.keyboard.press('Enter'); // back to the floor

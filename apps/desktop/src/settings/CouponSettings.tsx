@@ -39,7 +39,7 @@ export function CouponSettings() {
     <>
       <SectionHeader
         title="Coupons / Offers"
-        subtitle="Codes customers can use. In the bill dialog (F9), choose Coupon code and type the code. A coupon needs no manager PIN: you approve it here."
+        subtitle="Codes customers can use. In the Print bill box (Bill on the order screen), choose Coupon code and type the code. A coupon needs no manager PIN: you approve it here."
         action={
           <button className="btn btn-primary" onClick={() => setEditing("new")}>
             <Plus className="h-4 w-4" /> Add coupon

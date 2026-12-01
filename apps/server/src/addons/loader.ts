@@ -15,6 +15,7 @@ import {
   type CommandSuccess,
   type Right,
   type TableBadge,
+  TABLE_BADGE_ICONS,
 } from '@dinepos/shared';
 import type { CommandHandler, OrderRow, HandlerResult } from '../core/command-handler.js';
 import type { Actor, CommandContext } from '../core/context.js';
@@ -70,7 +71,7 @@ export interface AddonCommandDef {
   apply(ctx: CommandContext, payload: unknown, order: OrderRow | null): HandlerResult | void;
 }
 
-export type BadgeSource = (db: AddonDb) => Array<{ tableId: string; key: string; label: string; tone: TableBadge['tone'] }>;
+export type BadgeSource = (db: AddonDb) => Array<{ tableId: string; key: string; label: string; tone: TableBadge['tone']; icon?: TableBadge['icon'] }>;
 
 /** Read-only database access outside commands (writes happen only inside the add-on's commands). */
 export interface AddonDb {
@@ -198,7 +199,9 @@ export class AddonSet {
       for (const source of a.badges) {
         try {
           for (const b of source(readOnly(this.db))) {
-            out.set(b.tableId, [...(out.get(b.tableId) ?? []), { addonId: a.manifest.id, key: String(b.key), label: String(b.label).slice(0, 40), tone: b.tone }]);
+            const badge: TableBadge = { addonId: a.manifest.id, key: String(b.key), label: String(b.label).slice(0, 40), tone: b.tone };
+            if ((TABLE_BADGE_ICONS as readonly unknown[]).includes(b.icon)) badge.icon = b.icon;
+            out.set(b.tableId, [...(out.get(b.tableId) ?? []), badge]);
           }
         } catch {
           // a broken badge source never stops the floor

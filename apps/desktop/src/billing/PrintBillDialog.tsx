@@ -8,7 +8,7 @@ import {
   type OrderSnapshot,
   type OutletConfig,
 } from "@dinepos/shared";
-import { Ticket, X } from "lucide-react";
+import { ChevronDown, Percent, Printer, Ticket, UserRound, X } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../api/client.js";
 import { useApp } from "../app-context.js";
@@ -181,9 +181,9 @@ export function PrintBillDialog({
 
   const row = (label: string, amount: number, strong = false) => (
     <div
-      className={`flex justify-between ${strong ? "text-lg font-bold" : ""}`}
+      className={`flex items-baseline justify-between ${strong ? "mt-2 border-t border-dashed border-border pt-3 text-xl font-bold text-primary" : "text-sm"}`}
     >
-      <span className={strong ? "" : "text-muted-foreground"}>{label}</span>
+      <span className={strong ? "text-base text-foreground" : "text-muted-foreground"}>{label}</span>
       <span className="tabular-nums">
         {amount < 0 ? `-${formatINR(-amount)}` : formatINR(amount)}
       </span>
@@ -199,7 +199,7 @@ export function PrintBillDialog({
         }}
       >
         <div
-          className="mb-2 flex gap-1.5"
+          className="seg mb-4 grid w-full grid-cols-2"
           role="tablist"
           aria-label="Coupon or discount"
         >
@@ -214,9 +214,10 @@ export function PrintBillDialog({
               type="button"
               role="tab"
               aria-selected={mode === m}
-              className="tab"
+              className="seg-item flex items-center justify-center gap-1.5"
               onClick={() => setMode(m)}
             >
+              {m === "discount" ? <Percent className="h-4 w-4" /> : <Ticket className="h-4 w-4" />}
               {label}
             </button>
           ))}
@@ -306,13 +307,13 @@ export function PrintBillDialog({
             ) : null}
           </fieldset>
         ) : (
-          <fieldset className="mb-3">
+          <fieldset className="mb-4">
             <legend className="sr-only">Discount</legend>
             <div className="flex gap-2">
               <div
                 role="radiogroup"
                 aria-label="Discount type"
-                className="flex rounded-lg border border-border p-0.5"
+                className="seg h-11"
               >
                 {(["pct", "amount"] as const).map((k) => (
                   <button
@@ -321,7 +322,7 @@ export function PrintBillDialog({
                     role="radio"
                     aria-checked={kind === k}
                     onClick={() => setKind(k)}
-                    className={`h-9 rounded-md px-3 text-sm font-semibold ${kind === k ? "bg-foreground text-background" : ""}`}
+                    className="seg-item h-9 w-10 px-0 text-base"
                   >
                     {k === "pct" ? "%" : "₹"}
                   </button>
@@ -329,7 +330,7 @@ export function PrintBillDialog({
               </div>
               <input
                 data-autofocus
-                className="input w-28 text-right tabular-nums"
+                className="input h-11 w-28 rounded-xl text-right text-base font-semibold tabular-nums"
                 inputMode="decimal"
                 aria-label={
                   kind === "pct" ? "Discount percent" : "Discount amount"
@@ -339,7 +340,7 @@ export function PrintBillDialog({
                 onChange={(e) => setValue(e.target.value)}
               />
               <input
-                className="input flex-1"
+                className="input h-11 flex-1 rounded-xl"
                 list="discount-reasons"
                 aria-label="Discount reason"
                 placeholder="Reason (needed for a discount)"
@@ -352,11 +353,25 @@ export function PrintBillDialog({
                 ))}
               </datalist>
             </div>
+            {kind === "pct" ? (
+              <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Quick discount">
+                {["5", "10", "15", "20"].map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setValue(value === p ? "" : p)}
+                    className={`h-8 rounded-full border px-3 text-xs font-semibold transition-colors ${value === p ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-foreground/70 hover:bg-secondary"}`}
+                  >
+                    {p}%
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </fieldset>
         )}
 
         <label
-          className={`mb-3 flex items-center gap-2 text-sm font-semibold ${scRate ? "" : "opacity-50"}`}
+          className={`mb-3 flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm font-semibold transition-colors ${service ? "border-primary bg-primary/5" : "border-border hover:bg-secondary"} ${scRate ? "" : "cursor-default opacity-50"}`}
         >
           <input
             type="checkbox"
@@ -366,15 +381,18 @@ export function PrintBillDialog({
           />
           Add service charge{" "}
           {scRate
-            ? `(${bpToPercentText(scRate)}%) — only if the guest agrees`
+            ? `(${bpToPercentText(scRate)}%)`
             : "(not set up)"}
         </label>
 
-        <details className="mb-3 rounded-lg border border-border p-3">
-          <summary className="cursor-pointer text-sm font-semibold">
-            Guest details (optional, for a GST bill)
+        <details className="group mb-4 rounded-xl border border-border px-3 py-2.5">
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            <UserRound className="h-4 w-4 text-muted-foreground" />
+            Guest details
+            <span className="font-normal text-muted-foreground">(optional, for a GST bill)</span>
+            <ChevronDown className="ml-auto h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
           </summary>
-          <div className="mt-2 grid grid-cols-2 gap-2">
+          <div className="mt-3 grid grid-cols-2 gap-2">
             <input
               className="input"
               aria-label="Guest name"
@@ -403,7 +421,7 @@ export function PrintBillDialog({
         </details>
 
         <div
-          className="space-y-1 rounded-lg bg-secondary p-3 text-sm"
+          className="space-y-1.5 rounded-xl border border-border bg-background p-4"
           aria-label="Bill preview"
         >
           {preview ? (
@@ -439,17 +457,17 @@ export function PrintBillDialog({
             {error}
           </p>
         ) : null}
-        <div className="mt-4 flex justify-end gap-2">
-          <button type="button" className="btn" onClick={onClose}>
+        <div className="mt-5 grid grid-cols-[1fr_2fr] gap-2">
+          <button type="button" className="btn h-11 rounded-xl" onClick={onClose}>
             Cancel
           </button>
           <button
             type="submit"
-            className="btn btn-primary"
+            className="btn btn-primary h-11 rounded-xl text-base shadow-sm"
             disabled={!preview || needsReason || couponBlocks || busy}
           >
-            {busy ? "Printing…" : "Print bill"}{" "}
-            <kbd className="text-xs opacity-80">Enter</kbd>
+            <Printer className="h-5 w-5" />
+            {busy ? "Printing…" : "Print bill"}
           </button>
         </div>
       </form>

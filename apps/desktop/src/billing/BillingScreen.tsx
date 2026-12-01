@@ -1,13 +1,12 @@
 import { formatINR, newId, offTimeText, sellsOn, type MenuItem, type MenuSnapshot, type OrderItemSnapshot, type OrderSnapshot, type OutletConfig } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRightLeft, Ban, Bike, DoorOpen, Flame, Merge, MoveRight, Printer, ReceiptText, Search, Split, TriangleAlert, Wallet } from 'lucide-react';
+import { ArrowLeft, HandPlatter, CreditCard, ArrowRightLeft, Ban, TruckElectric, DoorOpen, Flame, Merge, MoveRight, Printer, ReceiptText, Search, Split, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useScreen } from '../components/use-screen.js';
 import { ApiError } from '../api/client.js';
 import { useApp } from '../app-context.js';
 import { HealthDots } from '../components/HealthDots.js';
 import { UserBadge } from '../components/UserBadge.js';
-import { elapsedMinutes, formatElapsed } from '../floor/floor-model.js';
 import { isCounterOrder, orderTitle } from '../floor/counter-model.js';
 import { CaptainPicker } from './CaptainPicker.js';
 import { Cart } from './Cart.js';
@@ -18,6 +17,7 @@ import { addOrMerge, changeBy, type LineCommand } from './order-lines.js';
 import { Modal } from '../components/Modal.js';
 import { PrintBillDialog } from './PrintBillDialog.js';
 import { SettleDialog } from './SettleDialog.js';
+import { AddonTenderView, addonTenderOptions, useAddonRegistrations } from '../addons/runtime.js';
 import { SplitDialog } from './SplitDialog.js';
 import { MenuItemTile, MenuViewSwitch, useMenuView } from './MenuItemTile.js';
 import { ComboSheet } from './ComboSheet.js';
@@ -90,6 +90,11 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
     decidingRef.current = deciding;
   }, [deciding, orderVersion, session]);
   const [settledChange, setSettledChange] = useState<number | null>(null);
+  // add-ons' other ways to pay in Settle (e.g. a card machine), and the one being used
+  const addonRegs = useAddonRegistrations();
+  const addonReg = (id: string) => addonRegs.find(([x]) => x === id)?.[1];
+  const tenderOptions = addonTenderOptions(addonRegs, can);
+  const [addonPay, setAddonPay] = useState<{ addonId: string; optionId: string } | null>(null);
   const searchBox = useRef<HTMLInputElement>(null);
 
   const activeCategory = categoryId ?? menu?.categories[0]?.id ?? null;
@@ -131,14 +136,17 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
   const openBill = () => {
     if (canPrint) setDialog('bill');
     else if (printedBill) reprintBill();
-    else if (held.length) setToast({ kind: 'error', text: kdsOn ? 'Send the new items to the kitchen (F8) before printing the bill.' : 'Place the order (F8) before printing the bill.' });
+    else if (held.length) setToast({ kind: 'error', text: kdsOn ? 'Send the new items to the kitchen (Kitchen) before printing the bill.' : 'Place the order (Order) before printing the bill.' });
     else setToast({ kind: 'error', text: 'Nothing to bill yet. Add items and place the order first.' });
   };
   const openSettle = () => {
     if (printedBill) setDialog('settle');
-    else if (held.length || !firedCount) setToast({ kind: 'error', text: kdsOn ? 'Send the items to the kitchen (F8), then print the bill (F9) before settling.' : 'Place the order (F8), then print the bill (F9) before settling.' });
-    else setToast({ kind: 'error', text: 'Print the bill first (F9).' });
+    else if (held.length || !firedCount) setToast({ kind: 'error', text: kdsOn ? 'Send the items to the kitchen (Kitchen), then print the bill (Bill) before taking the payment.' : 'Place the order (Order), then print the bill (Bill) before taking the payment.' });
+    else setToast({ kind: 'error', text: 'Print the bill first (Bill).' });
   };
+
+  const closeDialog = () => setDialog(null);
+
 
   useEffect(() => {
     if (!toast) return;
@@ -293,7 +301,6 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
   }
   if (!order || !menu) return <p className="mt-24 text-center text-muted-foreground">Opening order…</p>;
 
-  const elapsed = formatElapsed(elapsedMinutes(order.openedAt, new Date()));
   const tableTitle = orderTitle(order);
   const counter = isCounterOrder(order); // takeaway / delivery from the floor: no table, no covers, nothing to move
 
@@ -302,20 +309,17 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
       {/* the brand-coloured top bar, as on the floor; its buttons and the captain list stay light */}
       <header className="appbar flex-wrap gap-x-3 gap-y-2 py-2 short:min-h-12 short:py-1.5 lg:px-4 [&_.text-muted-foreground]:text-primary-foreground/80">
         {/* a phone: just the arrow (its name stays "Floor"), so the title and time fit on the first line */}
-        <button className={`btn ${compact ? 'w-10 px-0' : ''}`} onClick={onBack} title="Back to floor (Esc)" aria-label={compact ? 'Back' : undefined}>
-          <ArrowLeft className="h-4 w-4" /> {compact ? null : 'Back'}
+        <button className={`btn ${compact ? 'w-10 px-0' : ''}`} onClick={onBack} title="Back to the tables (Esc)" aria-label={compact ? 'Tables' : undefined}>
+          <ArrowLeft className="h-5 w-5" /> {compact ? null : 'Tables'}
         </button>
         <h1 className="min-w-0 truncate font-display text-xl font-semibold" data-testid="order-title">
           {tableTitle}
         </h1>
-        <span className="min-w-0 truncate text-sm text-muted-foreground">
-          {counter ? [order.customer?.name, order.customer?.phone].filter(Boolean).join(' · ') || 'Walk-in' : `${order.covers} covers`}
-          {elapsed ? ` · ${elapsed}` : ''}
-          <span className="hidden sm:inline"> · v{order.version}</span>
-        </span>
+        {/* a takeaway / delivery: who it is for (a table shows just its name) */}
+        {counter ? <span className="min-w-0 truncate text-sm text-muted-foreground">{[order.customer?.name, order.customer?.phone].filter(Boolean).join(' · ') || 'Walk-in'}</span> : null}
         {order.customer?.address ? (
           <span className="flex max-w-xs items-center gap-1 truncate rounded-full bg-card px-3 py-1 text-xs font-semibold text-foreground" title={order.customer.address} data-testid="delivery-address">
-            <Bike className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{order.customer.address}</span>
+            <TruckElectric className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{order.customer.address}</span>
           </span>
         ) : null}
         {!counter && (order.state === 'open' || order.state === 'billed') ? <CaptainPicker order={order} disabled={!can('order.edit')} run={run} /> : null}
@@ -467,9 +471,8 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
             {/* Settings › Kitchen › "Kitchen display (KDS)": on, new items go to the screens; off (default), Order prints the KOT */}
             <button className="action-btn action-order" onClick={fire} data-testid="send-kitchen" title={kdsOn ? 'Send the new items to the kitchen' : 'Place the order'}>
               <span className="flex items-center gap-1.5">
-                <Flame className="h-5 w-5" /> {kdsOn ? 'Kitchen' : 'Order'}
+                {kdsOn ? <Flame className="h-5 w-5" /> : <HandPlatter className="h-5 w-5" />} {kdsOn ? 'Kitchen' : 'Order'}
               </span>
-              <kbd>F8</kbd>
               {held.length ? (
                 <span className="absolute -right-1.5 -top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-card px-1.5 text-xs font-bold text-primary shadow ring-2 ring-primary" aria-label={`${held.length} new`}>
                   {held.length}
@@ -480,13 +483,11 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
               <span className="flex items-center gap-1.5">
                 <Printer className="h-5 w-5" /> Bill
               </span>
-              <kbd>F9</kbd>
             </button>
             <button className="action-btn action-settle" onClick={openSettle} title="Take the payment">
               <span className="flex items-center gap-1.5">
-                <Wallet className="h-5 w-5" /> Settle
+                <CreditCard className="h-5 w-5" /> Pay
               </span>
-              <kbd>F10</kbd>
             </button>
           </div>
         </div>
@@ -503,10 +504,10 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
           order={order}
           config={configQuery.data}
           session={session}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onDone={(billNo, warning) => {
             setDialog(null);
-            setToast(warning ? { kind: 'error', text: `${billNo} saved. ${warning}` } : { kind: 'ok', text: `Bill ${billNo} printed. F10 to settle.` });
+            setToast(warning ? { kind: 'error', text: `${billNo} saved. ${warning}` } : { kind: 'ok', text: `Bill ${billNo} printed. Tap Pay to take the payment.` });
           }}
         />
       ) : null}
@@ -519,15 +520,40 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
           billNo={`${printedBill.billNoText ?? 'bill'}${parts.length > 1 ? ` (part ${parts.indexOf(printedBill) + 1} of ${parts.length})` : ''}`}
           totalPaise={printedBill.totalPaise}
           settle={async (tenders) => (await session.run<{ changePaise: number }>('Settle', { billId: printedBill.id, tenders })).result.changePaise}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onDone={(change) => {
             setDialog(null);
             setSettledChange(change);
           }}
+          others={tenderOptions.map((o) => ({
+            key: `${o.addonId}:${o.id}`,
+            label: o.label,
+            onPick: () => {
+              setDialog(null);
+              setAddonPay({ addonId: o.addonId, optionId: o.id });
+            },
+          }))}
+        />
+      ) : null}
+      {addonPay && printedBill && addonReg(addonPay.addonId) ? (
+        <AddonTenderView
+          id={addonPay.addonId}
+          reg={addonReg(addonPay.addonId)!}
+          optionId={addonPay.optionId}
+          bill={{ id: printedBill.id, orderId: order.id, billNo: printedBill.billNoText ?? 'bill', totalPaise: printedBill.totalPaise }}
+          nav={{ openOrder: () => undefined, back: onBack }}
+          onClose={() => {
+            setAddonPay(null);
+          }}
+          onPaid={() => {
+            setAddonPay(null);
+            void queryClient.invalidateQueries({ queryKey: ['order', orderId] });
+            setSettledChange(0);
+          }}
         />
       ) : null}
       {settledChange !== null ? (
-        <Modal title={unpaidParts > 0 ? 'Part settled' : 'Bill settled'} onClose={unpaidParts > 0 ? () => setSettledChange(null) : onBack}>
+        <Modal title={unpaidParts > 0 ? 'Part paid' : 'Bill paid'} onClose={unpaidParts > 0 ? () => setSettledChange(null) : onBack}>
           <div className="text-center">
             {settledChange > 0 ? (
               <>
@@ -550,12 +576,12 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
                     setDialog('settle');
                   }}
                 >
-                  Settle next part <kbd className="text-xs opacity-80">Enter</kbd>
+                  Pay next part
                 </button>
               </>
             ) : (
               <button data-autofocus className="btn btn-primary mt-4 w-full" onClick={onBack}>
-                Back to floor <kbd className="text-xs opacity-80">Enter</kbd>
+                Back to floor
               </button>
             )}
           </div>

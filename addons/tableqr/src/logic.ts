@@ -34,11 +34,12 @@ export function alertsToShow<T extends { id: string; kind: RequestKind; status: 
   s: Pick<QrSettings, 'alertOrder' | 'alertWaiter' | 'alertPay'>,
   closed: ReadonlySet<string>,
 ): T[] {
-  const on: Record<RequestKind, boolean> = { order: s.alertOrder, waiter: s.alertWaiter, pay: s.alertPay };
+  // water calls go with waiter calls (one switch: "Waiter and water calls")
+  const on: Record<RequestKind, boolean> = { order: s.alertOrder, waiter: s.alertWaiter, water: s.alertWaiter, pay: s.alertPay };
   return requests.filter((r) => r.status === 'pending' && on[r.kind] && !closed.has(r.id));
 }
 
-export type RequestKind = 'order' | 'waiter' | 'pay';
+export type RequestKind = 'order' | 'waiter' | 'water' | 'pay';
 export type RequestStatus = 'pending' | 'accepted' | 'rejected' | 'done';
 
 /** One line as the guest picks it. */
@@ -154,11 +155,13 @@ export function codeBase(s: Pick<QrSettings, 'codeAddress' | 'baseUrl'>, wifi: s
 }
 
 /** The marks on a floor tile from the table's pending requests. */
-export function badgesFor(pending: ReadonlyArray<{ kind: RequestKind; amountPaise: number | null }>): Array<{ key: string; label: string; tone: 'info' | 'warn' | 'alert' }> {
-  const out: Array<{ key: string; label: string; tone: 'info' | 'warn' | 'alert' }> = [];
+export function badgesFor(pending: ReadonlyArray<{ kind: RequestKind; amountPaise: number | null }>): Array<{ key: string; label: string; tone: 'info' | 'warn' | 'alert'; icon?: 'waiter' | 'water' }> {
+  const out: Array<{ key: string; label: string; tone: 'info' | 'warn' | 'alert'; icon?: 'waiter' | 'water' }> = [];
   const orders = pending.filter((p) => p.kind === 'order').length;
   if (orders) out.push({ key: 'order', label: orders > 1 ? `QR orders ${orders}` : 'QR order', tone: 'alert' });
-  if (pending.some((p) => p.kind === 'waiter')) out.push({ key: 'waiter', label: 'Waiter called', tone: 'alert' });
+  // calls show as small icons in the tile's corner (an older DinePOS shows the label)
+  if (pending.some((p) => p.kind === 'waiter')) out.push({ key: 'waiter', label: 'Waiter called', tone: 'alert', icon: 'waiter' });
+  if (pending.some((p) => p.kind === 'water')) out.push({ key: 'water', label: 'Water asked', tone: 'alert', icon: 'water' });
   const pay = pending.find((p) => p.kind === 'pay');
   if (pay) out.push({ key: 'pay', label: `Paid? ${formatRupees(pay.amountPaise ?? 0)}`, tone: 'warn' });
   return out;
