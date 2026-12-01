@@ -14,6 +14,11 @@ export const STATE_LABEL: Record<TableState, string> = {
   BLOCKED: 'Blocked',
 };
 
+/** A state's words. With the kitchen screens (KDS) off nobody reports cooking, so a sent order reads "Order placed". */
+export function stateLabel(state: TableState, kitchenScreens: boolean): string {
+  return state === 'KOT_RUNNING' && !kitchenScreens ? 'Order placed' : STATE_LABEL[state];
+}
+
 export const STATE_CLASS: Record<TableState, string> = {
   FREE: 'tile-free',
   SEATED: 'tile-seated',

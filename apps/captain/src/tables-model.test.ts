@@ -1,6 +1,6 @@
 import type { FloorSnapshot, FloorTable } from '@dinepos/shared';
 import { describe, expect, it } from 'vitest';
-import { elapsedText, initials, isMine, MINE, stateCounts, tablesFor, tablesOf } from './tables-model.js';
+import { elapsedText, initials, isMine, MINE, stateCounts, stateLabel, tablesFor, tablesOf } from './tables-model.js';
 
 const t = (label: string, areaId = 'a', state: FloorTable['state'] = 'FREE'): FloorTable => ({ id: label, label, areaId, state });
 
@@ -9,6 +9,12 @@ describe('captain table list', () => {
     const floor = { serverTime: '', areas: [], tables: [t('T10'), t('T2'), t('R1', 'b'), t('T1')] } as FloorSnapshot;
     expect(tablesOf(floor, 'a').map((x) => x.label)).toEqual(['T1', 'T2', 'T10']);
     expect(tablesOf(floor, null)).toHaveLength(4);
+  });
+
+  it('a sent order reads "Order placed" with the kitchen screens off, "Food on its way" with them on', () => {
+    expect(stateLabel('KOT_RUNNING', false)).toBe('Order placed');
+    expect(stateLabel('KOT_RUNNING', true)).toBe('Food on its way');
+    expect(stateLabel('SEATED', false)).toBe('Seated');
   });
 
   it('shows time at the table and the states present', () => {
