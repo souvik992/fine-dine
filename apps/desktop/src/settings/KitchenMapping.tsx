@@ -6,7 +6,7 @@ import { Empty, ErrorText, useSave, type AdminCatalog } from './common.js';
 
 type Category = AdminCatalog['categories'][number];
 
-/** Settings › Menu › Kitchen mapping: which kitchen cooks what, by category (every dish in it) or dish by dish. */
+/** Kitchen mapping (Settings › Menu and Settings › Kitchen): which kitchen cooks what, by category (every dish in it) or dish by dish. */
 export function KitchenMapping({ catalog }: { catalog: AdminCatalog }) {
   const [view, setView] = useState<'category' | 'dish'>('category');
   if (catalog.stations.length === 0) return <Empty>No kitchen stations yet. Add them in Settings › Kitchen (KDS), then map dishes here.</Empty>;
