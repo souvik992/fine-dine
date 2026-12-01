@@ -3,7 +3,7 @@
 //
 //   npm run release                 build DinePOS, Table QR, DinePOS Kitchen (KDS), the Captain APK and DinePOS for Android, then upload them
 //   npm run release -- --no-build   upload the installers already built (the newest version of each)
-//   npm run release -- --only dinepos   (or --only tableqr, --only kitchen, --only captain, --only android)
+//   npm run release -- --only dinepos   (or --only tableqr, --only edc, --only kitchen, --only captain, --only android)
 //   npm run release -- --allow-dirty    build even with uncommitted changes (not recommended)
 //
 // Where to upload: %USERPROFILE%\.dinepos\release.json  {"hubUrl": "https://cloud.example.com", "adminKey": "..."}
@@ -31,6 +31,11 @@ const ITEMS = [
     build: ['run', 'installer', '-w', '@dinepos/addon-tableqr'],
     needs: () => process.env.DINEPOS_ADDON_SIGNING_KEY ?? path.join(homedir(), '.dinepos', 'addon-signing', 'private.pem'),
   },
+  {
+    id: 'dinepos-edc', name: 'Payment machines', dir: path.join(repo, 'addons', 'dist', 'installers'), file: /^DinePOS-PaymentMachines-Setup-(.+)\.exe$/,
+    build: ['run', 'installer', '-w', '@dinepos/addon-edc'],
+    needs: () => process.env.DINEPOS_ADDON_SIGNING_KEY ?? path.join(homedir(), '.dinepos', 'addon-signing', 'private.pem'),
+  },
   // the kitchen display (KDS) for a kitchen PC: apps/kitchen
   { id: 'dinepos-kitchen', name: 'DinePOS Kitchen (KDS)', dir: path.join(repo, 'apps', 'kitchen', 'release'), file: /^DinePOS-Kitchen-Setup-(.+)\.exe$/, build: ['run', 'dist', '-w', '@dinepos/kitchen'] },
   // the captain app for waiters' Android phones: apps/captain-android (needs Android Studio's JDK and SDK; signed with its keystore)
@@ -49,7 +54,7 @@ const ITEMS = [
     builtWith: 'dinepos-android', needs: () => path.join(repo, 'apps', 'captain-android', 'keystore.properties'),
   },
 ].filter((i) => !only || [i.id, i.builtWith].some((x) => x === only || x === `dinepos-${only}`));
-if (!ITEMS.length) fail('--only must be dinepos, tableqr, kitchen, captain or android');
+if (!ITEMS.length) fail('--only must be dinepos, tableqr, edc, kitchen, captain or android');
 
 function fail(msg) { console.error(`\n✖ ${msg}\n`); process.exit(1); }
 
