@@ -87,10 +87,10 @@ export function useSave() {
 
 export function SectionHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
   return (
-    <div className="mb-4 flex items-end justify-between gap-4">
+    <div className="mb-6 flex items-end justify-between gap-4">
       <div>
-        <h2 className="font-display text-2xl font-semibold">{title}</h2>
-        {subtitle ? <p className="text-sm text-muted-foreground">{subtitle}</p> : null}
+        <h2 className="font-display text-[28px] font-semibold leading-tight">{title}</h2>
+        {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
       </div>
       {action}
     </div>
@@ -100,9 +100,9 @@ export function SectionHeader({ title, subtitle, action }: { title: string; subt
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block text-sm font-semibold">
-      {label}
-      <div className="mt-1 font-normal">{children}</div>
-      {hint ? <span className="mt-1 block text-xs font-normal text-muted-foreground">{hint}</span> : null}
+      <span className="field-label">{label}</span>
+      <div className="mt-1.5 font-normal">{children}</div>
+      {hint ? <span className="mt-1.5 block text-xs font-normal text-muted-foreground">{hint}</span> : null}
     </label>
   );
 }

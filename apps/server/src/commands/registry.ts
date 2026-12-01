@@ -53,6 +53,7 @@ import { recordPurchase } from './record-purchase.js';
 import { recallKot } from './recall-kot.js';
 import { reprintBill } from './reprint-bill.js';
 import { requestBill } from './request-bill.js';
+import { clearBillRequest } from './clear-bill-request.js';
 import { reprintKot } from './reprint-kot.js';
 import { retryPrintJobs } from './retry-print-jobs.js';
 import { revokeDevice } from './revoke-device.js';
@@ -134,6 +135,7 @@ export const coreHandlers: readonly CommandHandler<unknown, unknown>[] = [
   releaseTable,
   assignCaptain,
   requestBill,
+  clearBillRequest,
   fireKot,
   // after the KOT (P2-04)
   modifyFiredItem,

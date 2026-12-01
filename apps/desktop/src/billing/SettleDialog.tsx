@@ -1,5 +1,5 @@
 import { formatINR, type TenderMode } from '@dinepos/shared';
-import { Plus, Trash2 } from 'lucide-react';
+import { Banknote, CircleEllipsis, CreditCard, Gift, NotebookPen, Plus, Smartphone, Trash2, type LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { Modal } from '../components/Modal.js';
@@ -25,6 +25,7 @@ const MODES: Array<{ mode: TenderMode; label: string; key: string }> = [
   { mode: 'complimentary', label: 'Comp', key: 'm' },
   { mode: 'other', label: 'Other', key: 'o' },
 ];
+const MODE_ICON: Record<TenderMode, LucideIcon> = { cash: Banknote, card: CreditCard, upi: Smartphone, due: NotebookPen, complimentary: Gift, other: CircleEllipsis };
 
 /**
  * Settle (F10, docs/09 §3). Type the amount received; letter keys switch the focused line's mode
@@ -40,6 +41,7 @@ export function SettleDialog({
   title,
   onDone,
   onClose,
+  others = [],
 }: {
   billNo: string;
   totalPaise: number;
@@ -50,6 +52,8 @@ export function SettleDialog({
   title?: string;
   onDone: (changePaise: number) => void;
   onClose: () => void;
+  /** Other ways to take the whole amount (add-ons, e.g. "Card on Counter Paytm"): a button each, above the lines. */
+  others?: Array<{ key: string; label: string; onPick: () => void }>;
 }) {
   const offered = MODES.filter((m) => modes.includes(m.mode));
   const [lines, setLines] = useState<Line[]>([{ mode: 'cash', amount: '', ref: '' }]);
@@ -86,13 +90,25 @@ export function SettleDialog({
   };
 
   return (
-    <Modal title={title ?? `Settle ${billNo}`} onClose={onClose}>
+    <Modal title={title ?? `Pay ${billNo}`} onClose={onClose}>
       <div className="mb-4 flex items-baseline justify-between">
         <span className="text-sm text-muted-foreground">Amount due</span>
         <span className="text-3xl font-bold tabular-nums" data-testid="settle-total">
           {formatINR(totalPaise)}
         </span>
       </div>
+      {others.length ? (
+        <div className="mb-4 rounded-lg border border-border p-3" data-testid="settle-others">
+          <p className="mb-2 text-xs font-semibold text-muted-foreground">Take the whole amount on a payment machine</p>
+          <div className="flex flex-wrap gap-2">
+            {others.map((o) => (
+              <button key={o.key} type="button" className="btn" disabled={busy} onClick={o.onPick}>
+                <CreditCard className="h-4 w-4" /> {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -102,12 +118,27 @@ export function SettleDialog({
         <ul className="space-y-2">
           {lines.map((l, i) => (
             <li key={i} className="rounded-lg border border-border p-2">
-              <div className="mb-2 flex flex-wrap gap-1" role="radiogroup" aria-label={`Payment ${i + 1} mode`}>
-                {offered.map((m) => (
-                  <button key={m.mode} type="button" role="radio" aria-checked={l.mode === m.mode} onClick={() => update(i, { mode: m.mode })} className={`h-8 rounded-md px-2.5 text-xs font-bold ${l.mode === m.mode ? 'bg-foreground text-background' : 'bg-secondary'}`}>
-                    {m.label} <span className="opacity-60">{m.key}</span>
-                  </button>
-                ))}
+              {/* how the guest pays: equal tiles with an icon; the chosen one filled with the brand colour (keys c k u d m o still work) */}
+              <div className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-6" role="radiogroup" aria-label={`Payment ${i + 1} mode`}>
+                {offered.map((m) => {
+                  const on = l.mode === m.mode;
+                  const Icon = MODE_ICON[m.mode];
+                  return (
+                    <button
+                      key={m.mode}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => update(i, { mode: m.mode })}
+                      className={`flex h-14 flex-col items-center justify-center gap-1 rounded-xl border text-xs font-semibold transition-all ${
+                        on ? 'border-primary bg-primary text-primary-foreground shadow-sm' : 'border-border bg-card text-foreground/80 hover:border-ring/50 hover:bg-secondary'
+                      }`}
+                    >
+                      <Icon className="h-5 w-5" aria-hidden />
+                      {m.label}
+                    </button>
+                  );
+                })}
               </div>
               <div className="flex gap-2">
                 <input
@@ -145,7 +176,7 @@ export function SettleDialog({
           ))}
         </ul>
         <button type="button" className="btn mt-2" onClick={addLine}>
-          <Plus className="h-4 w-4" /> Split payment <kbd className="text-xs text-muted-foreground">+</kbd>
+          <Plus className="h-4 w-4" /> Split payment
         </button>
 
         <div className="mt-4 space-y-1 rounded-lg bg-secondary p-3 text-sm">
@@ -179,7 +210,7 @@ export function SettleDialog({
             Cancel
           </button>
           <button type="submit" className="btn btn-primary h-11" disabled={!ready}>
-            {busy ? 'Settling…' : 'Settle'} <kbd className="text-xs opacity-80">Enter</kbd>
+            {busy ? 'Saving…' : 'Pay'}
           </button>
         </div>
       </form>

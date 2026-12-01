@@ -344,9 +344,10 @@ function App() {
         </ul>
       ) : (
         <section className="space-y-4 px-4 pt-4">
-          <div className="grid grid-cols-2 gap-2">
-            <button className="btn" disabled={busy} onClick={() => void simple('/call', 'A waiter is on the way.')}>🙋 Call waiter</button>
-            <button className="btn" disabled={busy || !status?.bill} onClick={() => void simple('/bill', 'We are bringing your bill.')}>🧾 Ask for bill</button>
+          <div className="grid grid-cols-3 gap-2">
+            <button className="btn px-2" disabled={busy} onClick={() => void simple('/call', 'A waiter is on the way.')}>🙋 Call waiter</button>
+            <button className="btn px-2" disabled={busy} onClick={() => void simple('/water', 'Water is on the way.')}>💧 Water</button>
+            <button className="btn px-2" disabled={busy || !status?.bill} onClick={() => void simple('/bill', 'We are bringing your bill.')}>🧾 Ask for bill</button>
           </div>
           {status?.requests.length ? (
             <div className="rounded-2xl border border-border bg-card p-4">
@@ -354,7 +355,7 @@ function App() {
               <ul className="space-y-2 text-sm">
                 {status.requests.map((r) => (
                   <li key={r.id}>
-                    <span className="font-semibold">{r.kind === 'order' ? `Order (${itemsText(r.lines.reduce((s, l) => s + l.qty, 0))})` : r.kind === 'waiter' ? 'Waiter' : 'Payment'}</span>{' '}
+                    <span className="font-semibold">{r.kind === 'order' ? `Order (${itemsText(r.lines.reduce((s, l) => s + l.qty, 0))})` : r.kind === 'waiter' ? 'Waiter' : r.kind === 'water' ? 'Water' : 'Payment'}</span>{' '}
                     <span className={r.status === 'rejected' ? 'text-danger' : r.status === 'pending' ? 'text-warn' : 'text-ok'}>{r.kind === 'pay' && r.status === 'done' ? 'Payment confirmed' : STATUS_TEXT[r.status]}</span>
                     {r.reason ? <span className="block text-muted-foreground">{r.reason}</span> : null}
                   </li>

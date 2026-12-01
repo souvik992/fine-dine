@@ -1,0 +1,21 @@
+/* Payment machines screens in the terminal. Utilities carry the edc: prefix, so they never collide with (or outrank) the
+   terminal's own classes; colours come from the terminal's tokens (its :root variables). */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(edc);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(edc);
+@source "./";
+
+@theme inline {
+  --font-display: "Fraunces", Georgia, serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+}
+

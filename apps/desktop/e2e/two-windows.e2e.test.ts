@@ -170,7 +170,7 @@ describe('desktop app', () => {
     await page.getByLabel('Licence key').fill(testLicence().replace(/^[^.]+/, Buffer.from(JSON.stringify({ v: 1, licensee: 'x', hardwareId: '0000-0000-0000-0000-0000', issuedAt: '', expiresAt: '2030-01-01T00:00:00Z', seats: { terminals: 1, captains: 0, kds: 0 }, features: [] })).toString('base64url')));
     await page.getByRole('button', { name: 'Install key' }).click();
     await page.getByText(/not genuine|another computer/).waitFor();
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Tables', exact: true }).click();
     expect(await page.getByTestId('licence-banner').count()).toBe(0); // licensed: no warning
   });
 
@@ -333,12 +333,12 @@ describe('desktop app', () => {
     await other!.waitForSelector('[data-table="T3"][data-state="BILL_PRINTED"]', { timeout: 2_000 });
 
     await k.press('F10');
-    const settle = page!.getByRole('dialog', { name: /^Settle B\/\d{2}-\d{2}\/\d{6}$/ });
+    const settle = page!.getByRole('dialog', { name: /^Pay B\/\d{2}-\d{2}\/\d{6}$/ });
     await settle.waitFor();
     const due = await page!.getByTestId('settle-total').innerText();
     await k.type('3000');
     await k.press('Enter');
-    await page!.getByRole('dialog', { name: 'Bill settled' }).waitFor();
+    await page!.getByRole('dialog', { name: 'Bill paid' }).waitFor();
     const change = await page!.getByTestId('change-due').innerText();
     await k.press('Enter'); // back to floor
     await page!.waitForSelector('[data-table="T3"][data-state="FREE"]', { timeout: 2_000 });
@@ -456,7 +456,7 @@ describe('desktop app', () => {
     expect((await catalog()).items.find((i) => i.shortCode === 'MP')).toMatchObject({ name: 'Masala Papad', basePricePaise: 6_000 });
 
     // Back on the floor: T9 (just added) → seat → MP sells.
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Tables', exact: true }).click();
     await page.locator('[data-table="T9"]').click();
     await page.getByRole('dialog', { name: 'Seat table T9' }).waitFor();
     await page.keyboard.press('Enter');
@@ -499,7 +499,7 @@ describe('desktop app', () => {
     await page.getByRole('dialog', { name: 'Remove Bar screen?' }).getByRole('button', { name: 'Remove' }).click();
     await page.getByText('Bar screen removed.').waitFor();
     expect(await list.getByRole('listitem').filter({ hasText: 'Bar screen' }).count()).toBe(0);
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Tables', exact: true }).click();
   });
 
   // ---- Stock and menu upload (P2-10, P2-11) ----
@@ -558,7 +558,7 @@ describe('desktop app', () => {
     await page!.getByRole('button', { name: 'History of Paneer' }).click();
     await page!.getByRole('dialog', { name: 'Paneer: history' }).getByText(/Used \(KOT\)/).first().waitFor();
     await page!.keyboard.press('Escape');
-    await page!.getByRole('button', { name: 'Back', exact: true }).click();
+    await page!.getByRole('button', { name: 'Tables', exact: true }).click();
   });
 
   it('Recipes bulk upload, dish photos in bulk, and the billing screen in Photos view', async () => {
@@ -579,7 +579,7 @@ describe('desktop app', () => {
     const recipes = await get<{ lines: Array<{ ownerId: string; qtyMilli: number }> }>('/v1/recipes');
     expect(recipes.lines.filter((l) => l.ownerId === naan.id).map((l) => l.qtyMilli)).toEqual([50]);
     await dlg.getByRole('button', { name: 'Done' }).click();
-    await page!.getByRole('button', { name: 'Back', exact: true }).click();
+    await page!.getByRole('button', { name: 'Tables', exact: true }).click();
 
     // 2. Settings › Menu › Bulk photos: matched by file name, resized, uploaded
     const settings = await openSettings('Menu');
@@ -591,7 +591,7 @@ describe('desktop app', () => {
     await settings.getByRole('status').getByText(/1 photo saved/).waitFor({ timeout: 15_000 });
     const image = (await get<{ items: Array<{ id: string; image?: string }> }>('/v1/menu')).items.find((i) => i.id === naan.id)!.image;
     expect(image).toMatch(/^[0-9a-f]{64}\.webp$/); // resized and re-encoded here before upload
-    await settings.getByRole('button', { name: 'Back', exact: true }).click();
+    await settings.getByRole('button', { name: 'Tables', exact: true }).click();
 
     // 3. Billing: Photos view shows the photo (fetched with this terminal's token); List view is the compact tile
     await page!.locator('[data-table="T6"]').click();
@@ -622,7 +622,7 @@ describe('desktop app', () => {
     } finally {
       await page!.getByRole('radio', { name: 'List' }).click();
       await app.evaluate(({ BrowserWindow }, list) => list.forEach((s) => BrowserWindow.fromId(s.id)?.setSize(s.width, s.height)), sizes);
-      await page!.getByRole('button', { name: 'Back', exact: true }).click();
+      await page!.getByRole('button', { name: 'Tables', exact: true }).click();
     }
   });
 
@@ -753,12 +753,12 @@ describe('desktop app', () => {
 
     for (const [i, part] of parts.entries()) {
       if (i === 0) await k.press('F10');
-      else await page!.getByRole('button', { name: /Settle next part/ }).click();
+      else await page!.getByRole('button', { name: /Pay next part/ }).click();
       const settle = page!.getByRole('dialog', { name: new RegExp(`part ${i + 1} of 2`) });
       await settle.waitFor();
       await k.type(String(part.totalPaise / 100));
       await k.press('Enter');
-      await page!.getByRole('dialog', { name: i === 0 ? 'Part settled' : 'Bill settled' }).waitFor();
+      await page!.getByRole('dialog', { name: i === 0 ? 'Part paid' : 'Bill paid' }).waitFor();
     }
     await k.press('Enter'); // back to floor
     await other!.waitForSelector('[data-table="T2"][data-state="FREE"]', { timeout: 2_000 });
@@ -809,7 +809,7 @@ describe('desktop app', () => {
     await page.getByRole('button', { name: 'Import 2 items' }).click();
     await page.getByRole('status').getByText(/2 items added, 1 new category/).waitFor();
     expect((await catalog()).items.find((i) => i.shortCode === 'GK')).toMatchObject({ name: 'Galouti Kebab', basePricePaise: 48_000 });
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Tables', exact: true }).click();
   });
 
   it('Bill design: the preview follows unsaved changes; saved settings print on a sample', async () => {
@@ -837,7 +837,7 @@ describe('desktop app', () => {
         });
       }, { timeout: 5_000 })
       .toBe(true);
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Tables', exact: true }).click();
   });
 
   it('Two terminals on T4: items punched at the same moment all arrive; Move vs Print bill shows who moved the table', async () => {
@@ -886,7 +886,7 @@ describe('desktop app', () => {
 
   it('Reports: today’s daily sales and GST summary come from the server; VOID bills are counted apart', async () => {
     const [page] = app.windows();
-    await page!.getByRole('button', { name: 'Back', exact: true }).click().catch(() => undefined);
+    await page!.getByRole('button', { name: 'Tables', exact: true }).click().catch(() => undefined);
     await page!.getByRole('button', { name: 'Reports', exact: true }).click();
     const table = page!.getByTestId('report-table');
     await table.waitFor();
@@ -907,7 +907,7 @@ describe('desktop app', () => {
     await page!.getByTestId('audit-table').getByText('Billed twice by mistake').waitFor();
     await page!.getByRole('navigation', { name: 'Reports' }).getByRole('button', { name: 'Audit log' }).click();
     await page!.getByTestId('audit-table').getByText('Bill voided').first().waitFor();
-    await page!.getByRole('button', { name: 'Back', exact: true }).click();
+    await page!.getByRole('button', { name: 'Tables', exact: true }).click();
   });
 
   it('Backups: back up now, then restore that backup with the Owner PIN; the server restarts and the app comes back', async () => {
@@ -932,14 +932,14 @@ describe('desktop app', () => {
   });
 
   it('Captains (P3-04): a section set in Settings › Staff; Request bill from a phone shows on the counter and opens the order', async () => {
-    const page = await openSettings('Captain sections');
+    const page = await openSettings('Captain');
     const row = page.locator('[data-section="Ravi (Captain)"]');
     await row.getByRole('button', { name: 'Set section' }).click();
     const dlg = page.getByRole('dialog', { name: 'Ravi (Captain): section' });
     await dlg.getByLabel('All of Terrace').check();
     await dlg.getByRole('button', { name: 'Save' }).click();
     await row.getByText('Terrace').waitFor();
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Tables', exact: true }).click();
 
     // A terrace table opened at the counter goes to Ravi (his section); he fires from his phone and asks for the bill.
     const get = async <T,>(url: string) => (await (await fetch(`${SERVER}${url}`, { headers: { 'x-user-session': testToken } })).json()) as T;
@@ -978,13 +978,13 @@ describe('desktop app', () => {
     // Printing the bill answers the request: gone from every screen.
     await send(testToken, 'PrintBill', {}, opened.order!.id, (await get<{ version: number }>(`/v1/orders/${opened.order!.id}`)).version);
     await page.getByTestId('bill-asked').waitFor({ state: 'detached', timeout: 5_000 });
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Tables', exact: true }).click();
     await tile.getByTestId('bill-asked').waitFor({ state: 'detached' });
   });
 
   it('Bookings (P4-04): a booking holds its table; seating from the tile seats the booked guests; a waitlist guest gets a table', async () => {
     const [page] = app.windows();
-    await page!.getByRole('button', { name: 'Back', exact: true }).click().catch(() => undefined);
+    await page!.getByRole('button', { name: 'Tables', exact: true }).click().catch(() => undefined);
     const get = async <T,>(url: string) => (await (await fetch(`${SERVER}${url}`, { headers: { 'x-user-session': testToken } })).json()) as T;
     const free = (await get<{ tables: Array<{ label: string; state: string; areaId: string }>; areas: Array<{ id: string; name: string }> }>('/v1/floor')).tables.filter((t) => t.state === 'FREE');
     const [booked, forWaitlist] = [free[0]!, free[1]!];
@@ -1015,7 +1015,7 @@ describe('desktop app', () => {
     await waiting.waitFor({ timeout: 5_000 });
 
     // On the floor the booked table is held, with the booking on its tile.
-    await page!.getByRole('button', { name: 'Back', exact: true }).click();
+    await page!.getByRole('button', { name: 'Tables', exact: true }).click();
     const tile = page!.locator(`[data-table="${booked.label}"]`);
     await page!.locator(`[data-table="${booked.label}"][data-state="RESERVED"]`).waitFor({ timeout: 5_000 });
     await tile.getByTestId('booking').getByText(`${hhmm} · Sharma (4)`).waitFor();
@@ -1031,13 +1031,13 @@ describe('desktop app', () => {
     expect(day.reservations.find((r) => r.guestName === 'Sharma')).toMatchObject({ status: 'seated' });
 
     // Gupta is seated from the waitlist at another free table.
-    await page!.getByRole('button', { name: 'Back', exact: true }).click();
+    await page!.getByRole('button', { name: 'Tables', exact: true }).click();
     await page!.getByRole('button', { name: /^Reservation/ }).click();
     await waiting.getByRole('button', { name: 'Seat' }).click();
     await page!.getByRole('dialog', { name: 'Seat Gupta (3)' }).getByRole('listitem', { name: `Table ${forWaitlist.label}` }).click();
     await page!.getByTestId('order-title').getByText(`Table ${forWaitlist.label}`).waitFor({ timeout: 5_000 });
     expect((await get<{ entries: unknown[] }>('/v1/waitlist')).entries).toHaveLength(0);
-    await page!.getByRole('button', { name: 'Back', exact: true }).click();
+    await page!.getByRole('button', { name: 'Tables', exact: true }).click();
   });
 
   it('Lock shows the lock screen in every window; only the same PIN opens it', async () => {

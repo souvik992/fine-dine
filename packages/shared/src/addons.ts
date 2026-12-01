@@ -55,7 +55,12 @@ export interface TableBadge {
   key: string;
   label: string;
   tone: 'info' | 'warn' | 'alert';
+  /** A guest call shown as a small icon in the tile's top-right corner (the label is its tooltip) instead of text. */
+  icon?: TableBadgeIcon;
 }
+
+export const TABLE_BADGE_ICONS = ['waiter', 'water', 'bill'] as const;
+export type TableBadgeIcon = (typeof TABLE_BADGE_ICONS)[number];
 
 export const ADDON_ID = /^[a-z][a-z0-9]{1,19}$/;
 export const ADDON_PREFIX = /^[A-Z][A-Za-z0-9]{1,19}$/;

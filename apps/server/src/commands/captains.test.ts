@@ -117,6 +117,16 @@ describe('RequestBill', () => {
     expect(h.count('bill_request')).toBe(0);
   });
 
+  it('the bill icon tapped as served (POS or captain): gone from the floor, audited; again does nothing; no order version needed', () => {
+    o.run('FireKOT', orderId, { all: true });
+    o.run('RequestBill', orderId, {});
+    expect(h.run('ClearBillRequest', { orderId }, { actor: asRavi }).result).toEqual({ cleared: true });
+    expect(floorT1().billRequest).toBeUndefined();
+    expect(h.count('audit_event', "action = 'order.bill_request_served'")).toBe(1);
+    expect(h.run('ClearBillRequest', { orderId }).result).toEqual({ cleared: false });
+    expect(h.fail('ClearBillRequest', { orderId }, 'FORBIDDEN', { rights: denyAll }).details).toEqual({ right: 'order.edit' });
+  });
+
   it('asking again keeps one request (the time moves on)', () => {
     o.run('FireKOT', orderId, { all: true });
     o.run('RequestBill', orderId, {});

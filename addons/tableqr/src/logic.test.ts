@@ -62,11 +62,14 @@ describe('Table QR rules', () => {
     expect(guestUrl('http://192.168.1.20:7420/', 'tok en')).toBe('http://192.168.1.20:7420/a/tableqr/?t=tok%20en');
   });
 
-  it('tile marks: orders (alert), waiter (alert), a payment to check (warn)', () => {
+  it('tile marks: orders (alert), waiter and water calls (alert, as corner icons), a payment to check (warn)', () => {
     expect(badgesFor([])).toEqual([]);
-    expect(badgesFor([{ kind: 'order', amountPaise: null }, { kind: 'order', amountPaise: null }, { kind: 'waiter', amountPaise: null }, { kind: 'pay', amountPaise: 124000 }])).toEqual([
+    expect(
+      badgesFor([{ kind: 'order', amountPaise: null }, { kind: 'order', amountPaise: null }, { kind: 'waiter', amountPaise: null }, { kind: 'water', amountPaise: null }, { kind: 'pay', amountPaise: 124000 }]),
+    ).toEqual([
       { key: 'order', label: 'QR orders 2', tone: 'alert' },
-      { key: 'waiter', label: 'Waiter called', tone: 'alert' },
+      { key: 'waiter', label: 'Waiter called', tone: 'alert', icon: 'waiter' },
+      { key: 'water', label: 'Water asked', tone: 'alert', icon: 'water' },
       { key: 'pay', label: 'Paid? ₹1,240', tone: 'warn' },
     ]);
   });
@@ -80,12 +83,13 @@ describe('Table QR rules', () => {
   });
 
   it('alerts: only waiting requests, of the kinds switched on, not closed on this terminal; newest last as they came', () => {
-    const r = (id: string, kind: 'order' | 'waiter' | 'pay', status: 'pending' | 'accepted' = 'pending') => ({ id, kind, status });
-    const all = [r('a', 'order'), r('b', 'waiter'), r('c', 'pay'), r('d', 'order', 'accepted')];
+    const r = (id: string, kind: 'order' | 'waiter' | 'water' | 'pay', status: 'pending' | 'accepted' = 'pending') => ({ id, kind, status });
+    const all = [r('a', 'order'), r('b', 'waiter'), r('c', 'pay'), r('d', 'order', 'accepted'), r('e', 'water')];
     const on = { alertOrder: true, alertWaiter: true, alertPay: true };
-    expect(alertsToShow(all, on, new Set()).map((x) => x.id)).toEqual(['a', 'b', 'c']);
+    expect(alertsToShow(all, on, new Set()).map((x) => x.id)).toEqual(['a', 'b', 'c', 'e']);
+    // water calls follow the waiter switch
     expect(alertsToShow(all, { ...on, alertWaiter: false }, new Set()).map((x) => x.id)).toEqual(['a', 'c']);
-    expect(alertsToShow(all, on, new Set(['a', 'c'])).map((x) => x.id)).toEqual(['b']);
+    expect(alertsToShow(all, on, new Set(['a', 'c', 'e'])).map((x) => x.id)).toEqual(['b']);
   });
 
   it('settings fall back to safe values', () => {

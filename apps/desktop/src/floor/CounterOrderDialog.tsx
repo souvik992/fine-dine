@@ -1,6 +1,6 @@
 import { newId } from '@dinepos/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Bike, ShoppingBag } from 'lucide-react';
+import { TruckElectric, ShoppingBag } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { useApp } from '../app-context.js';
@@ -56,7 +56,7 @@ export function CounterOrderDialog({ initialType, onClose, onOpened }: { initial
       >
         <div className="mb-4 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Order type">
           {(['takeaway', 'delivery'] as const).map((t) => {
-            const Icon = t === 'delivery' ? Bike : ShoppingBag;
+            const Icon = t === 'delivery' ? TruckElectric : ShoppingBag;
             return (
               <button
                 key={t}

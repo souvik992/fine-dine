@@ -43,7 +43,7 @@ const ago = (iso: string) => {
   const m = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000));
   return m < 1 ? 'just now' : `${m} min ago`;
 };
-const KIND: Record<RequestKind, string> = { order: 'QR order', waiter: 'Waiter called', pay: 'Says paid' };
+const KIND: Record<RequestKind, string> = { order: 'QR order', waiter: 'Waiter called', water: 'Water asked', pay: 'Says paid' };
 
 function chime(): void {
   try {
@@ -134,9 +134,9 @@ function Actions({ host, r, onDone }: { host: Host; r: Request; onDone: () => vo
                 Reject
               </button>
             </>
-          ) : r.kind === 'waiter' ? (
+          ) : r.kind === 'waiter' || r.kind === 'water' ? (
             <button className="btn btn-primary" disabled={busy} onClick={() => void act('done')} data-qr-action="done">
-              On my way · done
+              {r.kind === 'water' ? 'Water served · done' : 'On my way · done'}
             </button>
           ) : (
             <>
@@ -440,7 +440,7 @@ function Settings({ host }: { host: Host }) {
           {(
             [
               ['alertOrder', 'Guest orders'],
-              ['alertWaiter', 'Waiter calls'],
+              ['alertWaiter', 'Waiter and water calls'],
               ['alertPay', 'Guests who say they paid by UPI'],
             ] as const
           ).map(([key, label]) => (

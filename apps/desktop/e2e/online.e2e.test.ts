@@ -160,7 +160,7 @@ describe.skipIf(!hubThere)('online orders through the real order hub', () => {
       await d.getByRole('button', { name: 'Save', exact: true }).click();
       await d.waitFor({ state: 'detached' });
     }
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Tables', exact: true }).click();
   });
 
   it('a pickup order (cash at pickup) arrives, is accepted (KOT + bill), marked ready and collected; the customer sees it', async () => {
@@ -203,7 +203,7 @@ describe.skipIf(!hubThere)('online orders through the real order hub', () => {
     await pay.getByRole('radio', { name: /UPI/ }).click();
     expect(await pay.getByRole('radio', { name: /Due|Comp/ }).count()).toBe(0);
     await pay.getByLabel('Reference 1').fill('UPI 7781');
-    await pay.getByRole('button', { name: /Settle/ }).click();
+    await pay.getByRole('button', { name: /^Pay/ }).click();
     await page.getByText(new RegExp(`${order.number}: collected, paid`)).waitFor();
     const local = (await get<{ orders: Array<{ number: string; localOrderId: string | null }> }>('/v1/online/orders')).orders.find((o) => o.number === order.number)!.localOrderId;
     const bill = (await get<{ bills: Array<{ orderId: string; state: string; payments: Array<{ mode: string }> }> }>('/v1/bills')).bills.find((x) => x.orderId === local)!;

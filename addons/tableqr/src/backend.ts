@@ -43,7 +43,8 @@ interface Host {
   route(method: 'GET' | 'POST', path: string, handler: (req: Req) => unknown, opts: { access: 'staff' | 'guest'; right?: string | null }): void;
   static(urlPath: string, file: string): void;
   file(type: string, bytes: Uint8Array): unknown;
-  floorBadges(fn: (db: Host['db']) => Array<{ tableId: string; key: string; label: string; tone: 'info' | 'warn' | 'alert' }>): void;
+  /** `icon` (DinePOS 0.1.20+): a small icon in the tile's top-right corner instead of the text mark. */
+  floorBadges(fn: (db: Host['db']) => Array<{ tableId: string; key: string; label: string; tone: 'info' | 'warn' | 'alert'; icon?: 'waiter' | 'water' }>): void;
   execute(type: string, payload: unknown, opts: { actor: Actor; commandId?: string; orderId?: string }): Success;
   executeOnce(commandId: string, type: string, payload: unknown, opts: { actor: Actor; orderId?: string }): Success;
   systemActor(): Actor;
@@ -78,6 +79,30 @@ const MIGRATIONS = [
    );
    CREATE INDEX tableqr_request_open ON tableqr_request (status, table_id);
    CREATE INDEX tableqr_request_guest ON tableqr_request (guest_id, created_at);`,
+  // 1.1.4: guests can ask for water (a new kind; SQLite changes a CHECK only by rebuilding the table)
+  `CREATE TABLE tableqr_request_new (
+     id TEXT PRIMARY KEY,
+     table_id TEXT NOT NULL,
+     kind TEXT NOT NULL CHECK (kind IN ('order', 'waiter', 'water', 'pay')),
+     status TEXT NOT NULL CHECK (status IN ('pending', 'accepted', 'rejected', 'done')),
+     guest_id TEXT,
+     items_json TEXT,
+     covers INTEGER,
+     note TEXT,
+     amount_paise INTEGER,
+     bill_id TEXT,
+     order_id TEXT,
+     reason TEXT,
+     created_at TEXT NOT NULL,
+     handled_at TEXT,
+     handled_by TEXT
+   );
+   INSERT INTO tableqr_request_new (id, table_id, kind, status, guest_id, items_json, covers, note, amount_paise, bill_id, order_id, reason, created_at, handled_at, handled_by)
+     SELECT id, table_id, kind, status, guest_id, items_json, covers, note, amount_paise, bill_id, order_id, reason, created_at, handled_at, handled_by FROM tableqr_request;
+   DROP TABLE tableqr_request;
+   ALTER TABLE tableqr_request_new RENAME TO tableqr_request;
+   CREATE INDEX tableqr_request_open ON tableqr_request (status, table_id);
+   CREATE INDEX tableqr_request_guest ON tableqr_request (guest_id, created_at);`,
 ];
 
 /** How long a guest's waiting request still counts (older ones are from an earlier service and are not shown). */
@@ -109,7 +134,7 @@ const lineSchema = z
 const guestRequestSchema = z
   .object({
     tableId: id26,
-    kind: z.enum(['order', 'waiter', 'pay']),
+    kind: z.enum(['order', 'waiter', 'water', 'pay']),
     guestId,
     lines: z.array(z.object({ itemId: id26, variantId: id26.nullable(), addons: z.array(z.object({ addonId: id26, qty: z.number().int() })), qty: z.number().int(), note: z.string().nullable(), label: z.string(), amountPaise: z.number().int() })).max(30).optional(),
     covers: z.number().int().min(1).max(99).nullable().optional(),
@@ -377,6 +402,22 @@ export function register(host: Host): void {
     { access: 'staff', right: 'order.edit' },
   );
   host.route('POST', '/requests/:id/done', (req) => host.execute('TableQrResolve', { requestId: reqId(req.params.id), status: 'done' }, { actor: req.actor! }).result, { access: 'staff' });
+
+  // The waiter / water icon on a table tile tapped on the POS or the captain app (DinePOS 0.1.20+): served, so every
+  // waiting call of that kind at that table is done.
+  host.route(
+    'POST',
+    '/badges/:key/clear',
+    (req) => {
+      const kind = req.params.key === 'waiter' || req.params.key === 'water' ? req.params.key : fail('NOT_FOUND', 'Only waiter and water calls are cleared here.');
+      const body = z.object({ tableId: id26 }).strict().safeParse(req.body);
+      if (!body.success) fail('VALIDATION', 'Which table?');
+      const open = host.db.all<{ id: string }>("SELECT id FROM tableqr_request WHERE table_id = ? AND kind = ? AND status = 'pending'", body.data!.tableId, kind);
+      for (const r of open) host.execute('TableQrResolve', { requestId: r.id, status: 'done' }, { actor: req.actor! });
+      return { cleared: open.length };
+    },
+    { access: 'staff' },
+  );
   /** The cashier checked the money arrived (bank app, soundbox): the bill is settled as UPI for its full amount. */
   host.route(
     'POST',
@@ -482,20 +523,26 @@ export function register(host: Host): void {
     { access: 'guest' },
   );
 
-  host.route(
-    'POST',
-    '/call',
-    (req) => {
-      const body = z.object({ t: token, guestId }).strict().safeParse(req.body);
-      if (!body.success) fail('VALIDATION', 'Please refresh the page and try again.');
-      const { table } = guestTable(body.data!.t);
-      const waiting = host.db.get<{ id: string }>("SELECT id FROM tableqr_request WHERE table_id = ? AND kind = 'waiter' AND status = 'pending' AND created_at >= ?", table.id, since(host.now().toISOString()));
-      if (waiting) return { requestId: waiting.id, status: 'pending' };
-      const r = host.execute('TableQrGuestRequest', { tableId: table.id, kind: 'waiter', guestId: body.data!.guestId }, { actor: host.systemActor() }).result as { requestId: string };
-      return { requestId: r.requestId, status: 'pending' };
-    },
-    { access: 'guest' },
-  );
+  // "Call waiter" and "Water": one waiting call of each kind per table (pressing again changes nothing)
+  for (const [path, kind] of [
+    ['/call', 'waiter'],
+    ['/water', 'water'],
+  ] as const) {
+    host.route(
+      'POST',
+      path,
+      (req) => {
+        const body = z.object({ t: token, guestId }).strict().safeParse(req.body);
+        if (!body.success) fail('VALIDATION', 'Please refresh the page and try again.');
+        const { table } = guestTable(body.data!.t);
+        const waiting = host.db.get<{ id: string }>("SELECT id FROM tableqr_request WHERE table_id = ? AND kind = ? AND status = 'pending' AND created_at >= ?", table.id, kind, since(host.now().toISOString()));
+        if (waiting) return { requestId: waiting.id, status: 'pending' };
+        const r = host.execute('TableQrGuestRequest', { tableId: table.id, kind, guestId: body.data!.guestId }, { actor: host.systemActor() }).result as { requestId: string };
+        return { requestId: r.requestId, status: 'pending' };
+      },
+      { access: 'guest' },
+    );
+  }
 
   /** "Ask for the bill": the same request a captain makes (Bill asked on every terminal until it is printed). */
   host.route(

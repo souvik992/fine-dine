@@ -145,4 +145,23 @@ describe('waitlist', () => {
     expect(h.run('AddToWaitlist', { guestName: 'Once', partySize: 2 }, { commandId }).duplicate).toBe(true);
     expect(h.count('waitlist_entry')).toBe(1);
   });
+
+  it('phoned ahead: arrival time and the table they wait for, marked on the floor until seated', () => {
+    join('Gupta');
+    const rao = (h.run('AddToWaitlist', { guestName: 'Rao', partySize: 4, expectedAt: at('14:00'), tableId: S.t2 }).result as { entryId: string }).entryId;
+    let list = getWaitlist(h.db, TEST_NOW(), 'Asia/Kolkata').entries;
+    expect(list.find((e) => e.guestName === 'Rao')).toMatchObject({ expectedAt: new Date(at('14:00')).toISOString(), arriving: true, table: { id: S.t2, label: 'T2' }, waitedMin: 0 });
+    // the wait counts from the time they said they would be here
+    list = getWaitlist(h.db, new Date(Date.parse(at('14:00')) + 10 * 60_000), 'Asia/Kolkata').entries;
+    expect(list.find((e) => e.guestName === 'Rao')).toMatchObject({ waitedMin: 10 });
+    expect(list.find((e) => e.guestName === 'Rao')!.arriving).toBeUndefined();
+
+    const tile = () => getFloor(h.db, TEST_NOW(), 'Asia/Kolkata').tables.find((t) => t.id === S.t2)!;
+    expect(tile().waitlist).toMatchObject({ entryId: rao, guestName: 'Rao', partySize: 4 });
+    expect(tile().state).toBe('FREE');
+    h.run('SeatFromWaitlist', { entryId: rao, tableId: S.t2 });
+    expect(tile().waitlist).toBeUndefined();
+
+    h.fail('AddToWaitlist', { guestName: 'X', partySize: 2, tableId: newId() }, 'NOT_FOUND');
+  });
 });

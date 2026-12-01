@@ -40,6 +40,49 @@ export interface AddonRegistration {
   settings?: { label: string; hint?: string; right?: Right; Screen: ComponentType<AddonScreenProps> };
   /** Always mounted while signed in (alerts, banners). */
   overlay?: ComponentType<AddonScreenProps>;
+  /**
+   * Another way to take payment in Settle (DinePOS 0.1.20+; e.g. a card machine): `options()` lists buttons for the
+   * Settle box (none: nothing shown); pressing one opens `Pay`, which settles the bill itself (through the add-on's
+   * server code and DinePOS's own Settle) and calls `onPaid`.
+   */
+  tender?: {
+    options: () => Array<{ id: string; label: string; right?: Right }>;
+    Pay: ComponentType<AddonTenderProps>;
+  };
+}
+
+/** What a tender's Pay screen gets: the printed bill (or split part) to pay, in full. */
+export interface AddonTenderProps extends AddonScreenProps {
+  optionId: string;
+  bill: { id: string; orderId: string; billNo: string; totalPaise: number };
+  /** The bill is settled. */
+  onPaid: () => void;
+  onClose: () => void;
+}
+
+/** The Settle box's extra buttons from add-ons (a broken add-on lists none). */
+export function addonTenderOptions(regs: Array<[string, AddonRegistration]>, can: (r: Right) => boolean): Array<{ addonId: string; id: string; label: string }> {
+  const out: Array<{ addonId: string; id: string; label: string }> = [];
+  for (const [addonId, r] of regs) {
+    if (!r.tender) continue;
+    try {
+      for (const o of r.tender.options()) if (typeof o.id === 'string' && typeof o.label === 'string' && (!o.right || can(o.right))) out.push({ addonId, id: o.id, label: o.label.slice(0, 40) });
+    } catch {
+      // none from this add-on
+    }
+  }
+  return out;
+}
+
+/** An add-on's Pay screen for one bill. */
+export function AddonTenderView({ id, reg, optionId, bill, onPaid, onClose, nav }: Omit<AddonTenderProps, 'host'> & { id: string; reg: AddonRegistration; nav: { openOrder: (orderId: string) => void; back: () => void } }) {
+  const host = useAddonHost(id, nav);
+  const Pay = reg.tender!.Pay;
+  return (
+    <AddonBoundary name={reg.settings?.label ?? id}>
+      <Pay host={host} optionId={optionId} bill={bill} onPaid={onPaid} onClose={onClose} />
+    </AddonBoundary>
+  );
 }
 
 const registrations = new Map<string, AddonRegistration>();

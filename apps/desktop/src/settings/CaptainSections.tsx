@@ -29,7 +29,7 @@ export function CaptainSections() {
 
   return (
     <div className="max-w-4xl">
-      <SectionHeader title="Captain sections" subtitle="Which areas and tables each person looks after. Their phone opens on “My tables”, and new orders there are theirs." />
+      <SectionHeader title="Captain" subtitle="Which areas and tables each person looks after. Their phone opens on “My tables”, and new orders there are theirs." />
       <ul className="divide-y divide-border rounded-xl border border-border bg-card" aria-label="Captain sections">
         {people.map((p) => {
           const text = sectionText(byUser.get(p.id), floor.data);
