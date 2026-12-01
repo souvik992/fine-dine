@@ -1,4 +1,6 @@
-import { newId } from '@dinepos/shared';
+import { newId, type OutletConfig } from '@dinepos/shared';
+import { useQuery } from '@tanstack/react-query';
+import { useApp } from '../app-context.js';
 import { Ban, CalendarClock, LayoutGrid, Plus, Save } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Modal } from '../components/Modal.js';
@@ -59,10 +61,96 @@ export function FloorSettings() {
         </>
       )}
 
+      <BookingTimes />
+
       {editArea ? <AreaDialog area={editArea === 'new' ? null : editArea} nextSort={areas.length} onClose={() => setEditArea(null)} onCreated={setAreaId} /> : null}
       {editTable && area ? <TableDialog table={editTable === 'new' ? null : editTable} areaId={area.id} areaTables={inArea} onClose={() => setEditTable(null)} /> : null}
       {bulk && area ? <BulkTablesDialog areaId={area.id} areaTables={inArea} onClose={() => setBulk(false)} /> : null}
     </div>
+  );
+}
+
+/** Minutes as typed: whole numbers only; null when empty or not a number. */
+const minutes = (s: string): number | null => (/^\d{1,3}$/.test(s.trim()) ? Number(s.trim()) : null);
+
+/** Table bookings: how long before a booking its tables show Reserved, and how late the guests may come. */
+function BookingTimes() {
+  const { api } = useApp();
+  const config = useQuery({ queryKey: ['config'], queryFn: () => api.get<OutletConfig>('/v1/config') });
+  const { save, busy, error, setError } = useSave();
+  const [hold, setHold] = useState<string | null>(null);
+  const [grace, setGrace] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  if (!config.data) return null;
+  const holdText = hold ?? String(config.data['reservation.holdMin']);
+  const graceText = grace ?? String(config.data['reservation.graceMin']);
+
+  const submit = async () => {
+    const h = minutes(holdText);
+    const g = minutes(graceText);
+    if (h === null || h > 240) return setError('Hold the table: enter minutes from 0 to 240.');
+    if (g === null || g > 120) return setError('Guests may be late: enter minutes from 0 to 120.');
+    const values: Partial<OutletConfig> = {};
+    if (h !== config.data['reservation.holdMin']) values['reservation.holdMin'] = h;
+    if (g !== config.data['reservation.graceMin']) values['reservation.graceMin'] = g;
+    if (Object.keys(values).length === 0 || (await save('SetConfig', { values }))) {
+      setHold(null);
+      setGrace(null);
+      setSaved(true);
+    }
+  };
+
+  return (
+    <form
+      className="mt-6 max-w-3xl"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <fieldset className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-card p-5">
+        <legend className="flex items-center gap-1 px-1 text-sm font-bold">
+          <CalendarClock className="h-4 w-4" aria-hidden /> Table bookings
+        </legend>
+        <Field label="Show the table as Reserved from (minutes before)" hint="Walk-ins are warned before seating there. 0 = only at the booking time.">
+          <input
+            className="input"
+            inputMode="numeric"
+            maxLength={3}
+            value={holdText}
+            onChange={(e) => {
+              setHold(e.target.value);
+              setSaved(false);
+            }}
+            aria-label="Minutes before a booking"
+          />
+        </Field>
+        <Field label="Free the table if guests are late by (minutes)" hint="After this the booking shows as late and the table is free again.">
+          <input
+            className="input"
+            inputMode="numeric"
+            maxLength={3}
+            value={graceText}
+            onChange={(e) => {
+              setGrace(e.target.value);
+              setSaved(false);
+            }}
+            aria-label="Minutes late"
+          />
+        </Field>
+      </fieldset>
+      <ErrorText error={error} />
+      <div className="mt-3 flex items-center gap-3">
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {busy ? 'Saving…' : 'Save'}
+        </button>
+        {saved ? (
+          <span className="text-sm font-semibold text-ok" role="status">
+            Saved
+          </span>
+        ) : null}
+      </div>
+    </form>
   );
 }
 

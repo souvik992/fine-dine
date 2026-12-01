@@ -3,6 +3,7 @@ import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { getConfig, setConfigValue } from '../core/outlet-config.js';
 import { menuChanged, requireRef } from './admin-support.js';
+import { bookingsChanged } from './reservation-support.js';
 import type { CommandContext } from '../core/context.js';
 
 /**
@@ -53,6 +54,8 @@ export const setConfig = defineCommand({
     }
     if (changed['kds.enabled'] === true && ensureDefaultKitchen(ctx)) changed['kot.default_station_id'] = getConfig(ctx.db)['kot.default_station_id'];
     if (Object.keys(changed).length > 0) ctx.emit('system', 'config.changed', { keys: Object.keys(changed) });
+    // the booking hold times decide which tables show RESERVED: open floors and booking lists refresh
+    if ('reservation.holdMin' in changed || 'reservation.graceMin' in changed) bookingsChanged(ctx, { config: true });
     return { result: { changed: Object.keys(changed) } };
   },
 });
