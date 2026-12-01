@@ -18,6 +18,7 @@ const COLUMNS: Array<[Column, string, typeof Inbox]> = [
   ['ready', 'Ready', PackageCheck],
   ['out', 'On the way', Bike],
 ];
+const CHANNEL_LABEL = { website: 'Website', app: 'App', swiggy: 'Swiggy', zomato: 'Zomato' } as const;
 const STEP_LABEL = { PREPARING: 'Preparing', READY: 'Ready', OUT_FOR_DELIVERY: 'Out for delivery', DELIVERED: 'Delivered', PICKED_UP: 'Collected' } as const;
 const ago = (ms: number, now: number) => {
   const m = Math.max(0, Math.round((now - ms) / 60_000));
@@ -283,9 +284,10 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
   };
 
   const onlineSettings = config.data?.['online.settings'];
-  // all four channels, always: the ones switched off in Settings › Online orders are faded and say so
-  const channels = (['website', 'app', 'swiggy', 'zomato'] as const).map((c) => ({ c, on: onlineSettings?.channels[c] ?? false }));
+  // all four channels, always, each with its selling switch (SetChannelSelling; managers too, like Menu on/off)
+  const channels = (['website', 'app', 'swiggy', 'zomato'] as const).map((c) => ({ c, on: onlineSettings?.channels[c] ?? true }));
   const live = s?.connection === 'connected';
+  const sellingRight = can('menu.stock', true);
 
   return (
     <div className="flex h-full flex-col">
@@ -313,16 +315,27 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
                   : `Reconnecting… ${s.lastError ?? ''}`}
           </span>
         ) : null}
-        {channels.map(({ c, on }) =>
-          on ? (
-            <ChannelBadge key={c} channel={c} />
-          ) : (
-            <span key={c} className="inline-flex items-center gap-1 opacity-45 grayscale" title="Switched off in Settings › Online orders" data-channel-off={c}>
+        {channels.map(({ c, on }) => (
+          <span key={c} className={`inline-flex items-center gap-2 rounded-full border border-border py-1 pl-2 pr-1.5 ${on ? 'bg-card' : 'bg-secondary'}`} data-channel-selling={c}>
+            <span className={on ? '' : 'opacity-45 grayscale'}>
               <ChannelBadge channel={c} />
-              <span className="rounded bg-secondary px-1 text-[10px] font-semibold uppercase text-muted-foreground">off</span>
             </span>
-          ),
-        )}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={on}
+              aria-label={`Selling on ${CHANNEL_LABEL[c]}`}
+              title={!sellingRight ? (on ? 'Selling' : 'Not selling') : on ? `Stop selling on ${CHANNEL_LABEL[c]}` : `Start selling on ${CHANNEL_LABEL[c]}`}
+              disabled={!sellingRight || busy !== null}
+              onClick={() =>
+                void run(`channel:${c}`, 'SetChannelSelling', { channel: c, on: !on }, on ? `Stopped selling on ${CHANNEL_LABEL[c]}.` : `Selling on ${CHANNEL_LABEL[c]} again.`).then(() => qc.invalidateQueries({ queryKey: ['config'] }))
+              }
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed ${on ? 'bg-ok' : 'bg-border'}`}
+            >
+              <span className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-[1.1rem]' : 'translate-x-1'}`} />
+            </button>
+          </span>
+        ))}
         {s?.pendingActions ? (
           <span className="text-xs text-muted-foreground">
             {s.pendingActions} update{s.pendingActions === 1 ? '' : 's'} waiting to reach the hub

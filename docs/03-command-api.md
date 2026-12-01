@@ -259,6 +259,7 @@ Quantities are integer thousandths of the material's unit (`qtyMilli`), costs in
 | `SetItemImage` | itemId, dataBase64 (JPG/PNG/WebP, ≤ 600 KB) | admin | Dish photo, stored once by its SHA-256; replaces the dish's photo |
 | `RemoveItemImage` | itemId | admin | Removes the dish's photo |
 | `SetItemAvailability` | itemId, available, channel? (`pos`, `website`, `app`, `swiggy`, `zomato`) | menu.stock | Sold out / back on everywhere; with `channel`, off / on for that channel only (menu on/off, `menu_item_channel_off`); `menu.changed`; no-op when unchanged |
+| `SetChannelSelling` | channel (`website`, `app`, `swiggy`, `zomato`), on | menu.stock | Stop / start selling on one channel from the Online orders bar: changes only `online.settings.channels[channel]` (all four on by default), audited `online.channel`, `config.changed` (the connector sends it to the hub); no-op when unchanged |
 | `ImportMenu` | importId, items[{name, category, pricePaise, taxRateBp, shortCode, veg, hsnSac}] (≤ 1000) | admin | All or nothing: name or code already on the menu / repeated → `VALIDATION` with `details.problems[{item, message}]`; categories matched ignoring case and spaces, missing ones created |
 
 `FireKOT` also posts `sale` movements for the fired lines' recipes (ADR-0003) and emits `stock.changed`.
