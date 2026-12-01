@@ -78,6 +78,8 @@ import { upsertRole } from './upsert-role.js';
 import { upsertUser } from './upsert-user.js';
 import { upsertPrinter } from './upsert-printer.js';
 import { upsertStation } from './upsert-station.js';
+import { setItemStations } from './set-item-stations.js';
+import { setChannelSelling } from './set-channel-selling.js';
 import { upsertStockItem } from './upsert-stock-item.js';
 import { upsertTable } from './upsert-table.js';
 import { voidBill } from './void-bill.js';
@@ -95,6 +97,8 @@ export const coreHandlers: readonly CommandHandler<unknown, unknown>[] = [
   upsertTable,
   upsertPrinter,
   upsertStation,
+  setItemStations,
+  setChannelSelling,
   upsertCategory,
   upsertAddonGroup,
   upsertMenuItem,

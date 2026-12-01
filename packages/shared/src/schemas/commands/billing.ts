@@ -93,8 +93,14 @@ export const openDrawerSchema = z.object({ reason: cashReason }).strict();
 export const dayEndSchema = z.object({ cashCountedPaise: paise, print: z.boolean().optional() }).strict();
 /** Start of the business date: the cash in hand (counted toward the cash expected at day end). */
 export const startDaySchema = z.object({ openingCashPaise: paise }).strict();
-/** Prints the stored sales report (Z-report) of a closed business date. */
-export const printZReportSchema = z.object({ businessDate: z.iso.date() }).strict();
+/**
+ * Prints a sales report (Z-report): the stored one of a closed business date (`businessDate`), or the open day's figures
+ * so far with the cash counted (`cashCountedPaise`; Day end › Sales report › Print, before closing).
+ */
+export const printZReportSchema = z
+  .object({ businessDate: z.iso.date().optional(), cashCountedPaise: paise.optional() })
+  .strict()
+  .refine((p) => (p.businessDate === undefined) !== (p.cashCountedPaise === undefined), 'Send the closed date, or the cash counted for today.');
 
 /** Outlet settings stored in the `config` table (one JSON value per key). */
 export const configSchemas = {

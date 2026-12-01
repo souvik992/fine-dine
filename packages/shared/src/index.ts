@@ -8,6 +8,7 @@ export * from './ids.js';
 export * from './menu-channels.js';
 export * from './menu-csv.js';
 export * from './menu-photo.js';
+export * from './menu-times.js';
 export * from './recipe-csv.js';
 export * from './money.js';
 export * from './numbering.js';

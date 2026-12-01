@@ -3,7 +3,7 @@ import { formatINR, kitchenLevel, type FloorTable } from '@dinepos/shared';
 import { Ban, BellRing, CalendarClock, CheckCheck, ChefHat, Circle, Flame, ReceiptText, Users } from 'lucide-react';
 import { bookingTime } from './SeatDialog.js';
 import { forwardRef, type ComponentType, type CSSProperties } from 'react';
-import { formatElapsed, elapsedMinutes, STATE_META, type StateMeta } from './floor-model.js';
+import { formatElapsed, elapsedMinutes, stateMeta, type StateMeta } from './floor-model.js';
 
 const ICONS: Record<StateMeta['icon'], ComponentType<{ className?: string }>> = {
   circle: Circle,
@@ -24,10 +24,12 @@ interface Props {
   onFocus: () => void;
   /** Position and size in the saved floor layout (layout view). */
   style?: CSSProperties;
+  /** Kitchen screens (KDS) on: a fired order reads "KOT running"; off: "Order placed". */
+  kitchenScreens?: boolean;
 }
 
-export const TableTile = forwardRef<HTMLButtonElement, Props>(function TableTile({ table, now, focused, onOpen, onFocus, style }, ref) {
-  const meta = STATE_META[table.state];
+export const TableTile = forwardRef<HTMLButtonElement, Props>(function TableTile({ table, now, focused, onOpen, onFocus, style, kitchenScreens = true }, ref) {
+  const meta = stateMeta(table.state, kitchenScreens);
   /** Floor-plan view: the tile is positioned and sized by the saved layout. */
   const fixed = style !== undefined;
   const Icon = ICONS[meta.icon];

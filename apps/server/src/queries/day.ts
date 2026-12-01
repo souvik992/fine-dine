@@ -29,7 +29,7 @@ export function zReportPreview(db: Db, cashCountedPaise: number, timeZone: strin
   const businessDate = currentBusinessDate(db) ?? '';
   const cfg = getConfig(db);
   const when = printedDateTime(now, timeZone);
-  const z = buildZReport(db, businessDate, cashCountedPaise, cfg['outlet.name'], `${when.date} ${when.time}`);
+  const z = buildZReport(db, businessDate, cashCountedPaise, cfg['outlet.name'], `${when.date} ${when.time} (open)`);
   return renderZReport(z, { paper: billPrinter(db, cfg)?.paper ?? 80 }).preview;
 }
 

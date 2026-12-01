@@ -1,6 +1,7 @@
 // Wire types shared by the server and every client (docs/03-command-api.md).
 import type { TableBadge } from './addons.js';
 import type { MenuChannel } from './menu-channels.js';
+import type { MenuTimes } from './menu-times.js';
 import type { Right } from './rights.js';
 import type { TableState } from './table-state.js';
 import type { PricingMode } from './tax.js';
@@ -235,6 +236,8 @@ export interface MenuCategory {
   parentId?: string;
   stationId?: string;
   sort: number;
+  /** Menu timings: sells only in these windows (outlet time). Absent: all day. */
+  times?: MenuTimes;
 }
 
 export interface MenuAddon {
@@ -271,6 +274,8 @@ export interface MenuItem {
   available: boolean;
   /** Channels the dish is switched off on (menu on/off), as `available` but for one channel each. Absent: none. */
   offChannels?: MenuChannel[];
+  /** Menu timings: its own windows; its categories' windows apply too (itemOnTime). Absent: all day. */
+  times?: MenuTimes;
   sort: number;
   variants: MenuVariant[];
   addonGroupIds: string[];

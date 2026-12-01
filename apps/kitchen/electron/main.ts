@@ -1,4 +1,4 @@
-// DinePOS Kitchen: the kitchen display (served by the outlet server at /kds) in its own full-screen window, for a
+// DinePOS Kitchen: the kitchen display (served by the outlet server at /kds) in its own maximised window, for a
 // kitchen PC. Asks for the server address once, remembers it (and the KDS pairing, which the page keeps itself),
 // keeps the screen awake, starts with Windows, and reconnects by itself when the server is not there yet.
 // P2-15: when the main PC gets a new IP address, finds the same server on the network and carries the pairing over.
@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow, Menu, powerSaveBlocker, protocol, session } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeTheme, powerSaveBlocker, protocol, session } from 'electron';
 import { CAPTURE_SCRIPT, forServer, kdsUrl, mayOpen, normalizeServerUrl, parseCaptured, parseConfig, seedScript, type KitchenConfig } from './config.js';
 import { discoverServers, pickServer, type FoundServer } from './discovery.js';
 
@@ -187,7 +187,8 @@ function createWindow(): void {
     height: 800,
     title: 'DinePOS Kitchen',
     backgroundColor: '#0c0c0d',
-    kiosk: app.isPackaged, // full screen, no title bar; a development run keeps a normal window
+    // a normal window with the title bar (minimise, maximise, close), opened maximised; F11: full screen
+    show: false,
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
@@ -211,11 +212,13 @@ function createWindow(): void {
     if (isMainFrame && code !== -3 && mayOpen(url, config.serverUrl)) void showSetup(`Lost the DinePOS server (${desc}).`);
   });
   wc.on('did-finish-load', () => void capture());
+  let closing = false; // Ctrl+Shift+Q or "Close" in the question: closes without asking (again)
   wc.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;
     const key = input.key.toLowerCase();
     if (input.control && input.shift && key === 'q') {
       e.preventDefault();
+      closing = true;
       app.quit();
     } else if (input.control && input.shift && key === 's') {
       e.preventDefault();
@@ -223,37 +226,57 @@ function createWindow(): void {
     } else if (input.control && input.shift && key === 'm') {
       e.preventDefault();
       minimize();
+    } else if (input.key === 'F11') {
+      e.preventDefault();
+      win?.setFullScreen(!win.isFullScreen());
     } else if (input.key === 'F5') {
       e.preventDefault();
       void openDisplay();
     }
   });
-  // back from the taskbar: full screen again (a kiosk window cannot be minimized, so it leaves kiosk first)
-  win.on('restore', () => {
-    if (app.isPackaged && win && !win.isKiosk()) win.setKiosk(true);
+  win.once('ready-to-show', () => {
+    win?.maximize();
+    win?.show();
   });
+  // the title bar's close button: a closed kitchen screen shows no new tickets, so it asks first
+  win.on('close', (e) => {
+    if (closing || !app.isPackaged || !win) return;
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'question',
+      buttons: ['Keep open', 'Minimise', 'Close'],
+      defaultId: 0,
+      cancelId: 0,
+      title: 'DinePOS Kitchen',
+      message: 'Close the kitchen screen?',
+      detail: 'New tickets will not show here (and the chime will not play) until it is opened again. Minimise keeps it running.',
+    });
+    if (choice === 2) closing = true;
+    else {
+      e.preventDefault();
+      if (choice === 1) minimize();
+    }
+  });
+  win.on('session-end', () => (closing = true)); // Windows shutting down: no question
   win.on('closed', () => (win = null));
   setInterval(() => void watch(), WATCH_MS);
   void openDisplay();
 }
 
-/** Ctrl+Shift+M: out of the way (to the taskbar) without closing; tickets keep arriving and the chime still plays. */
+/** Ctrl+Shift+M or the title bar: out of the way (to the taskbar) without closing; tickets keep arriving and the chime still plays. */
 function minimize(): void {
-  if (!win) return;
-  if (win.isKiosk()) win.setKiosk(false);
-  win.minimize();
+  win?.minimize();
 }
 
 app.on('second-instance', () => {
   if (win) {
     if (win.isMinimized()) win.restore();
-    if (app.isPackaged && !win.isKiosk()) win.setKiosk(true);
     win.focus();
   }
 });
 
 void app.whenReady().then(() => {
   // a Mac keeps its app and Edit menus (⌘Q, typing the server address); Windows shows none
+  nativeTheme.themeSource = 'dark'; // a dark title bar over the dark display
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false)); // no camera, mic, location…
   protocol.handle(SCHEME, handle);

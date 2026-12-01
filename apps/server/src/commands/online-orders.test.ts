@@ -310,9 +310,9 @@ describe('online orders', () => {
       ['Butter Chicken (Half)', 30_000],
       ['Butter Chicken (Full)', 52_000],
     ]);
-    expect(body.items.find((i) => i.id === S.dalMakhani)).toMatchObject({ rateBp: 500, priceIncludesTax: false, channels: ['app', 'website'] });
+    expect(body.items.find((i) => i.id === S.dalMakhani)).toMatchObject({ rateBp: 500, priceIncludesTax: false, channels: ['app', 'website', 'swiggy', 'zomato'] });
     expect(body.modifierGroups.find((g) => g.name === 'Spice level')).toMatchObject({ minSelect: 1, maxSelect: 1 });
-    expect(body).toMatchObject({ roundToRupee: true, feeTax: { rateBp: 1800, cessBp: 0, priceIncludesTax: false }, options: { fulfilment: { pickup: true, delivery: true }, channels: { swiggy: false, zomato: false } } });
+    expect(body).toMatchObject({ roundToRupee: true, feeTax: { rateBp: 1800, cessBp: 0, priceIncludesTax: false }, options: { fulfilment: { pickup: true, delivery: true }, channels: { swiggy: true, zomato: true } } });
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
   });
 
@@ -371,10 +371,13 @@ describe('online orders', () => {
     expect(body.items.find((i) => i.id === S.dalMakhani)!.channels).toEqual(['app', 'website', 'swiggy', 'zomato']);
     expect(body.items.some((i) => i.id === onlineItemId(BC, BC_FULL))).toBe(true);
     expect(body.options.channels).toEqual({ app: true, website: true, swiggy: true, zomato: true });
-    // saved by a DinePOS without Swiggy / Zomato: read with both off, nothing else lost
+    // saved by a DinePOS without Swiggy / Zomato: read with both on (selling everywhere is the default), nothing else lost
     const old = { ...settings, channels: { app: false, website: true } };
     h.db.prepare("UPDATE config SET value = ? WHERE key = 'online.settings'").run(JSON.stringify(old));
-    expect(getConfig(h.db)['online.settings']).toMatchObject({ enabled: true, feeTaxBp: 1800, channels: { app: false, website: true, swiggy: false, zomato: false } });
+    expect(getConfig(h.db)['online.settings']).toMatchObject({ enabled: true, feeTaxBp: 1800, channels: { app: false, website: true, swiggy: true, zomato: true } });
+    // switched off on purpose: stays off
+    h.db.prepare("UPDATE config SET value = ? WHERE key = 'online.settings'").run(JSON.stringify({ ...settings, channels: { app: true, website: true, swiggy: false, zomato: false } }));
+    expect(getConfig(h.db)['online.settings'].channels).toEqual({ app: true, website: true, swiggy: false, zomato: false });
   });
 
   it('payment table rebuilt for "online": rows kept, still append-only', () => {

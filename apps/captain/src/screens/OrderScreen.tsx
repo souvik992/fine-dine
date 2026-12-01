@@ -1,8 +1,8 @@
 import { addOrMerge, changeBy, firedByKot, hasChoices, needsChoices, orderView, visibleItems, type OrderView, type ViewItem } from '@dinepos/client';
-import { formatINR, newId, sellsOn, type MenuItem, type MenuSnapshot } from '@dinepos/shared';
+import { formatINR, newId, offTimeText, sellsOn, type MenuItem, type MenuSnapshot } from '@dinepos/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, Clock, DoorOpen, Minus, Plus, ReceiptText, Search, Send, ShoppingBasket, Trash2, TriangleAlert, Users, WifiOff } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../app-context.js';
 import { Sheet } from '../components/Sheet.js';
 import { fireItemIds } from '../offline/pending-model.js';
@@ -11,6 +11,9 @@ import { COURSES, fireChoices, heldByCourse, heldSummary, kotText } from '../ord
 import { OptionsSheet, type OptionsResult } from './OptionsSheet.js';
 
 type FireChoice = { all: true } | { course: number };
+
+/** The phone's time zone: menu timings are in outlet time, and the phones are in the outlet. */
+const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /**
  * Taking an order on the phone (docs/09 Captain): category chips and an item list with + buttons; a held basket
@@ -29,6 +32,14 @@ export function OrderScreen({ orderId, areaId, onBack, onAttention }: { orderId:
   const [sheet, setSheet] = useState<'basket' | 'guests' | null>(null);
 
   const m = menu.data;
+  // menu timings: dishes outside their times are greyed out; the clock re-checks them as times start and end
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setClock(new Date()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const offTime = (item: MenuItem) => (m ? offTimeText(item, m.categories, clock, TIME_ZONE) : null);
+  const sells = (item: MenuItem) => sellsOn(item, 'pos') && offTime(item) === null;
   const order = useMemo(() => orderView(orderId, base.data, sync.entries, m), [orderId, base.data, sync.entries, m]);
   const editable = order?.state === 'open' || order?.state === 'billed';
   const canEdit = editable && can('order.edit');
@@ -54,6 +65,8 @@ export function OrderScreen({ orderId, areaId, onBack, onAttention }: { orderId:
   const tapItem = (item: MenuItem, viaPlus: boolean) => {
     if (!canEdit || !m) return;
     if (!sellsOn(item, 'pos')) return sync.notify('error', item.available ? `${item.name} is switched off at the POS.` : `${item.name} is sold out.`);
+    const closed = offTimeText(item, m.categories, new Date(), TIME_ZONE);
+    if (closed !== null) return sync.notify('error', `${item.name} is served ${closed} only.`);
     if (needsChoices(m, item) || (!viaPlus && hasChoices(m, item))) return setOptions(item);
     add(item, { variantId: null, addonIds: [], qty: 1, note: null, course });
   };
@@ -180,7 +193,7 @@ export function OrderScreen({ orderId, areaId, onBack, onAttention }: { orderId:
 
       <ul className="flex-1 divide-y divide-border" aria-label="Menu">
         {items.map((it) => (
-          <li key={it.id} className={`flex items-center gap-3 px-4 py-2.5 ${sellsOn(it, 'pos') ? '' : 'opacity-50'}`} data-item={it.name}>
+          <li key={it.id} className={`flex items-center gap-3 px-4 py-2.5 ${sells(it) ? '' : 'opacity-50'}`} data-item={it.name}>
             <button className="min-w-0 flex-1 text-left" onClick={() => tapItem(it, false)} disabled={!canEdit}>
               <span className="flex items-center gap-2 font-semibold">
                 <VegMark veg={it.veg} />
@@ -188,11 +201,11 @@ export function OrderScreen({ orderId, areaId, onBack, onAttention }: { orderId:
               </span>
               <span className="flex gap-2 text-sm text-muted-foreground">
                 <span className="tabular-nums">{it.variants.length ? `from ${formatINR(Math.min(...it.variants.map((v) => v.pricePaise)))}` : formatINR(it.pricePaise)}</span>
-                {!sellsOn(it, 'pos') ? <span className="font-bold uppercase text-danger">{it.available ? 'Off' : 'Sold out'}</span> : m && hasChoices(m, it) ? <span>· options</span> : null}
+                {!sellsOn(it, 'pos') ? <span className="font-bold uppercase text-danger">{it.available ? 'Off' : 'Sold out'}</span> : offTime(it) !== null ? <span className="font-semibold text-foreground">{offTime(it)}</span> : m && hasChoices(m, it) ? <span>· options</span> : null}
                 {inBasket.get(it.id) ? <span className="font-semibold text-primary">· {inBasket.get(it.id)} in basket</span> : null}
               </span>
             </button>
-            <button className="btn h-12 w-12 shrink-0 px-0" onClick={() => tapItem(it, true)} disabled={!canEdit || !sellsOn(it, 'pos')} aria-label={`Add ${it.name}`}>
+            <button className="btn h-12 w-12 shrink-0 px-0" onClick={() => tapItem(it, true)} disabled={!canEdit || !sells(it)} aria-label={`Add ${it.name}`}>
               <Plus className="h-6 w-6" />
             </button>
           </li>

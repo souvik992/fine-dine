@@ -54,18 +54,28 @@ export function MenuViewSwitch({ view, onChange, iconsOnly = false }: { view: Me
 
 const priceText = (it: MenuItem) => (it.variants.length ? `from ${formatINR(Math.min(...it.variants.map((v) => v.pricePaise)))}` : formatINR(it.pricePaise));
 
-/** One dish on the billing screen: click adds it; right-click marks it sold out (when allowed). */
-export function MenuItemTile({ item: it, view, onChoose, onToggleSoldOut, canMarkSoldOut }: { item: MenuItem; view: MenuView; onChoose: () => void; onToggleSoldOut: () => void; canMarkSoldOut: boolean }) {
-  const onHere = sellsOn(it, 'pos');
+/**
+ * One dish on the billing screen: click adds it; right-click marks it sold out (when allowed). `offTime`: outside its
+ * menu timings, when it is served ("07:00–11:00"); it is greyed out like a sold-out dish until its time comes.
+ */
+export function MenuItemTile({ item: it, view, onChoose, onToggleSoldOut, canMarkSoldOut, offTime = null }: { item: MenuItem; view: MenuView; onChoose: () => void; onToggleSoldOut: () => void; canMarkSoldOut: boolean; offTime?: string | null }) {
+  const onHere = sellsOn(it, 'pos') && offTime === null;
   const common = {
     onClick: onChoose,
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();
       onToggleSoldOut();
     },
-    title: it.available ? (onHere ? (canMarkSoldOut ? 'Right-click: mark sold out' : undefined) : 'Switched off at the POS (Menu on/off)') : 'Sold out',
+    title: !it.available ? 'Sold out' : offTime !== null ? `Served ${offTime}` : onHere ? (canMarkSoldOut ? 'Right-click: mark sold out' : undefined) : 'Switched off at the POS (Menu on/off)',
   };
-  const soldOut = <span className="rounded bg-danger px-1.5 font-bold uppercase text-white">{it.available ? 'Off at POS' : 'Sold out'}</span>;
+  const soldOut =
+    it.available && offTime !== null ? (
+      <span className="rounded bg-secondary px-1.5 font-semibold text-foreground" data-testid="off-time">
+        {offTime}
+      </span>
+    ) : (
+      <span className="rounded bg-danger px-1.5 font-bold uppercase text-white">{it.available ? 'Off at POS' : 'Sold out'}</span>
+    );
   if (view === 'photos') {
     return (
       <button {...common} className={`flex flex-col overflow-hidden rounded-xl border border-border bg-card text-left hover:border-ring ${onHere ? '' : 'opacity-50'}`}>

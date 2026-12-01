@@ -181,8 +181,8 @@ export const onlineSettingsSchema = z
     enabled: z.boolean(),
     acceptMode: z.enum(['manual', 'auto']),
     acceptTimeoutMin: z.number().int().min(2).max(15),
-    /** Swiggy / Zomato (P6-06, through UrbanPiper on the hub): off unless switched on; settings saved before keep loading. */
-    channels: z.object({ app: z.boolean(), website: z.boolean(), swiggy: z.boolean().default(false), zomato: z.boolean().default(false) }).strict(),
+    /** Where the outlet sells (Swiggy / Zomato through UrbanPiper on the hub, P6-06): all on unless switched off; settings saved before keep loading. */
+    channels: z.object({ app: z.boolean(), website: z.boolean(), swiggy: z.boolean().default(true), zomato: z.boolean().default(true) }).strict(),
     fulfilment: z.object({ pickup: z.boolean(), delivery: z.boolean() }).strict(),
     payments: z.object({ online: z.boolean(), cod: z.boolean() }).strict(),
     /** GST on delivery and packaging charges (basis points); 0% (exempt) unless chosen. Null ("Not set"): no fees can be charged (the hub refuses them). */
@@ -196,11 +196,15 @@ export const onlineSettingsSchema = z
   .strict();
 export type OnlineSettings = z.infer<typeof onlineSettingsSchema>;
 
+/** Online orders bar: stop or start selling on one channel (right menu.stock, like Menu on/off). */
+export const setChannelSellingSchema = z.object({ channel: z.enum(['website', 'app', 'swiggy', 'zomato']), on: z.boolean() }).strict();
+export type SetChannelSellingPayload = z.infer<typeof setChannelSellingSchema>;
+
 export const DEFAULT_ONLINE_SETTINGS: OnlineSettings = {
   enabled: false,
   acceptMode: 'manual',
   acceptTimeoutMin: 5,
-  channels: { app: true, website: true, swiggy: false, zomato: false },
+  channels: { app: true, website: true, swiggy: true, zomato: true },
   fulfilment: { pickup: true, delivery: false },
   payments: { online: true, cod: true },
   feeTaxBp: 0,

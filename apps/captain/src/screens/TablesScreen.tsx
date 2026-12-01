@@ -1,4 +1,4 @@
-import { formatINR, type FloorSnapshot, type FloorTable } from '@dinepos/shared';
+import { formatINR, type FloorSnapshot, type FloorTable, type OutletConfig } from '@dinepos/shared';
 import { useQuery } from '@tanstack/react-query';
 import { BellRing, ChefHat, Clock, Lock, LogOut, Minus, Plus, ReceiptText, TriangleAlert, Users, WifiOff } from 'lucide-react';
 import { BrandMark } from '@dinepos/web-shell';
@@ -7,7 +7,7 @@ import { useApp } from '../app-context.js';
 import { Sheet } from '../components/Sheet.js';
 import { floorWithPending, waitingByTable } from '../offline/pending-model.js';
 import { useSync } from '../offline/sync-context.js';
-import { elapsedText, initials, isMine, MINE, STATE_CLASS, STATE_LABEL, stateCounts, tablesFor } from '../tables-model.js';
+import { elapsedText, initials, isMine, MINE, STATE_CLASS, stateCounts, stateLabel, tablesFor } from '../tables-model.js';
 import { AttentionSheet } from './AttentionSheet.js';
 import { OrderScreen } from './OrderScreen.js';
 
@@ -21,6 +21,9 @@ export function TablesScreen() {
   const { session, signOut, lock, stream, can } = useApp();
   const sync = useSync();
   const floor = useQuery({ queryKey: ['floor'], queryFn: () => sync.cachedGet<FloorSnapshot>('/v1/floor'), refetchInterval: 60_000 });
+  // kitchen screens (KDS) off: a sent order reads "Order placed" (nobody reports cooking)
+  const config = useQuery({ queryKey: ['config'], queryFn: () => sync.cachedGet<OutletConfig>('/v1/config'), refetchInterval: 60_000 });
+  const kitchenScreens = config.data?.['kds.enabled'] === true;
   const [areaId, setAreaId] = useState<string | null>(null);
   const [picked, setPicked] = useState<FloorTable | null>(null);
   const [open, setOpen] = useState<{ orderId: string; areaId: string | null } | null>(null);
@@ -101,7 +104,7 @@ export function TablesScreen() {
         <div className="mb-3 flex flex-wrap gap-1.5">
           {stateCounts(tables).map(([s, n]) => (
             <span key={s} className="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-semibold">
-              {STATE_LABEL[s]}: {n}
+              {stateLabel(s, kitchenScreens)}: {n}
             </span>
           ))}
         </div>
@@ -122,7 +125,7 @@ export function TablesScreen() {
                     ) : null}
                   </span>
                   <span className="flex items-center justify-between gap-1 text-sm font-semibold">
-                    {STATE_LABEL[t.state]}
+                    {stateLabel(t.state, kitchenScreens)}
                     {t.captainName && t.captainId !== me ? (
                       <span className="rounded-full bg-black/10 px-1.5 text-xs" title={t.captainName}>
                         {initials(t.captainName)}

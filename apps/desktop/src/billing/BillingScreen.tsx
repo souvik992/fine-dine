@@ -1,4 +1,4 @@
-import { formatINR, newId, sellsOn, type MenuItem, type MenuSnapshot, type OrderItemSnapshot, type OrderSnapshot, type OutletConfig } from '@dinepos/shared';
+import { formatINR, newId, offTimeText, sellsOn, type MenuItem, type MenuSnapshot, type OrderItemSnapshot, type OrderSnapshot, type OutletConfig } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRightLeft, Ban, Bike, DoorOpen, Flame, Merge, MoveRight, Printer, ReceiptText, Search, Split, TriangleAlert, Wallet } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -23,6 +23,9 @@ import { MenuItemTile, MenuViewSwitch, useMenuView } from './MenuItemTile.js';
 import { ReleaseTableDialog } from './ReleaseTableDialog.js';
 import { TableActionsDialog, type TableAction } from './TableActionsDialog.js';
 import { useOrderSession } from './useOrderSession.js';
+
+/** The terminal's time zone: menu timings are in outlet time, and a terminal runs in the outlet's zone. */
+const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** What a refused command was, for the "Table changed by …" banner (docs/05). */
 const NOT_DONE: Record<string, string> = {
@@ -90,6 +93,13 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
 
   const activeCategory = categoryId ?? menu?.categories[0]?.id ?? null;
   const items = useMemo(() => (menu ? visibleItems(menu, activeCategory, query) : []), [menu, activeCategory, query]);
+  // menu timings: dishes outside their times are greyed out; the clock re-checks them as times start and end
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setClock(new Date()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const offTime = (item: MenuItem) => (menu ? offTimeText(item, menu.categories, clock, TIME_ZONE) : null);
   const held = useMemo(() => order?.items.filter((i) => i.status === 'held') ?? [], [order]);
   const selected = held.find((i) => i.id === selectedId) ?? held.at(-1);
   const firedCount = order?.items.filter((i) => i.status === 'fired').length ?? 0;
@@ -179,6 +189,11 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
     if (!menu) return;
     if (!item.available) {
       setToast({ kind: 'error', text: `${item.name} is sold out.${can('menu.stock', true) ? ' Right-click it to put it back on.' : ''}` });
+      return;
+    }
+    const closed = offTimeText(item, menu.categories, new Date(), TIME_ZONE);
+    if (closed !== null) {
+      setToast({ kind: 'error', text: `${item.name} is served ${closed} only.` });
       return;
     }
     if (!sellsOn(item, 'pos')) {
@@ -430,7 +445,7 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
             aria-label="Items"
           >
             {items.map((it) => (
-              <MenuItemTile key={it.id} item={it} view={menuView} onChoose={() => choose(it, 1, true)} onToggleSoldOut={() => toggleSoldOut(it)} canMarkSoldOut={can('menu.stock', true)} />
+              <MenuItemTile key={it.id} item={it} view={menuView} onChoose={() => choose(it, 1, true)} onToggleSoldOut={() => toggleSoldOut(it)} canMarkSoldOut={can('menu.stock', true)} offTime={offTime(it)} />
             ))}
             {items.length === 0 ? <p className="text-sm text-muted-foreground">No matching items.</p> : null}
           </div>

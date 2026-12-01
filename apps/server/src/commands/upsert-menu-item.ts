@@ -2,6 +2,7 @@ import { upsertMenuItemSchema } from '@dinepos/shared';
 import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { auditUpsert, bool, menuChanged, requireRef, upsertById, type UpsertResult } from './admin-support.js';
+import { saveTimes } from './menu-times-support.js';
 
 export const upsertMenuItem = defineCommand({
   type: 'UpsertMenuItem',
@@ -52,6 +53,7 @@ export const upsertMenuItem = defineCommand({
     for (const id of groupIds) link.run(p.id, id);
 
     auditUpsert(ctx, 'menu_item', p.id, before, { ...row, variants: p.variants, addonGroupIds: groupIds });
+    saveTimes(ctx, 'item', p.id, p.times);
     menuChanged(ctx, [p.id]);
     return { result: { id: p.id, created: !before } satisfies UpsertResult };
   },

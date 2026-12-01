@@ -1,4 +1,4 @@
-import type { FloorSnapshot, FloorTable, OutletConfig } from '@dinepos/shared';
+import type { FloorSnapshot, FloorTable, OutletConfig, TableState } from '@dinepos/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Banknote, Bike, ChartColumn, LayoutGrid, Map as MapIcon, MoonStar, Puzzle, ReceiptText, RefreshCw, Search, Settings, ShoppingBag, SlidersHorizontal, ToggleRight, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -11,7 +11,7 @@ import { Modal } from '../components/Modal.js';
 import { useScreen } from '../components/use-screen.js';
 import { UserBadge } from '../components/UserBadge.js';
 import { canvasSize, hasLayout, TILE_H, TILE_W } from '../settings/layout-model.js';
-import { findTable, moveFocus, STATE_META, stateCounts, tablesInArea, type Arrow } from './floor-model.js';
+import { findTable, moveFocus, stateCounts, stateMeta, tablesInArea, type Arrow } from './floor-model.js';
 import { BookingsButton } from '../bookings/BookingsButton.js';
 import { OnlineButton } from '../online/OnlineButton.js';
 import { StockButton } from '../stock/StockButton.js';
@@ -100,6 +100,7 @@ export function FloorScreen({
   const { width, compact } = useScreen();
   const config = useQuery({ queryKey: ['config'], queryFn: () => api.get<OutletConfig>('/v1/config'), staleTime: 60_000 });
   const outletName = config.data?.['outlet.name'] || 'DinePOS';
+  const kitchenScreens = config.data?.['kds.enabled'] === true;
   // phones: the table search opens from an icon, the less used tools from More
   const [searchOpen, setSearchOpen] = useState(false);
   const [more, setMore] = useState(false);
@@ -374,7 +375,7 @@ export function FloorScreen({
             <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Table summary">
               {Object.entries(counts).map(([state, n]) => (
                 <span key={state} className="pill text-muted-foreground">
-                  {STATE_META[state as keyof typeof STATE_META].label}: {n}
+                  {stateMeta(state as TableState, kitchenScreens).label}: {n}
                 </span>
               ))}
               <span className="ml-auto flex items-center gap-1" role="radiogroup" aria-label="Floor view">
@@ -415,6 +416,7 @@ export function FloorScreen({
                     focused={i === Math.min(focus, tables.length - 1)}
                     onFocus={() => setFocus(i)}
                     onOpen={open}
+                    kitchenScreens={kitchenScreens}
                     style={{ position: 'absolute', left: (t.layoutX ?? 0) * scale, top: (t.layoutY ?? 0) * scale, width: TILE_W * scale, height: TILE_H * scale, minHeight: 0 }}
                   />
                 ))}
@@ -439,6 +441,7 @@ export function FloorScreen({
                     focused={i === Math.min(focus, tables.length - 1)}
                     onFocus={() => setFocus(i)}
                     onOpen={open}
+                    kitchenScreens={kitchenScreens}
                   />
                 ))}
               </div>

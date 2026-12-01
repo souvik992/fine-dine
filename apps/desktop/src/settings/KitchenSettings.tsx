@@ -61,7 +61,7 @@ export function KitchenSettings() {
         title="Kitchen stations"
         subtitle="Each category (or item) belongs to a station; its KOTs print on the station's printers. Printers are set up in Settings › Printers."
         action={
-          <button className="btn" onClick={() => setStation('new')}>
+          <button className="btn btn-primary" onClick={() => setStation('new')}>
             <Plus className="h-4 w-4" /> Add station
           </button>
         }

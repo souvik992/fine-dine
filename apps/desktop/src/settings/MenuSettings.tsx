@@ -1,4 +1,4 @@
-import { formatINR, newId } from '@dinepos/shared';
+import { formatINR, newId, type MenuTimes } from '@dinepos/shared';
 import { Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { bpToPercentText, paiseToInput, rupeesToPaise } from '../billing/money-input.js';
@@ -8,27 +8,34 @@ import { VegMark } from '../components/VegMark.js';
 import { BulkPhotos } from './BulkPhotos.js';
 import { ItemPhoto } from './ItemPhoto.js';
 import { MenuImport } from './MenuImport.js';
+import { KitchenMapping } from './KitchenMapping.js';
+import { menuTimesProblem, MenuTimesEditor, timesText } from './MenuTimesEditor.js';
+import { RecipesTab } from '../stock/RecipesTab.js';
+import { useApp } from '../app-context.js';
 import { DialogButtons, Empty, ErrorText, Field, GST_RATES, SectionHeader, Toggle, useCatalog, useSave, type AdminCatalog } from './common.js';
 
 type Item = AdminCatalog['items'][number];
 type Category = AdminCatalog['categories'][number];
 type Group = AdminCatalog['addonGroups'][number];
-type Tab = 'items' | 'categories' | 'addons' | 'import' | 'photos';
+type Tab = 'items' | 'categories' | 'addons' | 'recipes' | 'kitchen' | 'import' | 'photos';
 
 /** Menu: categories, items with options and add-ons (docs/02 menu model). */
 export function MenuSettings() {
   const catalog = useCatalog();
+  const { can } = useApp();
   const [tab, setTab] = useState<Tab>('items');
   if (!catalog.data) return <p className="text-muted-foreground">Loading…</p>;
   return (
     <div className="max-w-5xl">
       <SectionHeader title="Menu" subtitle="Changes reach every terminal at once. Prices on orders already taken do not change." />
-      <div className="mb-4 flex gap-1" role="tablist" aria-label="Menu parts">
+      <div className="mb-4 flex flex-wrap gap-1" role="tablist" aria-label="Menu parts">
         {(
           [
             ['items', `Items (${catalog.data.items.length})`],
             ['categories', `Categories (${catalog.data.categories.length})`],
             ['addons', `Add-on groups (${catalog.data.addonGroups.length})`],
+            ...(can('stock.manage') ? [['recipes', 'Recipe mapping'] as const] : []),
+            ['kitchen', 'Kitchen mapping'],
             ['import', 'Bulk upload'],
             ['photos', `Bulk photos (${catalog.data.items.filter((i) => i.image).length} with photo)`],
           ] as const
@@ -41,6 +48,8 @@ export function MenuSettings() {
       {tab === 'items' ? <Items catalog={catalog.data} /> : null}
       {tab === 'categories' ? <Categories catalog={catalog.data} /> : null}
       {tab === 'addons' ? <AddonGroups catalog={catalog.data} /> : null}
+      {tab === 'recipes' ? <RecipesTab /> : null}
+      {tab === 'kitchen' ? <KitchenMapping catalog={catalog.data} /> : null}
       {tab === 'import' ? <MenuImport catalog={catalog.data} /> : null}
       {tab === 'photos' ? <BulkPhotos catalog={catalog.data} /> : null}
     </div>
@@ -103,6 +112,7 @@ function Items({ catalog }: { catalog: AdminCatalog }) {
                   {!i.active ? <span className="text-xs font-normal">(off the menu)</span> : !i.available ? <span className="rounded bg-secondary px-1.5 text-xs font-normal">out today</span> : null}
                 </span>
                 {i.variants.length ? <span className="ml-[4.25rem] text-xs text-muted-foreground">{i.variants.map((v) => v.name).join(' / ')}</span> : null}
+                {timesText(i.times) ? <span className="ml-[4.25rem] block text-xs text-muted-foreground">Served {timesText(i.times)}</span> : null}
               </td>
               <td className="px-3 py-2 font-mono text-xs">{i.shortCode}</td>
               <td className="px-3 py-2">{catName(i.categoryId)}</td>
@@ -147,6 +157,7 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
   });
   const [variants, setVariants] = useState<VariantRow[]>((item?.variants ?? []).map((v) => ({ id: v.id, name: v.name, price: paiseToInput(v.pricePaise), saved: true })));
   const [groups, setGroups] = useState<Set<string>>(new Set(item?.addonGroupIds ?? []));
+  const [times, setTimes] = useState<MenuTimes>(item?.times ?? null);
   const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch });
   const pricePaise = rupeesToPaise(f.price);
 
@@ -155,6 +166,8 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
     if (pricePaise === null) return setError('The price is in rupees, e.g. 280 or 249.50.');
     const v = variants.filter((r) => r.name.trim()).map((r, idx) => ({ id: r.id, name: r.name.trim(), pricePaise: rupeesToPaise(r.price), sort: idx }));
     if (v.some((x) => x.pricePaise === null)) return setError('Every option needs a price in rupees.');
+    const timesProblem = menuTimesProblem(times);
+    if (timesProblem) return setError(timesProblem);
     void save('UpsertMenuItem', {
       id: item?.id ?? newId(),
       categoryId: f.categoryId,
@@ -170,6 +183,7 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
       sort: item?.sort ?? catalog.items.length,
       variants: v,
       addonGroupIds: [...groups],
+      times,
     }).then((ok) => ok && onClose());
   };
 
@@ -266,6 +280,8 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
           </div>
         </fieldset>
 
+        <MenuTimesEditor value={times} onChange={setTimes} what="item" />
+
         <div className="mt-3 grid grid-cols-2 gap-2">
           <Toggle checked={f.available} onChange={(available) => set({ available })} label="Available today" hint="Untick when it runs out; it stays on the menu greyed out." />
           <Toggle checked={f.active} onChange={(active) => set({ active })} label="On the menu" hint="Untick to remove it from the menu (history is kept)." />
@@ -295,6 +311,7 @@ function Categories({ catalog }: { catalog: AdminCatalog }) {
               <span className="font-semibold">{c.name}</span>
               <span className="ml-2 text-sm text-muted-foreground">
                 {count(c.id)} items · kitchen: {catalog.stations.find((s) => s.id === c.stationId)?.name ?? 'not set'}
+                {timesText(c.times) ? ` · served ${timesText(c.times)}` : ''}
               </span>
             </span>
             <button className="btn h-8" onClick={() => setEditing(c)}>
@@ -309,16 +326,19 @@ function Categories({ catalog }: { catalog: AdminCatalog }) {
 }
 
 function CategoryDialog({ category, catalog, onClose }: { category: Category | null; catalog: AdminCatalog; onClose: () => void }) {
-  const { save, busy, error } = useSave();
+  const { save, busy, error, setError } = useSave();
   const [name, setName] = useState(category?.name ?? '');
+  const [times, setTimes] = useState<MenuTimes>(category?.times ?? null);
   const [stationId, setStationId] = useState(category?.stationId ?? catalog.stations[0]?.id ?? '');
   const [sort, setSort] = useState(String(category?.sort ?? catalog.categories.length));
   return (
-    <Modal title={category ? `Category: ${category.name}` : 'Add a category'} onClose={onClose}>
+    <Modal title={category ? `Category: ${category.name}` : 'Add a category'} onClose={onClose} wide>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void save('UpsertCategory', { id: category?.id ?? newId(), name: name.trim(), parentId: category?.parentId ?? null, stationId: stationId || null, sort: Number(sort) || 0 }).then((ok) => ok && onClose());
+          const problem = menuTimesProblem(times);
+          if (problem) return setError(problem);
+          void save('UpsertCategory', { id: category?.id ?? newId(), name: name.trim(), parentId: category?.parentId ?? null, stationId: stationId || null, sort: Number(sort) || 0, times }).then((ok) => ok && onClose());
         }}
       >
         <div className="space-y-3">
@@ -339,6 +359,7 @@ function CategoryDialog({ category, catalog, onClose }: { category: Category | n
             <input className="input" inputMode="numeric" value={sort} onChange={(e) => setSort(e.target.value.replace(/\D/g, ''))} />
           </Field>
         </div>
+        <MenuTimesEditor value={times} onChange={setTimes} what="category" />
         <ErrorText error={error} />
         <DialogButtons busy={busy} onCancel={onClose} disabled={!name.trim()} />
       </form>

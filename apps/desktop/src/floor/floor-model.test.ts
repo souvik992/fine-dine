@@ -1,6 +1,6 @@
 import type { FloorSnapshot, FloorTable } from '@dinepos/shared';
 import { describe, expect, it } from 'vitest';
-import { billRequests, elapsedMinutes, findTable, formatElapsed, moveFocus, STATE_META, stateCounts, tablesInArea } from './floor-model.js';
+import { billRequests, elapsedMinutes, findTable, formatElapsed, moveFocus, STATE_META, stateCounts, stateMeta, tablesInArea } from './floor-model.js';
 
 const t = (label: string, areaId: string, state: FloorTable['state'] = 'FREE'): FloorTable => ({ id: label, label, areaId, state });
 const floor: FloorSnapshot = {
@@ -52,6 +52,13 @@ describe('floor model', () => {
       expect(meta.icon).toBeTruthy();
     }
     expect(stateCounts(floor.tables)).toEqual({ FREE: 2, SEATED: 1, KOT_RUNNING: 1 });
+  });
+
+  it('with the kitchen screens off a fired order reads "Order placed" (nobody reports cooking); on, "KOT running"', () => {
+    expect(stateMeta('KOT_RUNNING', false).label).toBe('Order placed');
+    expect(stateMeta('KOT_RUNNING', true).label).toBe('KOT running');
+    expect(stateMeta('KOT_RUNNING', false).icon).toBe('flame');
+    expect(stateMeta('SEATED', false)).toEqual(STATE_META.SEATED);
   });
 
   it('bill requests from captains: only tables with one, oldest first (P3-04)', () => {

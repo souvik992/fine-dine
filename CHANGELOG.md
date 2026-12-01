@@ -147,3 +147,12 @@ One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 - 2026-12-01 UI The "← Floor" buttons say "← Back"
 - 2026-12-01 Table QR 1.1.3: an alert leaves as soon as it is accepted or handled; × closes any alert on this terminal (the request stays on the Table QR screen); Settings › Table QR › "Alerts on the terminals": on/off for guest orders, waiter calls and UPI "says paid"
 - 2026-12-01 DinePOS 0.1.18 (Windows and Android) with Table QR 1.1.3: order without kitchen stations, default kitchen, Start day, Day end with PIN and sales report preview, Order/Bill/Settle tiles, Table QR alert choices
+- 2026-12-01 UI Settings: sections in setup order (Outlet, Menu, Floor, Bill design, Kitchen (KDS), Coupons, Printers, Online orders (ODS), Serviceability, Staff, Captain sections, then the rest), This terminal last; narrower list
+- 2026-12-01 UI Day end: a Sales report section with Preview and Print (square coloured buttons); Print works before closing too (`PrintZReport` `cashCountedPaise`); closing no longer prints by itself
+- 2026-12-01 Settings › Menu: Recipe mapping tab (the Stock recipes, for people with stock rights) and Kitchen mapping tab (by category: each category's kitchen, tick many, "All follow the category"; by dish: each dish's kitchen; tick many and send them to one station with SetItemStations; dishes without a kitchen flagged)
+- 2026-12-01 Kitchen 0.1.3: a normal maximised window with a dark title bar (minimise, maximise, close) instead of kiosk; closing asks first (Keep open / Minimise / Close); F11 full screen
+- 2026-12-01 UI Online orders: the bar shows all four channels (Website, App, Swiggy, Zomato); the ones switched off are faded and marked off
+- 2026-12-01 Online orders bar: a selling switch per channel (SetChannelSelling, right menu.stock); Website, App, Swiggy and Zomato all sell by default
+- 2026-12-01 P4-04 Settings › Floor & tables › Table bookings: minutes before a booking its tables show Reserved and minutes late before they are freed; changing them refreshes open floors
+- 2026-12-01 UI Floor: with the kitchen screens (KDS) off, a table with a sent KOT reads "Order placed" instead of "KOT running" (tile and summary)
+- 2026-12-01 Menu timings: categories and dishes get available times (days + from–until, past midnight allowed; Settings › Menu); outside them the billing screen greys the dish out with its times and AddItems refuses it (migration 0023 menu_times)

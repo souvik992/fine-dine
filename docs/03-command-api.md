@@ -259,6 +259,7 @@ Quantities are integer thousandths of the material's unit (`qtyMilli`), costs in
 | `SetItemImage` | itemId, dataBase64 (JPG/PNG/WebP, ≤ 600 KB) | admin | Dish photo, stored once by its SHA-256; replaces the dish's photo |
 | `RemoveItemImage` | itemId | admin | Removes the dish's photo |
 | `SetItemAvailability` | itemId, available, channel? (`pos`, `website`, `app`, `swiggy`, `zomato`) | menu.stock | Sold out / back on everywhere; with `channel`, off / on for that channel only (menu on/off, `menu_item_channel_off`); `menu.changed`; no-op when unchanged |
+| `SetChannelSelling` | channel (`website`, `app`, `swiggy`, `zomato`), on | menu.stock | Stop / start selling on one channel from the Online orders bar: changes only `online.settings.channels[channel]` (all four on by default), audited `online.channel`, `config.changed` (the connector sends it to the hub); no-op when unchanged |
 | `ImportMenu` | importId, items[{name, category, pricePaise, taxRateBp, shortCode, veg, hsnSac}] (≤ 1000) | admin | All or nothing: name or code already on the menu / repeated → `VALIDATION` with `details.problems[{item, message}]`; categories matched ignoring case and spaces, missing ones created |
 
 `FireKOT` also posts `sale` movements for the fired lines' recipes (ADR-0003) and emits `stock.changed`.
@@ -271,6 +272,9 @@ Stock queries (need a session with `stock.manage`): `GET /v1/stock` → `{ items
 ## Admin endpoints (also commands, admin right)
 `UpsertArea`, `UpsertTable`, `UpsertCategory`, `UpsertMenuItem`, `UpsertAddonGroup`, `UpsertStation`,
 `UpsertPrinter`, `RemovePrinter`, `UpsertCoupon`, `UpsertUser`, `UpsertRole`, `PairDevice`, `RevokeDevice`, `SetConfig`.
+`SetItemStations { itemIds (1–2000), stationId | null }` (Settings › Menu › Kitchen mapping) sends many dishes to one
+kitchen station (null: back to their category's); unknown ids → `NOT_FOUND`, nothing changed; result `{ changed }`;
+audited once as `menu_item.stations`; `menu.changed` only when something changed.
 `UpsertPrinter` also takes `device`, `profile`, `active`, `drawer` and `stationIds` (the stations whose KOTs it prints,
 set from the printer); `RemovePrinter { printerId }` deletes a printer that never printed, else turns it off.
 `UpsertCoupon { couponId?, code, description, kind: pct|amount, value, maxDiscountPaise, minBillPaise, validFrom,

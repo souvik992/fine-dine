@@ -26,22 +26,44 @@ function ReportPreview({ text }: { text: string }) {
   );
 }
 
+/** Day end's "Sales report": Preview and Print as square coloured buttons, the preview under them. */
+function SalesReport({ preview, onPreview, onPrint, printing, note }: { preview: string | null; onPreview: () => void; onPrint: () => void; printing: boolean; note: string | null }) {
+  return (
+    <section className="mt-4" aria-label="Sales report">
+      <fieldset className="mx-auto flex w-fit justify-center gap-3 rounded-xl border border-border bg-secondary/50 px-5 pb-4 pt-2">
+        <legend className="px-1 text-sm font-bold">Sales report</legend>
+        <button type="button" className="action-btn action-bill h-20 w-20 gap-1 text-sm" onClick={onPreview} aria-pressed={preview !== null} title="See the sales report as it prints">
+          <Eye className="h-6 w-6" />
+          Preview
+        </button>
+        <button type="button" className="action-btn action-order h-20 w-20 gap-1 text-sm" onClick={onPrint} disabled={printing} title="Print the sales report on the bill printer">
+          <Printer className="h-6 w-6" />
+          {printing ? 'Printing…' : 'Print'}
+        </button>
+      </fieldset>
+      {note ? <p className="mt-2 text-center text-sm" role="status">{note}</p> : null}
+      {preview ? <ReportPreview text={preview} /> : null}
+    </section>
+  );
+}
+
 /**
  * Day end (docs/08): refused while tables are open. Asks for the counted cash and the PIN of the person closing
- * (closing cannot be undone), with "Preview sales report" (as it will print) and "Print sales report". When the day
- * is closed it shows the summary, can print or preview the report again, and signs out.
+ * (closing cannot be undone). Its Sales report section previews or prints the report so far (with the cash counted);
+ * closing does not print by itself. When the day is closed it shows the summary with the same Sales report section
+ * (the final report), and signs out.
  */
 export function DayEndDialog({ floor, onClose }: { floor: FloorSnapshot; onClose: () => void }) {
   const { api, signOut } = useApp();
   const qc = useQueryClient();
   const [cash, setCash] = useState('');
   const [pin, setPin] = useState('');
-  const [print, setPrint] = useState(true);
+  const [printing, setPrinting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [done, setDone] = useState<{ z: ZSummary; nextDate: string | null; printed: boolean; licence?: string } | null>(null);
+  const [done, setDone] = useState<{ z: ZSummary; nextDate: string | null; licence?: string } | null>(null);
   const openTables = floor.tables.filter((t) => t.orderId);
   const counted = rupeesToPaise(cash);
   const ready = counted !== null && cash.trim() !== '';
@@ -66,11 +88,12 @@ export function DayEndDialog({ floor, onClose }: { floor: FloorSnapshot; onClose
     try {
       const res = await api.command<{ zReport: ZSummary; nextDate: string | null; printerId: string | null; licence?: string }>(
         'DayEnd',
-        { cashCountedPaise: counted, print },
+        { cashCountedPaise: counted, print: false },
         { managerPin: pin.trim() },
       );
       setPreview(null);
-      setDone({ z: res.result.zReport, nextDate: res.result.nextDate, printed: !!res.result.printerId, ...(res.result.licence ? { licence: res.result.licence } : {}) });
+      setNote(null);
+      setDone({ z: res.result.zReport, nextDate: res.result.nextDate, ...(res.result.licence ? { licence: res.result.licence } : {}) });
       await qc.invalidateQueries();
     } catch (e) {
       setPin('');
@@ -80,13 +103,18 @@ export function DayEndDialog({ floor, onClose }: { floor: FloorSnapshot; onClose
     }
   };
 
-  const printAgain = async (date: string) => {
+  /** The closed day's final report, or (before closing) the report so far with the cash counted. */
+  const printReport = async (payload: { businessDate: string } | { cashCountedPaise: number }) => {
     setNote(null);
+    setError(null);
+    setPrinting(true);
     try {
-      await api.command('PrintZReport', { businessDate: date });
+      await api.command('PrintZReport', payload);
       setNote('The sales report was sent to the bill printer.');
     } catch (e) {
       setNote(e instanceof ApiError ? e.message : 'Could not print the sales report.');
+    } finally {
+      setPrinting(false);
     }
   };
 
@@ -116,19 +144,15 @@ export function DayEndDialog({ floor, onClose }: { floor: FloorSnapshot; onClose
           {row(diff === 0 ? 'Cash matches' : diff > 0 ? 'Cash over' : 'Cash short', formatINR(Math.abs(diff)), diff !== 0)}
         </dl>
         <p className="mt-3 text-sm text-muted-foreground">
-          {done.printed ? 'The sales report was sent to the bill printer. ' : 'The sales report was not printed. '}
           {done.nextDate ? `New business date: ${done.nextDate}.` : <span className="font-semibold text-danger">No new business date was opened. {done.licence}</span>}
         </p>
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <button className="btn h-11" onClick={() => void printAgain(done.z.businessDate)}>
-            <Printer className="h-4 w-4" /> Print sales report
-          </button>
-          <button className="btn h-11" onClick={() => (preview ? setPreview(null) : void loadPreview(`/v1/day-end/report?date=${done.z.businessDate}`))}>
-            <Eye className="h-4 w-4" /> {preview ? 'Hide preview' : 'Preview'}
-          </button>
-        </div>
-        {note ? <p className="mt-2 text-sm">{note}</p> : null}
-        {preview ? <ReportPreview text={preview} /> : null}
+        <SalesReport
+          preview={preview}
+          printing={printing}
+          note={note}
+          onPreview={() => (preview ? setPreview(null) : void loadPreview(`/v1/day-end/report?date=${done.z.businessDate}`))}
+          onPrint={() => void printReport({ businessDate: done.z.businessDate })}
+        />
         <button data-autofocus className="btn btn-primary mt-4 h-12 w-full" onClick={finish}>
           <LogOut className="h-4 w-4" /> Done · sign out
         </button>
@@ -184,28 +208,21 @@ export function DayEndDialog({ floor, onClose }: { floor: FloorSnapshot; onClose
             onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
           />
 
-          <label className="mt-4 flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={print} onChange={(e) => setPrint(e.target.checked)} />
-            <span className="font-semibold">Print sales report</span>
-            <span className="text-muted-foreground">(on the bill printer)</span>
-          </label>
+          <SalesReport
+            preview={preview}
+            printing={printing}
+            note={note}
+            onPreview={() => (preview ? setPreview(null) : ready ? void loadPreview(`/v1/day-end/preview?cashCountedPaise=${counted}`) : setError('Enter the cash counted first, then preview.'))}
+            onPrint={() => (ready && counted !== null ? void printReport({ cashCountedPaise: counted }) : setError('Enter the cash counted first, then print.'))}
+          />
 
-          <button
-            type="button"
-            className="btn mt-3 w-full"
-            onClick={() => (preview ? setPreview(null) : ready ? void loadPreview(`/v1/day-end/preview?cashCountedPaise=${counted}`) : setError('Enter the cash counted first, then preview.'))}
-          >
-            <Eye className="h-4 w-4" /> {preview ? 'Hide preview' : 'Preview sales report'}
-          </button>
-          {preview ? <ReportPreview text={preview} /> : null}
-
-          <p className="mt-3 text-xs text-muted-foreground">Closing starts the next business date and signs you out. It cannot be undone.</p>
+          <p className="mt-3 text-center text-xs text-muted-foreground">Closing starts the next business date and signs you out. It cannot be undone.</p>
           {error ? (
             <p role="alert" className="mt-2 text-sm font-semibold text-danger">
               {error}
             </p>
           ) : null}
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="mt-4 flex justify-center gap-2">
             <button type="button" className="btn" onClick={onClose}>
               Cancel
             </button>

@@ -1,8 +1,8 @@
 {
   "name": "@dinepos/kitchen",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
-  "description": "DinePOS Kitchen: the kitchen display (served by the outlet server at /kds) as a full-screen Windows app.",
+  "description": "DinePOS Kitchen: the kitchen display (served by the outlet server at /kds) as a Windows app.",
   "type": "module",
   "main": "dist-electron/main.js",
   "scripts": {

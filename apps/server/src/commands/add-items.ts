@@ -12,7 +12,8 @@ export const addItems = defineCommand({
     const o = order!;
     requireEditable(o);
     const { db } = ctx;
-    const ictx = orderItemContext(db, o);
+    // dishes outside their menu timings cannot be added (menu-times-support)
+    const ictx = { ...orderItemContext(db, o), at: { now: ctx.now, timeZone: ctx.timeZone } };
     const exists = db.prepare('SELECT 1 FROM order_item WHERE id = ?');
     const insert = db.prepare(
       `INSERT INTO order_item (id, order_id, item_id, variant_id, name_snapshot, qty, unit_price_paise, tax_rate_bp,

@@ -19,6 +19,12 @@ export const STATE_META: Record<TableState, StateMeta> = {
   BLOCKED: { label: 'Blocked', icon: 'ban', className: 'tile-blocked' },
 };
 
+/** A state's presentation. With the kitchen screens (KDS) off nobody reports cooking, so a fired order reads "Order placed". */
+export function stateMeta(state: TableState, kitchenScreens: boolean): StateMeta {
+  const meta = STATE_META[state];
+  return state === 'KOT_RUNNING' && !kitchenScreens ? { ...meta, label: 'Order placed' } : meta;
+}
+
 export function tablesInArea(floor: FloorSnapshot, areaId: string | null): FloorTable[] {
   return areaId ? floor.tables.filter((t) => t.areaId === areaId) : floor.tables;
 }

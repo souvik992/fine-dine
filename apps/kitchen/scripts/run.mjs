@@ -1,4 +1,4 @@
-// Runs the kitchen app from source (development: a normal window, not full screen).
+// Runs the kitchen app from source (the same maximised window; the close button does not ask).
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
