@@ -97,6 +97,12 @@ export const startDaySchema = z.object({ openingCashPaise: paise }).strict();
  * Prints a sales report (Z-report): the stored one of a closed business date (`businessDate`), or the open day's figures
  * so far with the cash counted (`cashCountedPaise`; Day end › Sales report › Print, before closing).
  */
+/** Reports › Daily sales report: print it for these business dates on the bill printer. */
+export const printSalesReportSchema = z
+  .object({ from: z.iso.date(), to: z.iso.date() })
+  .strict()
+  .refine((p) => p.from <= p.to, { message: 'from must not be after to', path: ['to'] });
+
 export const printZReportSchema = z
   .object({ businessDate: z.iso.date().optional(), cashCountedPaise: paise.optional() })
   .strict()

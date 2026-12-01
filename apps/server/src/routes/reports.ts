@@ -6,6 +6,8 @@ import { PosError } from '../core/errors.js';
 import type { Db } from '../db/connection.js';
 import { auditPage, LEAKAGE_CARDS, leakageSummary } from '../reports/audit.js';
 import { REPORTS, runReport } from '../reports/catalog.js';
+import { renderZReport } from '@dinepos/printing';
+import { salesReportFor } from '../queries/day.js';
 
 const rangeQuery = z.object({ from: z.string().optional(), to: z.string().optional() }).strict();
 const auditQuery = z
@@ -27,6 +29,20 @@ export function reportRoutes(app: FastifyInstance, deps: { db: Db; now: () => Da
   app.get('/v1/reports', (req, reply) => {
     requireRight(db, req, 'reports.view', now());
     return reply.headers(noStore).send({ reports: REPORTS, businessDate: currentBusinessDate(db) });
+  });
+
+  /** Reports › Daily sales report (DSR): the full day-end report over the dates, as it prints (80 mm). */
+  app.get('/v1/reports/dsr', (req, reply) => {
+    requireRight(db, req, 'reports.view', now());
+    const q = rangeQuery.safeParse(req.query);
+    if (!q.success) throw new PosError('VALIDATION', 'Use from and to (YYYY-MM-DD).');
+    const today = currentBusinessDate(db) ?? '';
+    const from = q.data.from ?? today;
+    const to = q.data.to ?? from;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) throw new PosError('VALIDATION', 'Use from and to (YYYY-MM-DD), from not after to.');
+    const z = salesReportFor(db, from, to, timeZone, now());
+    // the figures (Reports shows them as tables) and the text as it prints
+    return reply.headers(noStore).send({ from, to, report: z, text: renderZReport(z, { paper: 80 }).preview });
   });
 
   app.get<{ Params: { key: string } }>('/v1/reports/:key', (req, reply) => {

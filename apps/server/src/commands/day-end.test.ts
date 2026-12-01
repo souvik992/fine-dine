@@ -54,7 +54,7 @@ describe('DayEnd', () => {
     ]);
     expect(currentBusinessDate(h.db)).toBe('2026-11-03');
     expect(h.db.prepare("SELECT closed_at IS NOT NULL AS closed, z_report_json IS NOT NULL AS z FROM business_day WHERE date = '2026-11-02'").get()).toEqual({ closed: 1, z: 1 });
-    expect(h.db.prepare("SELECT preview_text FROM print_job WHERE doc_kind = 'zreport'").pluck().get()).toContain('Z REPORT');
+    expect(h.db.prepare("SELECT preview_text FROM print_job WHERE doc_kind = 'zreport'").pluck().get()).toContain('DAILY SALES REPORT');
     expect(h.count('event_log', "event = 'day.changed'")).toBe(1);
   });
 

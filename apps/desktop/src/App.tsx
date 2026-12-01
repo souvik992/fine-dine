@@ -1,10 +1,11 @@
 import type { SetupState } from '@dinepos/shared';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw, Settings } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ApiError } from './api/client.js';
 import { useApp } from './app-context.js';
 import { LockScreen } from './auth/LockScreen.js';
+import { useIdleLockSetting, useIdleTimer } from './auth/idle-lock.js';
 import { LoginScreen } from './auth/LoginScreen.js';
 import { PairScreen } from './auth/PairScreen.js';
 import { ManagerPinDialog } from './auth/ManagerPinDialog.js';
@@ -30,7 +31,7 @@ const HIDDEN_HEADER_ADDONS = new Set(['tableqr']);
 type Screen = { kind: 'floor' } | { kind: 'settings'; section?: string } | { kind: 'stock' } | { kind: 'reports' } | { kind: 'bookings' } | { kind: 'online' } | { kind: 'order'; orderId: string } | { kind: 'addon'; id: string };
 
 export function App() {
-  const { api, session, needsPairing, can } = useApp();
+  const { api, session, needsPairing, can, lock } = useApp();
   const [screen, setScreen] = useState<Screen>({ kind: 'floor' });
   const toFloor = () => setScreen({ kind: 'floor' });
   // P5-01: add-on screens (loaded after sign-in, signature checked by this terminal)
@@ -41,6 +42,11 @@ export function App() {
   const setup = useQuery({ queryKey: ['setup-state'], queryFn: () => api.get<SetupState>('/v1/setup-state'), enabled: !session, retry: 1 });
   // Start day: after sign-in, the counter asks for the cash in hand until the open business date is started.
   const day = useQuery({ queryKey: ['day'], queryFn: () => api.get<DayStatus>('/v1/day'), enabled: !!session && !session.locked && !needsPairing, refetchInterval: 60_000 });
+
+  // Screen timeout (Settings › This terminal): nobody touched the terminal for that long, so it locks itself.
+  const idle = useIdleLockSetting();
+  const lockNow = useCallback(() => void lock(), [lock]);
+  useIdleTimer(!!session && !session.locked && !needsPairing && idle.on, idle.minutes, lockNow);
 
   // Locked (Lock button, another window, or before a restart): nothing else of the app is reachable, settings included.
   if (session?.locked && !needsPairing) return <LockScreen />;

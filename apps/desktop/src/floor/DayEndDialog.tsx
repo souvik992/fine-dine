@@ -20,9 +20,12 @@ interface ZSummary {
 /** The sales report as text, as it prints (monospace, like the paper). */
 function ReportPreview({ text }: { text: string }) {
   return (
-    <pre className="mt-3 max-h-72 overflow-auto rounded-lg border border-border bg-secondary p-3 font-mono text-[11px] leading-snug" data-testid="z-preview">
-      {text}
-    </pre>
+    // the paper's width of text, centred in the box (it scrolls when the box is narrower than the paper)
+    <div className="mt-3 max-h-72 overflow-auto rounded-lg border border-border bg-secondary p-3">
+      <pre className="mx-auto w-fit font-mono text-[11px] leading-snug" data-testid="z-preview">
+        {text}
+      </pre>
+    </div>
   );
 }
 
