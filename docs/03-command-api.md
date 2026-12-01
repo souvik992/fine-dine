@@ -271,6 +271,9 @@ Stock queries (need a session with `stock.manage`): `GET /v1/stock` → `{ items
 ## Admin endpoints (also commands, admin right)
 `UpsertArea`, `UpsertTable`, `UpsertCategory`, `UpsertMenuItem`, `UpsertAddonGroup`, `UpsertStation`,
 `UpsertPrinter`, `RemovePrinter`, `UpsertCoupon`, `UpsertUser`, `UpsertRole`, `PairDevice`, `RevokeDevice`, `SetConfig`.
+`SetItemStations { itemIds (1–2000), stationId | null }` (Settings › Menu › Kitchen mapping) sends many dishes to one
+kitchen station (null: back to their category's); unknown ids → `NOT_FOUND`, nothing changed; result `{ changed }`;
+audited once as `menu_item.stations`; `menu.changed` only when something changed.
 `UpsertPrinter` also takes `device`, `profile`, `active`, `drawer` and `stationIds` (the stations whose KOTs it prints,
 set from the printer); `RemovePrinter { printerId }` deletes a printer that never printed, else turns it off.
 `UpsertCoupon { couponId?, code, description, kind: pct|amount, value, maxDiscountPaise, minBillPaise, validFrom,

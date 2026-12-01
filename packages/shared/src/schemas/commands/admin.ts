@@ -134,6 +134,10 @@ export const upsertMenuItemSchema = z
   })
   .strict();
 
+/** Settings › Menu › Kitchen mapping: many dishes to one station; null: back to their category's station. */
+export const setItemStationsSchema = z.object({ itemIds: z.array(ulidSchema).min(1).max(2000), stationId: ulidSchema.nullable() }).strict();
+export type SetItemStationsPayload = z.infer<typeof setItemStationsSchema>;
+
 export type UpsertAreaPayload = z.infer<typeof upsertAreaSchema>;
 export type UpsertTablePayload = z.infer<typeof upsertTableSchema>;
 /** P6-03: a print agent. The terminal makes the key, shows it once and sends only its hash (sha256 of 'agent:' + key). */

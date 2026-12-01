@@ -149,3 +149,4 @@ One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 - 2026-12-01 DinePOS 0.1.18 (Windows and Android) with Table QR 1.1.3: order without kitchen stations, default kitchen, Start day, Day end with PIN and sales report preview, Order/Bill/Settle tiles, Table QR alert choices
 - 2026-12-01 UI Settings: sections in setup order (Outlet, Menu, Floor, Bill design, Kitchen (KDS), Coupons, Printers, Online orders (ODS), Serviceability, Staff, Captain sections, then the rest), This terminal last; narrower list
 - 2026-12-01 UI Day end: a Sales report section with Preview and Print (square coloured buttons); Print works before closing too (`PrintZReport` `cashCountedPaise`); closing no longer prints by itself
+- 2026-12-01 Settings › Menu: Recipe mapping tab (the Stock recipes, for people with stock rights) and Kitchen mapping tab (each dish's kitchen; tick many and send them to one station with SetItemStations; dishes without a kitchen flagged)

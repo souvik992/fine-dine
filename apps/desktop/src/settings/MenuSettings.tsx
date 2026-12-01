@@ -8,27 +8,33 @@ import { VegMark } from '../components/VegMark.js';
 import { BulkPhotos } from './BulkPhotos.js';
 import { ItemPhoto } from './ItemPhoto.js';
 import { MenuImport } from './MenuImport.js';
+import { KitchenMapping } from './KitchenMapping.js';
+import { RecipesTab } from '../stock/RecipesTab.js';
+import { useApp } from '../app-context.js';
 import { DialogButtons, Empty, ErrorText, Field, GST_RATES, SectionHeader, Toggle, useCatalog, useSave, type AdminCatalog } from './common.js';
 
 type Item = AdminCatalog['items'][number];
 type Category = AdminCatalog['categories'][number];
 type Group = AdminCatalog['addonGroups'][number];
-type Tab = 'items' | 'categories' | 'addons' | 'import' | 'photos';
+type Tab = 'items' | 'categories' | 'addons' | 'recipes' | 'kitchen' | 'import' | 'photos';
 
 /** Menu: categories, items with options and add-ons (docs/02 menu model). */
 export function MenuSettings() {
   const catalog = useCatalog();
+  const { can } = useApp();
   const [tab, setTab] = useState<Tab>('items');
   if (!catalog.data) return <p className="text-muted-foreground">Loading…</p>;
   return (
     <div className="max-w-5xl">
       <SectionHeader title="Menu" subtitle="Changes reach every terminal at once. Prices on orders already taken do not change." />
-      <div className="mb-4 flex gap-1" role="tablist" aria-label="Menu parts">
+      <div className="mb-4 flex flex-wrap gap-1" role="tablist" aria-label="Menu parts">
         {(
           [
             ['items', `Items (${catalog.data.items.length})`],
             ['categories', `Categories (${catalog.data.categories.length})`],
             ['addons', `Add-on groups (${catalog.data.addonGroups.length})`],
+            ...(can('stock.manage') ? [['recipes', 'Recipe mapping'] as const] : []),
+            ['kitchen', 'Kitchen mapping'],
             ['import', 'Bulk upload'],
             ['photos', `Bulk photos (${catalog.data.items.filter((i) => i.image).length} with photo)`],
           ] as const
@@ -41,6 +47,8 @@ export function MenuSettings() {
       {tab === 'items' ? <Items catalog={catalog.data} /> : null}
       {tab === 'categories' ? <Categories catalog={catalog.data} /> : null}
       {tab === 'addons' ? <AddonGroups catalog={catalog.data} /> : null}
+      {tab === 'recipes' ? <RecipesTab /> : null}
+      {tab === 'kitchen' ? <KitchenMapping catalog={catalog.data} /> : null}
       {tab === 'import' ? <MenuImport catalog={catalog.data} /> : null}
       {tab === 'photos' ? <BulkPhotos catalog={catalog.data} /> : null}
     </div>
