@@ -52,7 +52,18 @@ export const seatReservationSchema = z
   .strict();
 
 export const addToWaitlistSchema = z
-  .object({ id: ulidSchema.optional(), guestName, phone, partySize, quotedMin: z.number().int().min(0).max(240).nullable().default(null), note })
+  .object({
+    id: ulidSchema.optional(),
+    guestName,
+    phone,
+    partySize,
+    quotedMin: z.number().int().min(0).max(240).nullable().default(null),
+    note,
+    /** A guest who phoned ahead: when they will be here (null: here now). */
+    expectedAt: instant.nullable().default(null),
+    /** The table they wait for: marked on the floor, and Seat goes there. */
+    tableId: ulidSchema.nullable().default(null),
+  })
   .strict();
 
 export const seatFromWaitlistSchema = z

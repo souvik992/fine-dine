@@ -1,5 +1,5 @@
 // Bookings and the waitlist as the terminals show them (P4-04).
-import { isoInZone, localDate, type Reservation, type ReservationDay, type TableBooking, type Waitlist } from '@dinepos/shared';
+import { isoInZone, localDate, type Reservation, type ReservationDay, type TableBooking, type TableWaitlist, type Waitlist } from '@dinepos/shared';
 import { getConfig } from '../core/outlet-config.js';
 import type { Db } from '../db/connection.js';
 import { dayBounds } from '../reports/audit.js';
@@ -52,14 +52,38 @@ export function getReservationDay(db: Db, date: string, now: Date, timeZone: str
   return { date, serverTime: isoInZone(now, timeZone), holdMin: config['reservation.holdMin'], graceMin: config['reservation.graceMin'], reservations };
 }
 
+interface WaitRow {
+  id: string;
+  guest_name: string;
+  phone: string | null;
+  party_size: number;
+  quoted_min: number | null;
+  note: string | null;
+  joined_at: string;
+  expected_at: string | null;
+  table_id: string | null;
+  table_label: string | null;
+}
+
+/** Still waiting, in the order they come: when they joined, or (phoned ahead) the time they said they would be here. */
+function waitingRows(db: Db): WaitRow[] {
+  return db
+    .prepare(
+      `SELECT w.id, w.guest_name, w.phone, w.party_size, w.quoted_min, w.note, w.joined_at, w.expected_at, t.id AS table_id, t.label AS table_label
+       FROM waitlist_entry w LEFT JOIN dining_table t ON t.id = w.wanted_table_id
+       WHERE w.status = 'waiting' ORDER BY max(w.joined_at, coalesce(w.expected_at, '')), w.rowid`,
+    )
+    .all() as WaitRow[];
+}
+
+/** When the guest is (or will be) here: the later of joining and the time they gave. */
+const cameAt = (r: WaitRow) => Math.max(Date.parse(r.joined_at), r.expected_at ? Date.parse(r.expected_at) : 0);
+
 /** Guests still waiting, first come first, with how long they have waited. */
 export function getWaitlist(db: Db, now: Date, timeZone: string): Waitlist {
-  const rows = db
-    .prepare(`SELECT id, guest_name, phone, party_size, quoted_min, note, joined_at FROM waitlist_entry WHERE status = 'waiting' ORDER BY joined_at, rowid`)
-    .all() as Array<{ id: string; guest_name: string; phone: string | null; party_size: number; quoted_min: number | null; note: string | null; joined_at: string }>;
   return {
     serverTime: isoInZone(now, timeZone),
-    entries: rows.map((r) => ({
+    entries: waitingRows(db).map((r) => ({
       id: r.id,
       guestName: r.guest_name,
       ...(r.phone ? { phone: r.phone } : {}),
@@ -67,9 +91,22 @@ export function getWaitlist(db: Db, now: Date, timeZone: string): Waitlist {
       ...(r.quoted_min !== null ? { quotedMin: r.quoted_min } : {}),
       ...(r.note ? { note: r.note } : {}),
       joinedAt: r.joined_at,
-      waitedMin: Math.max(0, Math.floor((now.getTime() - Date.parse(r.joined_at)) / MIN)),
+      ...(r.expected_at ? { expectedAt: r.expected_at } : {}),
+      ...(r.expected_at && Date.parse(r.expected_at) > now.getTime() ? { arriving: true } : {}),
+      ...(r.table_id ? { table: { id: r.table_id, label: r.table_label! } } : {}),
+      waitedMin: Math.max(0, Math.floor((now.getTime() - cameAt(r)) / MIN)),
     })),
   };
+}
+
+/** Each table's first waitlist guest waiting for it (floor tiles). */
+export function waitlistByTable(db: Db): Map<string, TableWaitlist> {
+  const out = new Map<string, TableWaitlist>();
+  for (const r of waitingRows(db)) {
+    if (!r.table_id || out.has(r.table_id)) continue;
+    out.set(r.table_id, { entryId: r.id, guestName: r.guest_name, partySize: r.party_size, ...(r.expected_at ? { expectedAt: r.expected_at } : {}) });
+  }
+  return out;
 }
 
 /**

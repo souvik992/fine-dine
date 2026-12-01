@@ -1,7 +1,7 @@
 import type { FloorTable } from '@dinepos/shared';
 import { newId } from '@dinepos/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Minus, Plus } from 'lucide-react';
+import { CalendarClock, Hourglass, Minus, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { useApp } from '../app-context.js';
@@ -18,17 +18,21 @@ export function SeatDialog({ table, onClose, onSeated }: { table: FloorTable; on
   const { api } = useApp();
   const qc = useQueryClient();
   const held = table.booking?.holding ? table.booking : null;
-  const [who, setWho] = useState<'booking' | 'walkin'>(held ? 'booking' : 'walkin');
-  const [covers, setCovers] = useState(held ? held.partySize : Math.min(table.seats ?? 2, 2));
+  // a waitlist guest waiting for this table (not while a booking holds it: that comes first)
+  const next = !held && table.waitlist ? table.waitlist : null;
+  const [who, setWho] = useState<'booking' | 'waitlist' | 'walkin'>(held ? 'booking' : next ? 'waitlist' : 'walkin');
+  const [covers, setCovers] = useState(held ? held.partySize : next ? next.partySize : Math.min(table.seats ?? 2, 2));
   const commandId = useRef(newId());
 
   const seat = useMutation({
     mutationFn: () =>
       held && who === 'booking'
         ? api.command('SeatReservation', { reservationId: held.reservationId, tableId: table.id, covers }, { commandId: commandId.current })
-        : api.command('OpenTable', { tableId: table.id, covers, ...(held ? { ignoreReservation: true } : {}) }, { commandId: commandId.current }),
+        : next && who === 'waitlist'
+          ? api.command('SeatFromWaitlist', { entryId: next.entryId, tableId: table.id, covers }, { commandId: commandId.current })
+          : api.command('OpenTable', { tableId: table.id, covers, ...(held ? { ignoreReservation: true } : {}) }, { commandId: commandId.current }),
     onSuccess: async (res) => {
-      await qc.invalidateQueries({ queryKey: ['floor'] });
+      await Promise.all(['floor', 'waitlist'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
       onClose();
       if (res.order) onSeated(res.order.id); // straight into the order: seat, then punch
     },
@@ -76,6 +80,39 @@ export function SeatDialog({ table, onClose, onSeated }: { table: FloorTable; on
             </label>
           </fieldset>
         ) : null}
+        {next ? (
+          <fieldset className="mb-4 rounded-lg border-2 border-primary p-3" data-testid="waitlist-next">
+            <legend className="flex items-center gap-1.5 px-1 text-sm font-semibold">
+              <Hourglass className="h-4 w-4" /> Waitlist: {next.guestName} ({next.partySize}) waits for this table
+              {next.expectedAt ? `, coming ${bookingTime(next.expectedAt)}` : ''}
+            </legend>
+            <label className="flex items-center gap-2 py-1">
+              <input
+                type="radio"
+                name="who"
+                checked={who === 'waitlist'}
+                onChange={() => {
+                  setWho('waitlist');
+                  setCovers(next.partySize);
+                  commandId.current = newId();
+                }}
+              />
+              Seat {next.guestName} (off the waitlist)
+            </label>
+            <label className="flex items-center gap-2 py-1">
+              <input
+                type="radio"
+                name="who"
+                checked={who === 'walkin'}
+                onChange={() => {
+                  setWho('walkin');
+                  commandId.current = newId();
+                }}
+              />
+              Someone else ({next.guestName} keeps waiting)
+            </label>
+          </fieldset>
+        ) : null}
         <label className="mb-2 block text-sm font-semibold" htmlFor="covers">
           Covers (guests)
         </label>
@@ -112,7 +149,7 @@ export function SeatDialog({ table, onClose, onSeated }: { table: FloorTable; on
             Cancel
           </button>
           <button type="submit" className="btn btn-primary" disabled={seat.isPending}>
-            {seat.isPending ? 'Seating…' : held && who === 'booking' ? `Seat ${held.guestName}` : 'Seat guests'}
+            {seat.isPending ? 'Seating…' : held && who === 'booking' ? `Seat ${held.guestName}` : next && who === 'waitlist' ? `Seat ${next.guestName}` : 'Seat guests'}
           </button>
         </div>
       </form>

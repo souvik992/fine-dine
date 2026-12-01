@@ -1,6 +1,6 @@
 import { addDays, localDate, newId, type FloorSnapshot, type FloorTable, type Reservation, type ReservationDay, type Waitlist } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarPlus, Clock, Phone, Plus, UserPlus, Users } from 'lucide-react';
+import { CalendarClock, CalendarPlus, Clock, Phone, Plus, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { useApp } from '../app-context.js';
@@ -22,7 +22,7 @@ export function BookingsScreen({ onBack, onOpenOrder }: { onBack: () => void; on
   const waitlist = useQuery({ queryKey: ['waitlist'], queryFn: () => api.get<Waitlist>('/v1/waitlist'), refetchInterval: 30_000 });
   const floor = useQuery({ queryKey: ['floor'], queryFn: () => api.get<FloorSnapshot>('/v1/floor') });
   const [editing, setEditing] = useState<Reservation | 'new' | null>(null);
-  const [seating, setSeating] = useState<{ kind: 'booking'; r: Reservation } | { kind: 'waitlist'; id: string; name: string; party: number } | null>(null);
+  const [seating, setSeating] = useState<{ kind: 'booking'; r: Reservation } | { kind: 'waitlist'; id: string; name: string; party: number; tableId?: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const run = useRun(setMessage);
@@ -152,15 +152,36 @@ export function BookingsScreen({ onBack, onOpenOrder }: { onBack: () => void; on
                       <Users className="h-3.5 w-3.5" /> {e.partySize}
                     </span>
                   </span>
-                  <span className={`flex items-center gap-1 text-sm font-semibold tabular-nums ${waitClass(e)}`}>
-                    <Clock className="h-3.5 w-3.5" /> {e.waitedMin} min{e.quotedMin !== undefined ? ` / ${e.quotedMin}` : ''}
-                  </span>
+                  {e.arriving && e.expectedAt ? (
+                    <span className="flex items-center gap-1 text-sm font-semibold tabular-nums text-muted-foreground" title="Phoned ahead">
+                      <CalendarClock className="h-3.5 w-3.5" /> Comes {bookingTime(e.expectedAt)}
+                    </span>
+                  ) : (
+                    <span className={`flex items-center gap-1 text-sm font-semibold tabular-nums ${waitClass(e)}`}>
+                      <Clock className="h-3.5 w-3.5" /> {e.waitedMin} min{e.quotedMin !== undefined ? ` / ${e.quotedMin}` : ''}
+                    </span>
+                  )}
                 </p>
+                {e.table || (e.expectedAt && !e.arriving) ? (
+                  <p className="text-sm">
+                    {e.table ? <span className="font-semibold">For table {e.table.label}</span> : null}
+                    {e.expectedAt && !e.arriving ? <span className="text-muted-foreground">{e.table ? ' · ' : ''}due {bookingTime(e.expectedAt)}</span> : null}
+                  </p>
+                ) : null}
                 {e.phone || e.note ? <p className="text-sm text-muted-foreground">{[e.phone, e.note].filter(Boolean).join(' · ')}</p> : null}
                 <div className="mt-2 flex gap-1">
                   {can('order.create') ? (
-                    <button className="btn btn-primary h-8" onClick={() => setSeating({ kind: 'waitlist', id: e.id, name: e.guestName, party: e.partySize })}>
-                      Seat
+                    <button
+                      className="btn btn-primary h-8"
+                      onClick={() => {
+                        // their table is free: straight there; otherwise pick one (theirs marked)
+                        const t = e.table ? floor.data?.tables.find((x) => x.id === e.table!.id) : undefined;
+                        if (t && !t.orderId && t.state !== 'BLOCKED' && !t.booking?.holding) {
+                          void run('SeatFromWaitlist', { entryId: e.id, tableId: t.id }).then((res) => res?.order && onOpenOrder(res.order.id));
+                        } else setSeating({ kind: 'waitlist', id: e.id, name: e.guestName, party: e.partySize, tableId: e.table?.id });
+                      }}
+                    >
+                      {e.table ? `Seat at ${e.table.label}` : 'Seat'}
                     </button>
                   ) : null}
                   {manage ? (
@@ -177,11 +198,11 @@ export function BookingsScreen({ onBack, onOpenOrder }: { onBack: () => void; on
       </div>
 
       {editing ? <BookingDialog booking={editing === 'new' ? null : editing} date={date} floor={floor.data} onClose={() => setEditing(null)} /> : null}
-      {adding ? <WaitlistDialog onClose={() => setAdding(false)} /> : null}
+      {adding ? <WaitlistDialog floor={floor.data} onClose={() => setAdding(false)} /> : null}
       {seating ? (
         <SeatPicker
           title={seating.kind === 'booking' ? `Seat ${seating.r.guestName} (${seating.r.partySize})` : `Seat ${seating.name} (${seating.party})`}
-          suggested={seating.kind === 'booking' ? seating.r.tables.map((t) => t.id) : []}
+          suggested={seating.kind === 'booking' ? seating.r.tables.map((t) => t.id) : seating.tableId ? [seating.tableId] : []}
           ownBookingId={seating.kind === 'booking' ? seating.r.id : null}
           floor={floor.data}
           onClose={() => setSeating(null)}
@@ -261,7 +282,7 @@ function SeatPicker({
         </div>
       ) : (
         <>
-          <p className="mb-3 text-sm text-muted-foreground">Free tables. {suggested.length ? 'The booked table is marked.' : ''}</p>
+          <p className="mb-3 text-sm text-muted-foreground">Free tables. {suggested.length ? (ownBookingId ? 'The booked table is marked.' : 'Their table is marked (if free).') : ''}</p>
           <div className="grid grid-cols-4 gap-2" role="list" aria-label="Free tables">
             {free.map((t) => (
               <button
@@ -395,19 +416,30 @@ function BookingDialog({ booking, date, floor, onClose }: { booking: Reservation
   );
 }
 
-function WaitlistDialog({ onClose }: { onClose: () => void }) {
+function WaitlistDialog({ floor, onClose }: { floor: FloorSnapshot | undefined; onClose: () => void }) {
   const [message, setMessage] = useState<string | null>(null);
   const run = useRun(setMessage);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [party, setParty] = useState(2);
   const [quoted, setQuoted] = useState(15);
+  /** Empty: the guest is here now; a time: they phoned ahead and come then (today). */
+  const [arrive, setArrive] = useState('');
+  const [tableId, setTableId] = useState('');
   return (
     <Modal title="Add to the waitlist" onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void run('AddToWaitlist', { id: newId(), guestName: name.trim(), phone: phone.trim() || null, partySize: party, quotedMin: quoted }).then((res) => res && onClose());
+          void run('AddToWaitlist', {
+            id: newId(),
+            guestName: name.trim(),
+            phone: phone.trim() || null,
+            partySize: party,
+            quotedMin: quoted,
+            expectedAt: arrive ? toInstant(localDate(new Date(), LOCAL_ZONE), arrive) : null,
+            tableId: tableId || null,
+          }).then((res) => res && onClose());
         }}
       >
         <div className="grid grid-cols-2 gap-3">
@@ -432,6 +464,38 @@ function WaitlistDialog({ onClose }: { onClose: () => void }) {
                 </option>
               ))}
             </select>
+          </label>
+          <label className="block text-sm font-semibold">
+            Arriving at
+            <span className="mt-1 flex items-center gap-1">
+              <input type="time" className="input" step={300} value={arrive} onChange={(e) => setArrive(e.target.value)} aria-label="Arriving at" />
+              {arrive ? (
+                <button type="button" className="btn h-10 shrink-0 px-2 text-xs" onClick={() => setArrive('')}>
+                  Here now
+                </button>
+              ) : null}
+            </span>
+            <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{arrive ? 'They phoned ahead.' : 'Empty: the guest is here now.'}</span>
+          </label>
+          <label className="block text-sm font-semibold">
+            Table
+            <select className="input mt-1" value={tableId} onChange={(e) => setTableId(e.target.value)} aria-label="Table they wait for">
+              <option value="">Any table</option>
+              {floor?.areas.map((a) => (
+                <optgroup key={a.id} label={a.name}>
+                  {floor.tables
+                    .filter((t) => t.areaId === a.id && t.state !== 'BLOCKED')
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                        {t.seats ? ` (${t.seats} seats)` : ''}
+                        {t.orderId ? ' · occupied' : ''}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
+            <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{tableId ? 'Shown on the table on the floor.' : 'Seat them at any free table.'}</span>
           </label>
         </div>
         {message ? (

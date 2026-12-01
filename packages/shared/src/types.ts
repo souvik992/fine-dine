@@ -166,6 +166,8 @@ export interface FloorTable {
   billRequest?: BillRequestInfo;
   /** P4-04: the table's next booking today (it holds the table, state RESERVED, from `holdMin` before). */
   booking?: TableBooking;
+  /** A waitlist guest waiting for this table. */
+  waitlist?: TableWaitlist;
   /** When the current order was opened. */
   since?: string;
   elapsedMin?: number;
@@ -568,8 +570,22 @@ export interface WaitlistEntry {
   quotedMin?: number;
   note?: string;
   joinedAt: string;
-  /** Minutes waited so far. */
+  /** A guest who phoned ahead: when they will be here. */
+  expectedAt?: string;
+  /** Still to come (`expectedAt` is later than now): nobody is waiting yet. */
+  arriving?: boolean;
+  /** The table they wait for. */
+  table?: { id: string; label: string };
+  /** Minutes waited so far (from when they came: joined, or the time they said they would be here). */
   waitedMin: number;
+}
+
+/** A guest on the waitlist waiting for this table (the first one, if several). Shown on the tile; the state is unchanged. */
+export interface TableWaitlist {
+  entryId: string;
+  guestName: string;
+  partySize: number;
+  expectedAt?: string;
 }
 
 /** `GET /v1/waitlist`: guests still waiting, first come first. */

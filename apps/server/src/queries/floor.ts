@@ -4,7 +4,7 @@ import { getConfig } from '../core/outlet-config.js';
 import { sectionCaptains } from '../commands/captain-support.js';
 import { billRequestOf, getOrderSnapshot } from './order-snapshot.js';
 import { kitchenCounts, screenStations, tableKitchen } from './kitchen-status.js';
-import { nextBookings } from './reservations.js';
+import { nextBookings, waitlistByTable } from './reservations.js';
 
 interface FloorRow {
   id: string;
@@ -46,6 +46,7 @@ export function getFloor(db: Db, now: Date, timeZone: string, badges?: () => Map
     .all() as FloorRow[];
 
   const bookings = nextBookings(db, now, timeZone);
+  const waitlist = waitlistByTable(db);
   const cfg = getConfig(db);
   const limits = { amberMin: cfg['kds.amberMin'], redMin: cfg['kds.redMin'] };
   const stations = screenStations(db, now);
@@ -67,6 +68,8 @@ export function getFloor(db: Db, now: Date, timeZone: string, badges?: () => Map
     };
     const booking = bookings.get(r.id);
     if (booking) table.booking = booking;
+    const waiting = waitlist.get(r.id);
+    if (waiting) table.waitlist = waiting;
     const section = sectionCaptains(db, r.id);
     if (section.length) table.sectionCaptainIds = section;
     if (r.order_id) {
