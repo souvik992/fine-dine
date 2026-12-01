@@ -1,4 +1,4 @@
-import { formatINR, REJECT_REASONS, type HubOrder, type OnlineOrderView, type OnlineStatus, type OutletConfig, type RejectReason } from '@dinepos/shared';
+import { formatINR, REJECT_REASONS, type OnlineOrderView, type OnlineStatus, type OutletConfig, type RejectReason } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlarmClock, Bike, CheckCircle2, ChefHat, CircleAlert, Clock, Inbox, Map as MapIcon, PackageCheck, Printer, ReceiptText, ToggleRight, Wifi, WifiOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -283,7 +283,8 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
   };
 
   const onlineSettings = config.data?.['online.settings'];
-  const channels = onlineSettings ? (Object.keys(onlineSettings.channels) as Array<HubOrder['channel']>).filter((c) => onlineSettings.channels[c]) : [];
+  // all four channels, always: the ones switched off in Settings › Online orders are faded and say so
+  const channels = (['website', 'app', 'swiggy', 'zomato'] as const).map((c) => ({ c, on: onlineSettings?.channels[c] ?? false }));
   const live = s?.connection === 'connected';
 
   return (
@@ -312,9 +313,16 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
                   : `Reconnecting… ${s.lastError ?? ''}`}
           </span>
         ) : null}
-        {channels.map((c) => (
-          <ChannelBadge key={c} channel={c} />
-        ))}
+        {channels.map(({ c, on }) =>
+          on ? (
+            <ChannelBadge key={c} channel={c} />
+          ) : (
+            <span key={c} className="inline-flex items-center gap-1 opacity-45 grayscale" title="Switched off in Settings › Online orders" data-channel-off={c}>
+              <ChannelBadge channel={c} />
+              <span className="rounded bg-secondary px-1 text-[10px] font-semibold uppercase text-muted-foreground">off</span>
+            </span>
+          ),
+        )}
         {s?.pendingActions ? (
           <span className="text-xs text-muted-foreground">
             {s.pendingActions} update{s.pendingActions === 1 ? '' : 's'} waiting to reach the hub

@@ -151,3 +151,4 @@ One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 - 2026-12-01 UI Day end: a Sales report section with Preview and Print (square coloured buttons); Print works before closing too (`PrintZReport` `cashCountedPaise`); closing no longer prints by itself
 - 2026-12-01 Settings › Menu: Recipe mapping tab (the Stock recipes, for people with stock rights) and Kitchen mapping tab (by category: each category's kitchen, tick many, "All follow the category"; by dish: each dish's kitchen; tick many and send them to one station with SetItemStations; dishes without a kitchen flagged)
 - 2026-12-01 Kitchen 0.1.3: a normal maximised window with a dark title bar (minimise, maximise, close) instead of kiosk; closing asks first (Keep open / Minimise / Close); F11 full screen
+- 2026-12-01 UI Online orders: the bar shows all four channels (Website, App, Swiggy, Zomato); the ones switched off are faded and marked off
