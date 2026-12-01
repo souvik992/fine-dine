@@ -30,8 +30,8 @@ function ReportPreview({ text }: { text: string }) {
 function SalesReport({ preview, onPreview, onPrint, printing, note }: { preview: string | null; onPreview: () => void; onPrint: () => void; printing: boolean; note: string | null }) {
   return (
     <section className="mt-4 rounded-xl border border-border bg-secondary/50 p-3" aria-label="Sales report">
-      <h3 className="mb-2 text-sm font-bold">Sales report</h3>
-      <div className="flex gap-3">
+      <h3 className="mb-2 text-center text-sm font-bold">Sales report</h3>
+      <div className="flex justify-center gap-3">
         <button type="button" className="action-btn action-bill h-20 w-20 gap-1 text-sm" onClick={onPreview} aria-pressed={preview !== null} title="See the sales report as it prints">
           <Eye className="h-6 w-6" />
           Preview
@@ -216,13 +216,13 @@ export function DayEndDialog({ floor, onClose }: { floor: FloorSnapshot; onClose
             onPrint={() => (ready && counted !== null ? void printReport({ cashCountedPaise: counted }) : setError('Enter the cash counted first, then print.'))}
           />
 
-          <p className="mt-3 text-xs text-muted-foreground">Closing starts the next business date and signs you out. It cannot be undone.</p>
+          <p className="mt-3 text-center text-xs text-muted-foreground">Closing starts the next business date and signs you out. It cannot be undone.</p>
           {error ? (
             <p role="alert" className="mt-2 text-sm font-semibold text-danger">
               {error}
             </p>
           ) : null}
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="mt-4 flex justify-center gap-2">
             <button type="button" className="btn" onClick={onClose}>
               Cancel
             </button>
