@@ -183,7 +183,7 @@ Built in P4-02 (`apps/kds`, served at `/kds`; shell shared with the captain app 
 
 ### DinePOS Kitchen (Windows app for a kitchen PC, `apps/kitchen`)
 - An installer (`npm run dist -w @dinepos/kitchen` → `apps/kitchen/release/DinePOS-Kitchen-Setup-<version>.exe`) that
-  opens the server's `/kds` full screen (kiosk). It copies nothing of the display: the server's page is always the one shown.
+  opens the server's `/kds` in a maximised window with the title bar (minimise, maximise, close; F11 full screen). It copies nothing of the display: the server's page is always the one shown.
 - Asks for the main PC's address once (checked with `GET /v1/health`), starts with Windows (can be switched off), keeps
   the screen awake, plays the chime without a tap, and retries every 10 s while the server is not reachable.
 - The window shows only that server's pages and its own setup page; other sites and new windows are refused, all
