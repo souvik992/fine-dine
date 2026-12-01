@@ -1,5 +1,6 @@
 import type { MenuAddonGroup, MenuChannel, MenuItem, MenuSnapshot, MenuUnchanged, PricingMode } from '@dinepos/shared';
 import { currentMenuVersion } from '../commands/admin-support.js';
+import { timesByRef } from '../commands/menu-times-support.js';
 import { PosError } from '../core/errors.js';
 import type { Db } from '../db/connection.js';
 
@@ -55,6 +56,8 @@ export function getMenu(db: Db, q: MenuQuery = {}): MenuSnapshot | MenuUnchanged
     (s) => ({ id: s.id, name: s.name, hasKds: s.has_kds === 1 }),
   );
 
+  const catTimes = timesByRef(db, 'category');
+  const itemTimes = timesByRef(db, 'item');
   const categories = (
     db.prepare('SELECT id, name, parent_id, station_id, sort FROM category ORDER BY sort, name COLLATE NOCASE').all() as Array<{
       id: string;
@@ -63,7 +66,10 @@ export function getMenu(db: Db, q: MenuQuery = {}): MenuSnapshot | MenuUnchanged
       station_id: string | null;
       sort: number | null;
     }>
-  ).map((c) => ({ id: c.id, name: c.name, parentId: opt(c.parent_id), stationId: opt(c.station_id), sort: c.sort ?? 0 }));
+  ).map((c) => {
+    const times = catTimes.get(c.id);
+    return { id: c.id, name: c.name, parentId: opt(c.parent_id), stationId: opt(c.station_id), sort: c.sort ?? 0, ...(times ? { times } : {}) };
+  });
 
   // Addons keep the order the owner entered them in (Mild, Medium, Hot), not alphabetical.
   const addonsByGroup = new Map<string, MenuAddonGroup['addons']>();
@@ -121,6 +127,7 @@ export function getMenu(db: Db, q: MenuQuery = {}): MenuSnapshot | MenuUnchanged
     stationId: opt(i.station_id),
     available: i.available === 1,
     offChannels: offByItem.get(i.id) ?? [],
+    ...(itemTimes.get(i.id) ? { times: itemTimes.get(i.id)! } : {}),
     sort: i.sort ?? 0,
     variants: variantsByItem.get(i.id) ?? [],
     addonGroupIds: groupsByItem.get(i.id) ?? [],

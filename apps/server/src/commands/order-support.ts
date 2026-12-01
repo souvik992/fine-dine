@@ -7,6 +7,7 @@ import type { Db } from '../db/connection.js';
 import { getOrderSnapshot } from '../queries/order-snapshot.js';
 import { getConfig } from '../core/outlet-config.js';
 import { kitchenCounts, screenStations } from '../queries/kitchen-status.js';
+import { offTimeReason } from './menu-times-support.js';
 
 /** States in which items may be added, edited or fired. */
 export function requireEditable(order: OrderRow): void {
@@ -37,6 +38,8 @@ export interface ItemContext {
   priceListId: string | null;
   /** An online order being accepted: the POS's own on/off (menu on/off, channel "pos") does not apply to it. */
   online?: boolean;
+  /** When and where the line is added: dishes outside their menu timings are refused. Absent: not checked. */
+  at?: { now: Date; timeZone: string };
 }
 
 export function orderItemContext(db: Db, order: OrderRow): ItemContext {
@@ -73,6 +76,10 @@ export function priceItem(db: Db, ictx: ItemContext, itemId: string, variantId: 
   if (item.available !== 1) throw new PosError('INVALID_STATE', `${item.name} is not available right now.`, { itemId });
   if (!ictx.online && db.prepare("SELECT 1 FROM menu_item_channel_off WHERE item_id = ? AND channel = 'pos'").get(itemId))
     throw new PosError('INVALID_STATE', `${item.name} is switched off at the POS right now.`, { itemId });
+  if (ictx.at) {
+    const closed = offTimeReason(db, item, ictx.at.now, ictx.at.timeZone);
+    if (closed) throw new PosError('INVALID_STATE', closed, { itemId, reason: 'menu_times' });
+  }
 
   const override = (vId: string | null) =>
     ictx.priceListId

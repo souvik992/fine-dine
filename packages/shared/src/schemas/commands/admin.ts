@@ -2,6 +2,7 @@
 // Each command upserts one record by its id; the id is a ULID made by the client or the seed.
 import { z } from 'zod';
 import { ulidSchema } from '../envelope.js';
+import { menuTimesSchema } from '../../menu-times.js';
 
 const name = z.string().trim().min(1).max(80);
 const sort = z.number().int().min(0).max(1_000_000).default(0);
@@ -91,6 +92,8 @@ export const upsertCategorySchema = z
     parentId: ulidSchema.nullable().default(null),
     stationId: ulidSchema.nullable().default(null),
     sort,
+    /** Menu timings: null = all day; left out = unchanged. */
+    times: menuTimesSchema.optional(),
   })
   .strict()
   .refine((c) => c.parentId !== c.id, { message: 'a category cannot be its own parent', path: ['parentId'] });
@@ -129,6 +132,8 @@ export const upsertMenuItemSchema = z
     sort,
     /** Upserted by id; variants left out are kept (never deleted). */
     variants: z.array(z.object({ id: ulidSchema, name, pricePaise: paise, sort }).strict()).max(20).default([]),
+    /** Menu timings: null = all day; left out = unchanged. */
+    times: menuTimesSchema.optional(),
     /** Replaces the item's addon-group links. */
     addonGroupIds: z.array(ulidSchema).max(10).default([]),
   })

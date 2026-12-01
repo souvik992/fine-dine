@@ -153,3 +153,6 @@ One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 - 2026-12-01 Kitchen 0.1.3: a normal maximised window with a dark title bar (minimise, maximise, close) instead of kiosk; closing asks first (Keep open / Minimise / Close); F11 full screen
 - 2026-12-01 UI Online orders: the bar shows all four channels (Website, App, Swiggy, Zomato); the ones switched off are faded and marked off
 - 2026-12-01 Online orders bar: a selling switch per channel (SetChannelSelling, right menu.stock); Website, App, Swiggy and Zomato all sell by default
+- 2026-12-01 P4-04 Settings › Floor & tables › Table bookings: minutes before a booking its tables show Reserved and minutes late before they are freed; changing them refreshes open floors
+- 2026-12-01 UI Floor: with the kitchen screens (KDS) off, a table with a sent KOT reads "Order placed" instead of "KOT running" (tile and summary)
+- 2026-12-01 Menu timings: categories and dishes get available times (days + from–until, past midnight allowed; Settings › Menu); outside them the billing screen greys the dish out with its times and AddItems refuses it (migration 0023 menu_times)

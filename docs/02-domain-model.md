@@ -107,6 +107,19 @@ states are as before (KOT_RUNNING until the bill).
   order does not check it. Off on an online channel: published to the hub as `soldOutOn` (contract `MenuItem`), so
   the website / app hide it and Swiggy / Zomato show it out of stock there only (UrbanPiper item action per platform).
 
+## Menu timings (migration 0023)
+- `menu_times (kind, ref_id, windows_json)`, primary key (kind, ref_id); kind is `category` or `item`. A row: that
+  category or dish sells only in its windows (shared `menuTimesSchema`: up to 6 of `{ days 0 = Sunday … 6, from, to }`
+  in outlet time; `to` before `from` runs past midnight and belongs to the day it starts on). No row: all day.
+- A dish sells when its own windows and those of every category above it allow it (`itemOnTime`).
+- Set with `UpsertCategory.times` / `UpsertMenuItem.times` (null = all day, left out = unchanged); audited as
+  `category.times` / `menu_item.times`. `GET /v1/menu` and the admin catalog send `times`.
+- AddItems refuses a dish outside its times (INVALID_STATE, reason `menu_times`, "… is not served at this time
+  (served 07:00–11:00)"). Lines already on an order stay. Accepting an online order does not check it.
+- The billing screen greys such dishes out with their times and re-checks every 30 s, so they come back by themselves.
+- Not yet: the captain app shows them as normal (the server still refuses them); the online menu sent to the hub does
+  not carry the times.
+
 ## Coupons (migration 0021)
 - `coupon` (code unique, kind pct|amount, value, max_discount_paise, min_bill_paise, valid_from/to, max_uses, active)
   and `coupon_use` (bill_id primary key, coupon_id, code and discount as printed). Rules in `docs/08-billing-gst.md`.

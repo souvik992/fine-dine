@@ -1,4 +1,5 @@
 // Building blocks shared by the Settings sections.
+import type { MenuTimes } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../api/client.js';
@@ -27,7 +28,8 @@ export interface AdminCatalog {
     drawer: boolean;
   }>;
   stations: Array<{ id: string; name: string; hasKds: boolean; printerIds: string[] }>;
-  categories: Array<{ id: string; name: string; parentId: string | null; stationId: string | null; sort: number }>;
+  /** `times`: menu timings, null = all day (absent from a server before 2026-12-01). */
+  categories: Array<{ id: string; name: string; parentId: string | null; stationId: string | null; sort: number; times?: MenuTimes }>;
   addonGroups: Array<{ id: string; name: string; minSelect: number; maxSelect: number; addons: Array<{ id: string; name: string; pricePaise: number }> }>;
   items: Array<{
     id: string;
@@ -45,6 +47,8 @@ export interface AdminCatalog {
     variants: Array<{ id: string; name: string; pricePaise: number; sort: number }>;
     addonGroupIds: string[];
     image: string | null;
+    /** Menu timings, null = all day (absent from a server before 2026-12-01). */
+    times?: MenuTimes;
   }>;
 }
 

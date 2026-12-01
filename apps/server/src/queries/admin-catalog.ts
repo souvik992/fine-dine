@@ -1,4 +1,6 @@
 // Everything the Settings screens edit, as stored (inactive items included). Needs the `admin` right.
+import type { MenuTimes } from '@dinepos/shared';
+import { timesByRef } from '../commands/menu-times-support.js';
 import type { Db } from '../db/connection.js';
 
 export interface AdminCatalog {
@@ -24,7 +26,8 @@ export interface AdminCatalog {
     drawer: boolean;
   }>;
   stations: Array<{ id: string; name: string; hasKds: boolean; printerIds: string[] }>;
-  categories: Array<{ id: string; name: string; parentId: string | null; stationId: string | null; sort: number }>;
+  /** `times`: menu timings, null = all day. */
+  categories: Array<{ id: string; name: string; parentId: string | null; stationId: string | null; sort: number; times: MenuTimes }>;
   addonGroups: Array<{ id: string; name: string; minSelect: number; maxSelect: number; addons: Array<{ id: string; name: string; pricePaise: number }> }>;
   items: Array<{
     id: string;
@@ -43,6 +46,8 @@ export interface AdminCatalog {
     addonGroupIds: string[];
     /** The dish's photo name, or null. */
     image: string | null;
+    /** Menu timings, null = all day (its categories' apply too). */
+    times: MenuTimes;
   }>;
 }
 
@@ -53,6 +58,8 @@ const group = <T, K extends string>(rows: T[], key: (r: T) => K) => {
 };
 
 export function getAdminCatalog(db: Db): AdminCatalog {
+  const catTimes = timesByRef(db, 'category');
+  const itemTimes = timesByRef(db, 'item');
   const links = group(db.prepare('SELECT station_id, printer_id FROM station_printer ORDER BY printer_id').all() as Array<{ station_id: string; printer_id: string }>, (r) => r.station_id);
   const addons = group(
     db.prepare('SELECT id, group_id, name, price_paise FROM addon ORDER BY rowid').all() as Array<{ id: string; group_id: string; name: string; price_paise: number }>,
@@ -124,7 +131,7 @@ export function getAdminCatalog(db: Db): AdminCatalog {
       printerIds: (links.get(s.id) ?? []).map((l) => l.printer_id),
     })),
     categories: (db.prepare('SELECT * FROM category ORDER BY sort, name COLLATE NOCASE').all() as Array<{ id: string; name: string; parent_id: string | null; station_id: string | null; sort: number | null }>).map(
-      (c) => ({ id: c.id, name: c.name, parentId: c.parent_id, stationId: c.station_id, sort: c.sort ?? 0 }),
+      (c) => ({ id: c.id, name: c.name, parentId: c.parent_id, stationId: c.station_id, sort: c.sort ?? 0, times: catTimes.get(c.id) ?? null }),
     ),
     addonGroups: (db.prepare('SELECT * FROM addon_group ORDER BY name COLLATE NOCASE').all() as Array<{ id: string; name: string; min_select: number | null; max_select: number | null }>).map(
       (g) => ({
@@ -162,6 +169,7 @@ export function getAdminCatalog(db: Db): AdminCatalog {
       hsnSac: i.hsn_sac,
       stationId: i.station_id,
       available: i.available === 1,
+      times: itemTimes.get(i.id) ?? null,
       active: i.active === 1,
       sort: i.sort ?? 0,
       variants: (variants.get(i.id) ?? []).map((v) => ({ id: v.id, name: v.name, pricePaise: v.price_paise, sort: v.sort ?? 0 })),
