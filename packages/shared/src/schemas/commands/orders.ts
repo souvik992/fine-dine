@@ -52,6 +52,8 @@ export const addItemsSchema = z
             addons: z.array(orderAddonSchema).max(20).default([]),
             note: note.nullable().default(null),
             course: course.default(1),
+            /** A combo: the options chosen in its choice groups (fixed dishes come by themselves). */
+            combo: z.array(ulidSchema).max(30).default([]),
           })
           .strict(),
       )

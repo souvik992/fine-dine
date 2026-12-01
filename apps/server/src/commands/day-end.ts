@@ -42,7 +42,7 @@ export function buildZReport(db: Db, businessDate: string, cashCountedPaise: num
     .prepare(
       `SELECT oi.id, oi.qty, oi.unit_price_paise, oi.tax_rate_bp, COALESCE(c.name, 'Other') AS category
        FROM order_item oi JOIN "order" o ON o.id = oi.order_id LEFT JOIN menu_item mi ON mi.id = oi.item_id LEFT JOIN category c ON c.id = mi.category_id
-       WHERE o.business_date = ? AND o.state = 'settled' AND oi.status = 'fired'`,
+       WHERE o.business_date = ? AND o.state = 'settled' AND oi.status = 'fired' AND oi.id NOT IN (SELECT order_item_id FROM order_item_combo)`,
     )
     .all(businessDate) as Array<{ id: string; qty: number; unit_price_paise: number; tax_rate_bp: number; category: string }>;
   const addonsOf = db.prepare('SELECT qty, price_paise AS pricePaise FROM order_item_addon WHERE order_item_id = ?');

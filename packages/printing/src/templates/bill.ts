@@ -25,6 +25,8 @@ export interface BillDocLine {
    */
   qtyText?: string | null;
   addons?: Array<{ name: string; qty: number; amountPaise: number }>;
+  /** A combo: the dishes it brings, printed under it without amounts ("2 x Butter Naan"). */
+  includes?: string[];
 }
 
 export interface BillDocument {
@@ -113,6 +115,7 @@ export function renderBill(doc: BillDocument, opts: { paper: PaperWidth; feed?: 
 
   // Lines. Free choices (spice level, no onion) print without an amount, or not at all.
   const addons = (l: BillDocLine) => {
+    for (const dish of l.includes ?? []) p.twoCol(`  - ${dish}`, '');
     for (const a of l.addons ?? []) {
       if (a.amountPaise || d.showFreeChoices) p.twoCol(`  + ${a.qty > 1 ? `${a.qty} x ` : ''}${a.name}`, a.amountPaise ? money(a.amountPaise) : '');
     }

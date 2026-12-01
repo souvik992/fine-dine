@@ -5,6 +5,7 @@ import { getConfig } from '../core/outlet-config.js';
 import { consumeForKot, consumeWithoutKot, stockChanged } from './stock-support.js';
 import { issueKot, kotHeader } from './kot-support.js';
 import { emitTableState, orderItemContext, reopenIfBilled, requireEditable, resolveStation } from './order-support.js';
+import { comboParentOf, componentsOf, isComboLine } from './combo-support.js';
 
 interface HeldRow {
   id: string;
@@ -40,6 +41,23 @@ export const fireKot = defineCommand({
       toFire = held;
     }
     if (toFire.length === 0) throw new PosError('INVALID_STATE', 'Nothing to send to the kitchen.');
+    // a combo and its dishes are sent together, whichever of them was picked
+    {
+      const heldById = new Map(held.map((h) => [h.id, h]));
+      const pick = new Set(toFire.map((t) => t.id));
+      for (const t of [...toFire]) {
+        const parent = comboParentOf(db, t.id) ?? t.id;
+        for (const id of [parent, ...componentsOf(db, parent).map((c) => c.id)]) {
+          if (!pick.has(id) && heldById.has(id)) {
+            pick.add(id);
+            toFire.push(heldById.get(id)!);
+          }
+        }
+      }
+    }
+    // the combo line is on the bill, never on a ticket: its dishes are
+    const comboLines = toFire.filter((t) => isComboLine(db, t.id));
+    toFire = toFire.filter((t) => !comboLines.includes(t));
 
     // Route every item to its station (docs/06), then one KOT per station in a stable order. With kitchen screens
     // off, a dish with no station is placed without a KOT (nothing to print it on); with screens on it is refused,
@@ -77,6 +95,10 @@ export const fireKot = defineCommand({
       return { id: kot.id, kotNo: kot.kotNo, stationId: station.id, orderItemIds: items.map((i) => i.id) };
     });
 
+    if (comboLines.length) {
+      const markCombo = db.prepare(`UPDATE order_item SET status = 'fired', kot_id = NULL, station_id = NULL WHERE id = ?`);
+      for (const c of comboLines) markCombo.run(c.id);
+    }
     // Placed without a KOT: ordered (on the bill, uses stock), no ticket and no station.
     const placed = noStation.map((i) => i.id);
     if (placed.length) {
@@ -90,6 +112,6 @@ export const fireKot = defineCommand({
     db.prepare('UPDATE "order" SET last_kot_at = ? WHERE id = ?').run(ctx.nowIso, o.id);
     reopenIfBilled(ctx, o);
     emitTableState(ctx, o.table_id);
-    return { result: { kots, placed } };
+    return { result: { kots, placed, ...(comboLines.length ? { combos: comboLines.map((c) => c.id) } : {}) } };
   },
 });

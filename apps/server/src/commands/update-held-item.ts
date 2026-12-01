@@ -3,6 +3,7 @@ import { defineCommand } from '../core/command-handler.js';
 import type { CommandContext } from '../core/context.js';
 import { PosError } from '../core/errors.js';
 import { emitTableState, priceAddons, requireEditable, writeAddons } from './order-support.js';
+import { componentsOf, refuseComponent } from './combo-support.js';
 
 interface HeldItemRow {
   id: string;
@@ -37,6 +38,7 @@ export const updateHeldItem = defineCommand({
     const o = order!;
     requireEditable(o);
     const before = requireHeldItem(ctx, o.id, p.orderItemId);
+    refuseComponent(ctx.db, p.orderItemId, 'change');
     const beforeAddons = ctx.db.prepare('SELECT addon_id, qty FROM order_item_addon WHERE order_item_id = ?').all(p.orderItemId);
 
     const qty = p.qty ?? before.qty;
@@ -44,6 +46,9 @@ export const updateHeldItem = defineCommand({
     const course = p.course ?? before.course;
     ctx.db.prepare('UPDATE order_item SET qty = ?, note = ?, course = ? WHERE id = ?').run(qty, note, course, p.orderItemId);
     if (p.addons) writeAddons(ctx.db, p.orderItemId, priceAddons(ctx.db, before.item_id, p.addons));
+    // a combo: its dishes follow its quantity, course and kitchen note
+    const scale = ctx.db.prepare('UPDATE order_item SET qty = ?, course = ?, note = ? WHERE id = ?');
+    for (const c of componentsOf(ctx.db, p.orderItemId)) scale.run(qty * c.qtyPer, course, note, c.id);
 
     ctx.audit({
       entity: 'order_item',

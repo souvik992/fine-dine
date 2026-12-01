@@ -2,6 +2,7 @@
 import type { TableBadge } from './addons.js';
 import type { MenuChannel } from './menu-channels.js';
 import type { MenuTimes } from './menu-times.js';
+import type { MenuComboGroup } from './combos.js';
 import type { Right } from './rights.js';
 import type { TableState } from './table-state.js';
 import type { PricingMode } from './tax.js';
@@ -49,6 +50,8 @@ export interface OrderItemSnapshot {
   status: OrderItemStatus;
   kotId?: string;
   kotNo?: number;
+  /** A combo line: the dishes it brought (their own lines go to the kitchens; they are not in `items`). */
+  comboItems?: Array<{ name: string; qty: number; status: OrderItemStatus; kotNo?: number }>;
 }
 
 export interface KotSnapshot {
@@ -276,6 +279,8 @@ export interface MenuItem {
   offChannels?: MenuChannel[];
   /** Menu timings: its own windows; its categories' windows apply too (itemOnTime). Absent: all day. */
   times?: MenuTimes;
+  /** A combo: the dishes it brings (fixed groups) and what is chosen (choice groups). Absent: an ordinary dish. */
+  combo?: MenuComboGroup[];
   sort: number;
   variants: MenuVariant[];
   addonGroupIds: string[];

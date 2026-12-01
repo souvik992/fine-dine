@@ -1,5 +1,5 @@
 // Building blocks shared by the Settings sections.
-import type { MenuTimes } from '@dinepos/shared';
+import type { MenuComboGroup, MenuTimes } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../api/client.js';
@@ -49,6 +49,8 @@ export interface AdminCatalog {
     image: string | null;
     /** Menu timings, null = all day (absent from a server before 2026-12-01). */
     times?: MenuTimes;
+    /** A combo's groups, null for an ordinary dish (absent from a server before 2026-12-01). */
+    combo?: MenuComboGroup[] | null;
   }>;
 }
 

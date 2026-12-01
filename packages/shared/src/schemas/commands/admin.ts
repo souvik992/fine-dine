@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { ulidSchema } from '../envelope.js';
 import { menuTimesSchema } from '../../menu-times.js';
+import { comboSchema } from '../../combos.js';
 
 const name = z.string().trim().min(1).max(80);
 const sort = z.number().int().min(0).max(1_000_000).default(0);
@@ -134,6 +135,8 @@ export const upsertMenuItemSchema = z
     variants: z.array(z.object({ id: ulidSchema, name, pricePaise: paise, sort }).strict()).max(20).default([]),
     /** Menu timings: null = all day; left out = unchanged. */
     times: menuTimesSchema.optional(),
+    /** A combo's dishes and choices: null = an ordinary dish; left out = unchanged. */
+    combo: comboSchema.nullable().optional(),
     /** Replaces the item's addon-group links. */
     addonGroupIds: z.array(ulidSchema).max(10).default([]),
   })

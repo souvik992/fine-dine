@@ -3,6 +3,7 @@ import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { auditUpsert, bool, menuChanged, requireRef, upsertById, type UpsertResult } from './admin-support.js';
 import { saveTimes } from './menu-times-support.js';
+import { saveCombo } from './combo-support.js';
 
 export const upsertMenuItem = defineCommand({
   type: 'UpsertMenuItem',
@@ -54,6 +55,12 @@ export const upsertMenuItem = defineCommand({
 
     auditUpsert(ctx, 'menu_item', p.id, before, { ...row, variants: p.variants, addonGroupIds: groupIds });
     saveTimes(ctx, 'item', p.id, p.times);
+    const hasVariants = db.prepare('SELECT 1 FROM variant WHERE item_id = ? LIMIT 1').get(p.id) !== undefined;
+    saveCombo(ctx, p.id, p.combo, { variants: hasVariants, addonGroups: groupIds.length > 0 });
+    // an ordinary dish saved with sizes or add-ons while it is a combo: refused the same way
+    if (p.combo === undefined && (hasVariants || groupIds.length) && db.prepare('SELECT 1 FROM combo_group WHERE combo_item_id = ? LIMIT 1').get(p.id)) {
+      throw new PosError('VALIDATION', hasVariants ? 'A combo has one price: it cannot have options (sizes).' : 'A combo cannot have add-on groups.', { itemId: p.id });
+    }
     menuChanged(ctx, [p.id]);
     return { result: { id: p.id, created: !before } satisfies UpsertResult };
   },

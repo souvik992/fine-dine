@@ -156,3 +156,6 @@ One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 - 2026-12-01 P4-04 Settings › Floor & tables › Table bookings: minutes before a booking its tables show Reserved and minutes late before they are freed; changing them refreshes open floors
 - 2026-12-01 UI Floor: with the kitchen screens (KDS) off, a table with a sent KOT reads "Order placed" instead of "KOT running" (tile and summary)
 - 2026-12-01 Menu timings: categories and dishes get available times (days + from–until, past midnight allowed; Settings › Menu); outside them the billing screen greys the dish out with its times and AddItems refuses it (migration 0023 menu_times)
+- 2026-12-01 Combos: a menu item with dishes that always come and "choose N of" groups (premium choices may cost extra), at its own price and GST rate; each dish goes to its own kitchen, uses its own stock; the bill lists the dishes under the combo; billing screen, captain app and online channels (choice groups as options) (migration 0024)
+- 2026-12-01 UI Reports: the date text lines up with the date buttons
+- 2026-12-01 UI Settings › Kitchen (KDS): Kitchen mapping (same as Settings › Menu) under the stations

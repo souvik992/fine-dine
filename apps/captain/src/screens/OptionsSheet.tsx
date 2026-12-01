@@ -1,5 +1,5 @@
 import { groupsOf, selectionProblems, sheetOptions, toggle, type Selection, type SheetOption } from '@dinepos/client';
-import { formatINR, type MenuItem, type MenuSnapshot } from '@dinepos/shared';
+import { comboLine, formatINR, pickCombo, toggleComboOption, type MenuItem, type MenuSnapshot } from '@dinepos/shared';
 import { Minus, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Sheet } from '../components/Sheet.js';
@@ -11,6 +11,8 @@ export interface OptionsResult {
   qty: number;
   note: string | null;
   course: number;
+  /** A combo: the options chosen in its choice groups. */
+  combo?: string[];
 }
 
 const QUICK_NOTES = ['Less spicy', 'No onion', 'No garlic', 'Jain', 'Extra hot'];
@@ -23,7 +25,10 @@ export function OptionsSheet({ menu, item, course: initialCourse, onAdd, onClose
   const [qty, setQty] = useState(1);
   const [course, setCourse] = useState(initialCourse);
   const [note, setNote] = useState('');
-  const problems = selectionProblems(menu, item, sel);
+  // a combo: what comes with it, and a choice per group
+  const [chosen, setChosen] = useState<string[]>([]);
+  const comboPick = item.combo ? pickCombo(item.combo, chosen) : null;
+  const problems = comboPick ? ('problem' in comboPick ? [comboPick.problem] : []) : selectionProblems(menu, item, sel);
 
   const section = (title: string, rule: string, list: SheetOption[]) => (
     <fieldset className="mb-5" key={title}>
@@ -72,13 +77,50 @@ export function OptionsSheet({ menu, item, course: initialCourse, onAdd, onClose
             <button type="button" className="btn flex-1" onClick={onClose}>
               Cancel
             </button>
-            <button type="button" className="btn btn-primary flex-[2]" disabled={problems.length > 0} onClick={() => onAdd({ ...sel, qty, course, note: note.trim() || null })}>
+            <button type="button" className="btn btn-primary flex-[2]" disabled={problems.length > 0} onClick={() => onAdd({ ...sel, qty, course, note: note.trim() || null, ...(item.combo ? { combo: chosen } : {}) })}>
               Add {qty} to course {course}
             </button>
           </div>
         </>
       }
     >
+      {(item.combo ?? []).map((g) =>
+        g.fixed ? (
+          <div key={g.id} className="mb-5">
+            <p className="mb-1 font-semibold">{g.name}</p>
+            <ul className="text-sm text-muted-foreground">
+              {g.options.map((o) => (
+                <li key={o.id}>✓ {comboLine(o.qty, o.name)}</li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <fieldset className="mb-5" key={g.id}>
+            <legend className="mb-2 flex w-full justify-between font-semibold">
+              <span>{g.name}</span>
+              <span className="text-sm font-medium text-muted-foreground">{g.minSelect === g.maxSelect ? `Choose ${g.minSelect}` : g.minSelect === 0 ? `Optional, up to ${g.maxSelect}` : `Choose ${g.minSelect}–${g.maxSelect}`}</span>
+            </legend>
+            <div className="grid grid-cols-1 gap-2">
+              {g.options.map((o) => {
+                const on = chosen.includes(o.id);
+                return (
+                  <button
+                    type="button"
+                    key={o.id}
+                    role={g.maxSelect === 1 ? 'radio' : 'checkbox'}
+                    aria-checked={on}
+                    onClick={() => setChosen((c) => toggleComboOption(item.combo!, c, g.id, o.id))}
+                    className={`flex min-h-12 items-center justify-between gap-2 rounded-lg border-2 px-4 text-left font-semibold ${on ? 'border-primary bg-primary/10' : 'border-border bg-card'}`}
+                  >
+                    <span>{comboLine(o.qty, o.name)}</span>
+                    {o.extraPaise ? <span className="text-sm tabular-nums text-muted-foreground">+{formatINR(o.extraPaise)}</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        ),
+      )}
       {item.variants.length > 0 ? section('Option', 'Required', options.filter((o) => o.kind === 'variant')) : null}
       {groups.map((g) =>
         section(

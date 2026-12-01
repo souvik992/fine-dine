@@ -1,7 +1,7 @@
 // What DinePOS publishes to the order hub (PUT /v1/pos/menu, contract `PublishedMenu`) and how it prices an online
 // order itself before accepting (P4-06). Pure apart from reading the menu and settings.
 import { createHash } from 'node:crypto';
-import { calculateBill, channelLists, channelPrice, isPlatformOrder, SALES_CHANNELS, type HubOrder, type MenuSnapshot, type MenuSync, type OnlineSettings, type OutletConfig, type SalesChannel, type Serviceability } from '@dinepos/shared';
+import { calculateBill, channelLists, channelPrice, isPlatformOrder, ONLINE_COMBO_GROUP, ONLINE_COMBO_OPTION, pickCombo, SALES_CHANNELS, type HubOrder, type MenuSnapshot, type MenuSync, type OnlineSettings, type OutletConfig, type SalesChannel, type Serviceability } from '@dinepos/shared';
 import { PosError } from '../core/errors.js';
 import type { Db } from '../db/connection.js';
 import { getMenu } from '../queries/menu.js';
@@ -61,7 +61,8 @@ export function publishedMenu(db: Db, settings: OnlineSettings, cfg: OutletConfi
     const channels = on.filter((c) => channelLists(sync[c], i.id));
     // menu on/off: off on a channel = sold out there only (the dish stays listed, so the platforms keep it)
     const soldOutOn = channels.filter((c) => (i.offChannels ?? []).includes(c));
-    const base = { categoryId: i.categoryId, unit: 'nos', isVeg: i.veg, rateBp: i.taxRateBp, cessBp: 0, priceIncludesTax: false, modifierGroupIds: i.addonGroupIds, available: i.available, channels, image: i.image ?? null, ...(soldOutOn.length ? { soldOutOn } : {}) };
+    const comboGroupIds = (i.combo ?? []).filter((g) => !g.fixed).map((g) => `${ONLINE_COMBO_GROUP}${g.id}`);
+    const base = { categoryId: i.categoryId, unit: 'nos', isVeg: i.veg, rateBp: i.taxRateBp, cessBp: 0, priceIncludesTax: false, modifierGroupIds: [...i.addonGroupIds, ...comboGroupIds], available: i.available, channels, image: i.image ?? null, ...(soldOutOn.length ? { soldOutOn } : {}) };
     const sized = i.variants.length === 0 ? [{ id: i.id, name: i.name, price: i.pricePaise }] : i.variants.map((v) => ({ id: onlineItemId(i.id, v.id), name: `${i.name} (${v.name})`, price: v.pricePaise }));
     for (const s of sized) {
       const prices = channelPrices(sync, channels, s.id, s.price);
@@ -72,7 +73,21 @@ export function publishedMenu(db: Db, settings: OnlineSettings, cfg: OutletConfi
     storeName: cfg['outlet.name'],
     categories: menu.categories.map((c, i) => ({ id: c.id, name: c.name, sort: i })),
     items,
-    modifierGroups: menu.addonGroups.map((g) => ({ id: g.id, name: g.name, minSelect: g.minSelect, maxSelect: g.maxSelect, modifiers: g.addons.map((a) => ({ id: a.id, name: a.name, price: a.pricePaise })) })),
+    modifierGroups: [
+      ...menu.addonGroups.map((g) => ({ id: g.id, name: g.name, minSelect: g.minSelect, maxSelect: g.maxSelect, modifiers: g.addons.map((a) => ({ id: a.id, name: a.name, price: a.pricePaise })) })),
+      // combos (2026-12-01): each choice group is an option group of the combo; an option is a dish at its extra price
+      ...menu.items.flatMap((i) =>
+        (i.combo ?? [])
+          .filter((g) => !g.fixed)
+          .map((g) => ({
+            id: `${ONLINE_COMBO_GROUP}${g.id}`,
+            name: g.name,
+            minSelect: g.minSelect,
+            maxSelect: g.maxSelect,
+            modifiers: g.options.map((o) => ({ id: `${ONLINE_COMBO_OPTION}${o.id}`, name: o.qty > 1 ? `${o.qty} x ${o.name}` : o.name, price: o.extraPaise })),
+          })),
+      ),
+    ],
     roundToRupee: cfg['bill.roundOffStep'] === 100,
     feeTax: settings.feeTaxBp === null ? null : { rateBp: settings.feeTaxBp, cessBp: 0, priceIncludesTax: false },
     options: {
@@ -121,6 +136,8 @@ export interface PricedLine {
   taxRateBp: number;
   addons: Array<{ addonId: string; name: string; qty: number; pricePaise: number }>;
   note: string | null;
+  /** A combo: the options chosen online (its fixed dishes come by themselves). Its extras are in unitPricePaise. */
+  combo: string[];
 }
 
 /**
@@ -138,14 +155,21 @@ export function priceOnlineOrder(db: Db, order: HubOrder, settings: OnlineSettin
     const variant = variantId ? item?.variants.find((v) => v.id === variantId) : undefined;
     if (!item || (variantId && !variant)) throw new PosError('INVALID_STATE', `${l.name} is no longer on the menu. Reject the order, or ask the guest.`, { itemId: l.itemId });
     if (l.qtyMilli % 1000 !== 0) throw new PosError('INVALID_STATE', `${l.name}: part quantities are not sold here.`, { itemId: l.itemId });
-    const addons = l.modifiers.map((m) => {
+    const combo = l.modifiers.filter((m) => m.id.startsWith(ONLINE_COMBO_OPTION)).map((m) => m.id.slice(ONLINE_COMBO_OPTION.length));
+    let comboExtra = 0;
+    if (item.combo || combo.length) {
+      const pick = item.combo ? pickCombo(item.combo, combo) : { problem: `${l.name} is no longer a combo.` };
+      if ('problem' in pick) throw new PosError('INVALID_STATE', `${l.name}: ${pick.problem} The combo changed since the order was placed. Reject the order, or ask the guest.`, { itemId: l.itemId });
+      comboExtra = pick.extraPaise;
+    }
+    const addons = l.modifiers.filter((m) => !m.id.startsWith(ONLINE_COMBO_OPTION)).map((m) => {
       const a = addonById.get(m.id);
       if (!a) throw new PosError('INVALID_STATE', `The option ${m.name} for ${l.name} is no longer on the menu.`, { addonId: m.id });
       return { addonId: a.id, name: a.name, qty: 1, pricePaise: a.pricePaise };
     });
     // the channel's price (menu sync), as the customer was charged: the bill matches what they pay
     const unitPricePaise = channelPrice(l.itemId, variant?.pricePaise ?? item.pricePaise, cfg['online.menuSync'][order.channel]);
-    lines.push({ itemId, variantId, name: variant ? `${item.name} (${variant.name})` : item.name, qty: l.qtyMilli / 1000, unitPricePaise, taxRateBp: item.taxRateBp, addons, note: l.note });
+    lines.push({ itemId, variantId, name: variant ? `${item.name} (${variant.name})` : item.name, qty: l.qtyMilli / 1000, unitPricePaise: unitPricePaise + comboExtra, taxRateBp: item.taxRateBp, addons, note: l.note, combo });
   }
   const itemsCalc = calculateBill(
     lines.map((l, i) => ({ id: String(i), qty: l.qty, unitPricePaise: l.unitPricePaise, taxRateBp: l.taxRateBp, addons: l.addons })),

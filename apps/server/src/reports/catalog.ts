@@ -101,11 +101,11 @@ const daily: Def = {
   },
 };
 
-/** Items of settled orders (sent to the kitchen, not cancelled), before discount. */
+/** Items of settled orders (sent to the kitchen, not cancelled), before discount. A combo counts as the combo (its ₹0 dishes are left out). */
 const ITEM_LINES = `SELECT oi.item_id, oi.name_snapshot AS name, COALESCE(c.name, 'Other') AS category, oi.qty,
          oi.qty * oi.unit_price_paise + COALESCE((SELECT sum(a.qty * a.price_paise) FROM order_item_addon a WHERE a.order_item_id = oi.id), 0) AS amount
        FROM order_item oi JOIN "order" o ON o.id = oi.order_id LEFT JOIN menu_item mi ON mi.id = oi.item_id LEFT JOIN category c ON c.id = mi.category_id
-       WHERE ${IN_RANGE} AND o.state = 'settled' AND oi.status = 'fired'`;
+       WHERE ${IN_RANGE} AND o.state = 'settled' AND oi.status = 'fired' AND oi.id NOT IN (SELECT order_item_id FROM order_item_combo)`;
 
 const items: Def = {
   key: 'items',
@@ -423,7 +423,7 @@ const captains: Def = {
       `SELECT COALESCE(u.name, 'No captain') AS captain, count(*) AS orders, coalesce(sum(o.covers), 0) AS covers,
               sum((SELECT coalesce(sum(b.total_paise), 0) FROM bill b WHERE b.order_id = o.id AND b.state = 'settled')) AS net,
               sum((SELECT count(*) FROM bill b WHERE b.order_id = o.id AND b.state = 'settled')) AS bills,
-              sum((SELECT coalesce(sum(oi.qty), 0) FROM order_item oi WHERE oi.order_id = o.id AND oi.status = 'fired')) AS dishes,
+              sum((SELECT coalesce(sum(oi.qty), 0) FROM order_item oi WHERE oi.order_id = o.id AND oi.status = 'fired' AND oi.id NOT IN (SELECT parent_id FROM order_item_combo))) AS dishes,
               CAST(round(avg((julianday(o.closed_at) - julianday(o.opened_at)) * 1440)) AS INTEGER) AS minutes,
               sum((SELECT count(*) FROM kot k WHERE k.order_id = o.id AND k.kind IN ('modify', 'cancel'))) AS changes
        FROM "order" o LEFT JOIN app_user u ON u.id = o.captain_id

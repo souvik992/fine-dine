@@ -10,6 +10,7 @@ import { ItemPhoto } from './ItemPhoto.js';
 import { MenuImport } from './MenuImport.js';
 import { KitchenMapping } from './KitchenMapping.js';
 import { menuTimesProblem, MenuTimesEditor, timesText } from './MenuTimesEditor.js';
+import { ComboEditor, fromComboDraft, newComboDraft, toComboDraft, type ComboDraft } from './ComboEditor.js';
 import { RecipesTab } from '../stock/RecipesTab.js';
 import { useApp } from '../app-context.js';
 import { DialogButtons, Empty, ErrorText, Field, GST_RATES, SectionHeader, Toggle, useCatalog, useSave, type AdminCatalog } from './common.js';
@@ -109,6 +110,7 @@ function Items({ catalog }: { catalog: AdminCatalog }) {
                   <DishPhoto name={i.image} label={i.name} className="h-9 w-9 shrink-0 rounded-md text-base" />
                   <VegMark veg={i.veg} />
                   {i.name}
+                  {i.combo ? <span className="rounded bg-primary/10 px-1.5 text-xs font-semibold text-primary">Combo</span> : null}
                   {!i.active ? <span className="text-xs font-normal">(off the menu)</span> : !i.available ? <span className="rounded bg-secondary px-1.5 text-xs font-normal">out today</span> : null}
                 </span>
                 {i.variants.length ? <span className="ml-[4.25rem] text-xs text-muted-foreground">{i.variants.map((v) => v.name).join(' / ')}</span> : null}
@@ -158,6 +160,7 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
   const [variants, setVariants] = useState<VariantRow[]>((item?.variants ?? []).map((v) => ({ id: v.id, name: v.name, price: paiseToInput(v.pricePaise), saved: true })));
   const [groups, setGroups] = useState<Set<string>>(new Set(item?.addonGroupIds ?? []));
   const [times, setTimes] = useState<MenuTimes>(item?.times ?? null);
+  const [combo, setCombo] = useState<ComboDraft | null>(item?.combo ? toComboDraft(item.combo) : null);
   const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch });
   const pricePaise = rupeesToPaise(f.price);
 
@@ -168,6 +171,8 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
     if (v.some((x) => x.pricePaise === null)) return setError('Every option needs a price in rupees.');
     const timesProblem = menuTimesProblem(times);
     if (timesProblem) return setError(timesProblem);
+    const comboInput = combo ? fromComboDraft(combo) : null;
+    if (comboInput && 'problem' in comboInput) return setError(comboInput.problem);
     void save('UpsertMenuItem', {
       id: item?.id ?? newId(),
       categoryId: f.categoryId,
@@ -181,9 +186,11 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
       available: f.available,
       active: f.active,
       sort: item?.sort ?? catalog.items.length,
-      variants: v,
-      addonGroupIds: [...groups],
+      variants: combo ? [] : v,
+      addonGroupIds: combo ? [] : [...groups],
       times,
+      // a combo, or an ordinary dish again; dishes never made a combo send nothing (unchanged)
+      ...(combo ? { combo: comboInput } : item?.combo ? { combo: null } : {}),
     }).then((ok) => ok && onClose());
   };
 
@@ -254,6 +261,22 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
           </Field>
         </div>
 
+        <div className="mt-4">
+          <Toggle
+            checked={combo !== null}
+            onChange={(on) => setCombo(on ? newComboDraft() : null)}
+            label="This is a combo"
+            hint="A set of dishes at one price, e.g. Lunch combo: dal, 2 naan and a starter of the guest's choice."
+          />
+          {combo ? (
+            <div className="mt-2">
+              <ComboEditor value={combo} onChange={setCombo} catalog={catalog} selfId={item?.id ?? null} />
+            </div>
+          ) : null}
+        </div>
+
+        {combo ? null : (
+        <>
         <fieldset className="mt-4 rounded-lg border border-border p-3">
           <legend className="px-1 text-sm font-semibold">Options (e.g. Half / Full) — the cashier must pick one</legend>
           {variants.map((v, idx) => (
@@ -279,6 +302,8 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
             ))}
           </div>
         </fieldset>
+        </>
+        )}
 
         <MenuTimesEditor value={times} onChange={setTimes} what="item" />
 

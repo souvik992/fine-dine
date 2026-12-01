@@ -112,7 +112,7 @@ export function ReportsScreen({ onBack }: { onBack: () => void }) {
           ))}
         </nav>
         <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
-          <div className="mb-4 flex flex-wrap items-end gap-3">
+          <div className="mb-4 flex flex-wrap items-center gap-3">
             <div className="flex gap-1" role="tablist" aria-label="Dates">
               {PRESETS.map(([p, label]) => (
                 <button

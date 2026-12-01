@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useApp } from '../app-context.js';
 import { Modal } from '../components/Modal.js';
 import { DialogButtons, Empty, ErrorText, Field, SectionHeader, SwitchRow, Toggle, useCatalog, useSave, type AdminCatalog } from './common.js';
+import { KitchenMapping } from './KitchenMapping.js';
 
 type Station = AdminCatalog['stations'][number];
 type PrinterRow = AdminCatalog['printers'][number];
@@ -83,6 +84,14 @@ export function KitchenSettings() {
           </li>
         ))}
       </ul>
+
+      {/* the same mapping as Settings › Menu › Kitchen mapping, next to the stations it maps to */}
+      {stations.length ? (
+        <section className="mt-8" aria-label="Kitchen mapping">
+          <SectionHeader title="Kitchen mapping" subtitle="Which station cooks what: a whole category, or dish by dish. Also in Settings › Menu." />
+          <KitchenMapping catalog={catalog.data} />
+        </section>
+      ) : null}
 
       {kds ? <KitchenScreens /> : null}
 

@@ -55,7 +55,7 @@ export function OrderScreen({ orderId, areaId, onBack, onAttention }: { orderId:
 
   const change = (decide: (v: OrderView) => Change | null) => sync.change(orderId, m, decide);
   const add = (item: MenuItem, r: OptionsResult) => {
-    const line = { id: newId(), itemId: item.id, variantId: r.variantId, qty: r.qty, addons: r.addonIds.map((addonId) => ({ addonId, qty: 1 })), note: r.note, course: r.course };
+    const line = { id: newId(), itemId: item.id, variantId: r.variantId, qty: r.qty, addons: r.addonIds.map((addonId) => ({ addonId, qty: 1 })), note: r.note, course: r.course, ...(item.combo ? { combo: r.combo ?? [] } : {}) };
     change((v) => {
       const c = addOrMerge(v, line);
       if (c.type === 'AddItems') return { ...c, label: `Add ${r.qty} × ${item.name}` };
@@ -276,7 +276,7 @@ function VegMark({ veg }: { veg: boolean }) {
 }
 
 function lineDetail(i: ViewItem): string {
-  return [...i.addons.map((a) => a.name), i.note].filter(Boolean).join(' · ');
+  return [...(i.comboItems ?? []).filter((d) => d.status !== 'cancelled').map((d) => (d.qty > 1 ? `${d.qty} × ${d.name}` : d.name)), ...i.addons.map((a) => a.name), i.note].filter(Boolean).join(' · ');
 }
 
 /** What is waiting by course (change quantity, remove), what is queued for the kitchen, and what was sent, by KOT. */

@@ -174,6 +174,7 @@ export const printBill = defineCommand({
         unitPricePaise: i.unitPricePaise,
         amountPaise: i.unitPricePaise * i.qty,
         addons: i.addons.map((a) => ({ name: a.name, qty: a.qty, amountPaise: a.pricePaise * a.qty })),
+        ...(i.includes ? { includes: i.includes } : {}),
       })),
       breakup,
       discountReason,

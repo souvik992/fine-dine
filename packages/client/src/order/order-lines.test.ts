@@ -23,6 +23,12 @@ describe('adding an item that is already in the cart', () => {
     expect(addOrMerge({ items: [held({ qty: 2 })] }, line({ qty: 3 }))).toEqual({ type: 'UpdateHeldItem', payload: { orderItemId: 'L1', qty: 5 } });
   });
 
+  it('a combo with choices is always a line of its own; one without choices adds up like any dish', () => {
+    const combo = held({ itemId: 'LC', name: 'Lunch Combo', comboItems: [{ name: 'Dal', qty: 1, status: 'held' }] });
+    expect(addOrMerge({ items: [combo] }, line({ itemId: 'LC', combo: ['opt1'] })).type).toBe('AddItems');
+    expect(addOrMerge({ items: [combo] }, line({ itemId: 'LC', combo: [] }))).toEqual({ type: 'UpdateHeldItem', payload: { orderItemId: 'L1', qty: 2 } });
+  });
+
   it('matches size, add-ons (in any order), note and course; otherwise adds a new line', () => {
     const addons = [
       { addonId: 'mild', name: 'Mild', qty: 1, pricePaise: 0 },

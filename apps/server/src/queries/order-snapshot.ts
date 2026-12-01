@@ -112,7 +112,16 @@ export function getOrderSnapshot(db: Db, orderId: string): OrderSnapshot | undef
   const addonsByItem = new Map<string, AddonRow[]>();
   for (const a of addonRows) addonsByItem.set(a.order_item_id, [...(addonsByItem.get(a.order_item_id) ?? []), a]);
 
-  const items: OrderItemSnapshot[] = itemRows.map((r) => ({
+  // combos: the dish lines are shown under their combo line (comboItems), not as lines of their own
+  const comboLinks = new Map(
+    (db.prepare('SELECT c.order_item_id, c.parent_id FROM order_item_combo c JOIN order_item oi ON oi.id = c.order_item_id WHERE oi.order_id = ?').all(orderId) as Array<{ order_item_id: string; parent_id: string }>).map((l) => [l.order_item_id, l.parent_id]),
+  );
+  const dishesOf = new Map<string, NonNullable<OrderItemSnapshot['comboItems']>>();
+  for (const r of itemRows) {
+    const parent = comboLinks.get(r.id);
+    if (parent) dishesOf.set(parent, [...(dishesOf.get(parent) ?? []), { name: r.name_snapshot, qty: r.qty, status: r.status, ...(r.kot_no ? { kotNo: r.kot_no } : {}) }]);
+  }
+  const items: OrderItemSnapshot[] = itemRows.filter((r) => !comboLinks.has(r.id)).map((r) => ({
     id: r.id,
     itemId: r.item_id,
     variantId: opt(r.variant_id),
@@ -132,6 +141,7 @@ export function getOrderSnapshot(db: Db, orderId: string): OrderSnapshot | undef
     status: r.status,
     kotId: opt(r.kot_id),
     kotNo: opt(r.kot_no),
+    ...(dishesOf.has(r.id) ? { comboItems: dishesOf.get(r.id)! } : {}),
   }));
 
   const kots: KotSnapshot[] = (

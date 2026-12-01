@@ -87,6 +87,7 @@ export function MenuItemTile({ item: it, view, onChoose, onToggleSoldOut, canMar
           <span className="flex items-start gap-2 text-sm font-semibold leading-snug">
             <VegMark veg={it.veg} />
             {it.name}
+            {it.combo ? <span className="ml-auto rounded bg-primary/10 px-1 text-[10px] font-bold uppercase text-primary">Combo</span> : null}
           </span>
           <span className="flex items-center justify-between text-xs text-muted-foreground">
             <span className="font-mono">{it.shortCode}</span>
@@ -101,6 +102,7 @@ export function MenuItemTile({ item: it, view, onChoose, onToggleSoldOut, canMar
       <span className="flex items-start gap-2 text-sm font-semibold">
         <VegMark veg={it.veg} />
         {it.name}
+        {it.combo ? <span className="ml-auto rounded bg-primary/10 px-1 text-[10px] font-bold uppercase text-primary">Combo</span> : null}
       </span>
       <span className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
         {onHere ? <span className="font-mono">{it.shortCode}</span> : soldOut}
