@@ -39,6 +39,13 @@ describe('StartDay, day status, Z-report preview and PrintZReport', () => {
     const p = h.db.prepare("SELECT preview_text FROM print_job WHERE doc_kind = 'zreport'").pluck().get() as string;
     expect(p).toContain('2026-11-02');
     expect(h.fail('PrintZReport', { businessDate: '2026-11-03' }, 'NOT_FOUND').message).toMatch(/not closed/);
+    // before closing: the open day's report so far, with the cash counted
+    h.run('PrintZReport', { cashCountedPaise: 12_345 });
+    const open = h.db.prepare("SELECT preview_text FROM print_job WHERE doc_kind = 'zreport' ORDER BY rowid DESC LIMIT 1").pluck().get() as string;
+    expect(open).toContain('2026-11-03');
+    expect(open).toContain('(open)');
+    expect(open).toContain('123.45');
+    h.fail('PrintZReport', {}, 'VALIDATION');
   });
 
   it('a signed-in person closing the day must enter a PIN of someone allowed to close it', () => {
@@ -55,6 +62,7 @@ describe('StartDay, day status, Z-report preview and PrintZReport', () => {
   it('the preview shows the report as it would print, without closing the day', () => {
     const text = zReportPreview(h.db, 50_000, TEST_TZ, new Date('2026-11-02T15:00:00Z'));
     expect(text).toContain('2026-11-02');
+    expect(text).toContain('(open)');
     expect(dayStatus(h.db).businessDate).toBe('2026-11-02');
   });
 });

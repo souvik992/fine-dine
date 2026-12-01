@@ -260,9 +260,10 @@ describe('takeaway and delivery from the floor', () => {
     await page.getByRole('button', { name: 'Day end' }).click();
     const dlg = page.getByRole('dialog', { name: 'Day end' });
     await dlg.getByLabel('Cash counted in the drawer (₹)').fill('2000');
-    await dlg.getByRole('button', { name: 'Preview sales report' }).click();
+    await dlg.getByRole('region', { name: 'Sales report' }).getByRole('button', { name: 'Preview' }).click();
     await expect.poll(() => dlg.getByTestId('z-preview').innerText(), { timeout: 5_000 }).toMatch(/\d{4}-\d{2}-\d{2}/);
-    await dlg.getByLabel('Print sales report').waitFor();
+    await dlg.getByRole('region', { name: 'Sales report' }).getByRole('button', { name: 'Print' }).click();
+    await expect.poll(() => dlg.getByRole('region', { name: 'Sales report' }).getByRole('status').innerText(), { timeout: 5_000 }).toMatch(/printer/);
     expect(await dlg.getByRole('button', { name: 'Close the day' }).isDisabled()).toBe(true); // no PIN yet
     await dlg.getByLabel('Your PIN').fill('9999');
     await dlg.getByRole('button', { name: 'Close the day' }).click();

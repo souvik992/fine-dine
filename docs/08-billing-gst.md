@@ -118,9 +118,10 @@ Decided 2026-11-02 with the product owner:
   the open business date is started; `StartDay` (right `bill.settle`) records the cash in hand once per date as an
   `opening` cash movement, which counts toward cash expected. `GET /v1/day` says whether it is started. Demo seeding
   starts the day with ₹0. **Day end** asks for the PIN of the person closing (`DayEnd` calls `approve` with
-  `dayend`: their own PIN or a manager's), offers **Preview sales report** (`GET /v1/day-end/preview`, the report as it
-  would print; nothing saved) and **Print sales report** (`print`: false keeps the report unprinted). After closing:
-  Print sales report again (`PrintZReport` from the stored report), Preview (`GET /v1/day-end/report?date=`), and
+  `dayend`: their own PIN or a manager's), has a **Sales report** section with **Preview** (`GET /v1/day-end/preview`, the report as it would print, marked
+  "(open)"; nothing saved) and **Print** (`PrintZReport` with `cashCountedPaise`: the open day's report so far). Closing
+  does not print by itself (the screen sends `print: false`). After closing the same section previews
+  (`GET /v1/day-end/report?date=`) and prints (`PrintZReport` with `businessDate`) the final report, and
   **Done · sign out** signs out so the next person starts the new day.
 
 ## Online orders (P4-06; product owner 2026-11-03)

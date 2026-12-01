@@ -180,7 +180,7 @@ export const startDay = defineCommand({
   },
 });
 
-/** Prints the stored sales report (Z-report) of a closed business date on the bill printer (day end's Print option). */
+/** Day end's Print: the stored sales report of a closed date, or the open day's report so far, on the bill printer. */
 export const printZReport = defineCommand({
   type: 'PrintZReport',
   schema: printZReportSchema,
@@ -188,13 +188,22 @@ export const printZReport = defineCommand({
   needsOrder: false,
   allowWhenDayClosed: true,
   apply(ctx, p) {
-    const json = ctx.db.prepare('SELECT z_report_json FROM business_day WHERE date = ? AND closed_at IS NOT NULL').pluck().get(p.businessDate) as string | null | undefined;
-    if (!json) throw new PosError('NOT_FOUND', `The day ${p.businessDate} is not closed, so it has no sales report yet.`);
-    const printer = billPrinter(ctx.db, getConfig(ctx.db));
+    const cfg = getConfig(ctx.db);
+    let z: ZReportData;
+    if (p.businessDate) {
+      const json = ctx.db.prepare('SELECT z_report_json FROM business_day WHERE date = ? AND closed_at IS NOT NULL').pluck().get(p.businessDate) as string | null | undefined;
+      if (!json) throw new PosError('NOT_FOUND', `The day ${p.businessDate} is not closed, so it has no sales report yet.`);
+      z = JSON.parse(json) as ZReportData;
+    } else {
+      // the open day so far: the line "Closed" says it is not closed yet
+      const when = printedDateTime(ctx.now, ctx.timeZone);
+      z = buildZReport(ctx.db, ctx.businessDate, p.cashCountedPaise ?? 0, cfg['outlet.name'], `${when.date} ${when.time} (open)`);
+    }
+    const printer = billPrinter(ctx.db, cfg);
     if (!printer) throw new PosError('INVALID_STATE', 'No bill printer is set up (Settings › Printers).');
-    const { bytes, preview } = renderZReport(JSON.parse(json) as ZReportData, { paper: printer.paper });
-    ctx.print({ printerId: printer.id, docKind: 'zreport', refId: p.businessDate, bytes, previewText: preview });
-    ctx.audit({ entity: 'business_day', entityId: p.businessDate, action: 'day.zreport_print' });
-    return { result: { businessDate: p.businessDate, printerId: printer.id } };
+    const { bytes, preview } = renderZReport(z, { paper: printer.paper });
+    ctx.print({ printerId: printer.id, docKind: 'zreport', refId: z.businessDate, bytes, previewText: preview });
+    ctx.audit({ entity: 'business_day', entityId: z.businessDate, action: 'day.zreport_print', after: { closed: !!p.businessDate } });
+    return { result: { businessDate: z.businessDate, printerId: printer.id } };
   },
 });

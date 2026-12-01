@@ -25,18 +25,18 @@ type SectionKey = 'outlet' | 'bill' | 'backups' | 'devices' | 'floor' | 'menu' |
 
 const SECTIONS: Array<{ key: SectionKey; label: string; hint: string; icon: ComponentType<{ className?: string }>; right: Right | null }> = [
   { key: 'outlet', label: 'Outlet & bills', hint: 'Name, GSTIN, bill number, round-off, UPI', icon: Store, right: 'admin' },
-  { key: 'bill', label: 'Bill design', hint: 'Logo, what the bill shows, footer, preview', icon: ReceiptText, right: 'admin' },
-  { key: 'coupons', label: 'Coupons / Offers', hint: 'Coupon codes and offers for bills', icon: Ticket, right: 'admin' },
-  { key: 'floor', label: 'Floor & tables', hint: 'Areas, tables and the floor layout', icon: LayoutGrid, right: 'admin' },
   { key: 'menu', label: 'Menu', hint: 'Categories, items, options and add-ons', icon: UtensilsCrossed, right: 'admin' },
-  { key: 'kitchen', label: 'Kitchen', hint: 'Stations, kitchen screens (KDS)', icon: ChefHat, right: 'admin' },
+  { key: 'floor', label: 'Floor & tables', hint: 'Areas, tables and the floor layout', icon: LayoutGrid, right: 'admin' },
+  { key: 'bill', label: 'Bill design', hint: 'Logo, what the bill shows, footer, preview', icon: ReceiptText, right: 'admin' },
+  { key: 'kitchen', label: 'Kitchen (KDS)', hint: 'Stations, kitchen screens (KDS)', icon: ChefHat, right: 'admin' },
+  { key: 'coupons', label: 'Coupons / Offers', hint: 'Coupon codes and offers for bills', icon: Ticket, right: 'admin' },
   { key: 'printers', label: 'Printers', hint: 'USB, Wi-Fi and Bluetooth printers, tests, cash drawer', icon: Printer, right: 'admin' },
-  { key: 'backups', label: 'Backups', hint: 'Every 15 minutes; copy folder; restore', icon: DatabaseBackup, right: 'admin' },
-  { key: 'devices', label: 'Devices', hint: 'Pair terminals and phones; revoke', icon: MonitorSmartphone, right: 'admin' },
+  { key: 'online', label: 'Online orders (ODS)', hint: 'Order hub, channels and menu sync, accepting, printing', icon: ShoppingBag, right: 'admin' },
+  { key: 'serviceability', label: 'Serviceability', hint: 'Delivery areas and charges, store location, hours', icon: MapPin, right: 'admin' },
   { key: 'staff', label: 'Staff & roles', hint: 'People, PINs, rights and discount limits', icon: Users, right: 'users.manage' },
   { key: 'sections', label: 'Captain sections', hint: 'Who looks after which areas and tables', icon: MapPinned, right: 'staff.sections' },
-  { key: 'online', label: 'Online orders', hint: 'Order hub, channels and menu sync, accepting, printing', icon: ShoppingBag, right: 'admin' },
-  { key: 'serviceability', label: 'Serviceability', hint: 'Delivery areas and charges, store location, hours', icon: MapPin, right: 'admin' },
+  { key: 'backups', label: 'Backups', hint: 'Every 15 minutes; copy folder; restore', icon: DatabaseBackup, right: 'admin' },
+  { key: 'devices', label: 'Devices', hint: 'Pair terminals and phones; revoke', icon: MonitorSmartphone, right: 'admin' },
   { key: 'sync', label: 'Cloud sync', hint: 'Sales to the cloud, licence renewals, devices from anywhere', icon: CloudUpload, right: 'admin' },
   { key: 'licence', label: 'Licence', hint: 'Key, end date, seats; this PC’s hardware id', icon: KeyRound, right: 'admin' },
   { key: 'addons', label: 'Add-ons', hint: 'Installed add-ons and whether each is on', icon: Puzzle, right: 'admin' },
@@ -49,8 +49,8 @@ export function SettingsScreen({ onBack, initial }: { onBack: () => void; initia
   // P5-01: add-ons' own settings sections, after DinePOS's
   const addonRegs = useAddonRegistrations();
   const addonSections = addonRegs.flatMap(([id, r]) => (r.settings ? [{ key: `addon:${id}` as SectionKey, label: r.settings.label, hint: r.settings.hint ?? 'Add-on', icon: Puzzle, right: r.settings.right ?? 'admin' }] : []));
-  // This terminal first (it is the one anybody may open, signed in or not), then DinePOS's sections, then add-ons'
-  const all = [SECTIONS[SECTIONS.length - 1]!, ...SECTIONS.slice(0, -1), ...addonSections];
+  // DinePOS's sections in setup order, then add-ons', and This terminal last (anybody may open it, signed in or not)
+  const all = [...SECTIONS.slice(0, -1), ...addonSections, SECTIONS[SECTIONS.length - 1]!];
   const visible = all.filter((s) => s.right === null || (session && can(s.right)));
   const [active, setActive] = useState<SectionKey>(visible.find((s) => s.key === initial)?.key ?? (visible.find((s) => s.key !== 'terminal') ?? visible[0]!).key);
   const current = visible.find((s) => s.key === active) ?? visible[0]!;
@@ -76,7 +76,7 @@ export function SettingsScreen({ onBack, initial }: { onBack: () => void; initia
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
-        <nav className={`w-full shrink-0 flex-col overflow-y-auto border-border bg-card px-3 py-3 md:flex md:w-72 md:border-r md:bg-background ${listOnPhone ? 'flex' : 'hidden'}`} aria-label="Settings sections">
+        <nav className={`w-full shrink-0 flex-col overflow-y-auto border-border bg-card px-3 py-3 md:flex md:w-60 md:px-2 md:border-r md:bg-background ${listOnPhone ? 'flex' : 'hidden'}`} aria-label="Settings sections">
           {visible.map(({ key, label, hint, icon: Icon }) => {
             const on = key === current.key;
             const terminal = key === 'terminal';
@@ -88,16 +88,16 @@ export function SettingsScreen({ onBack, initial }: { onBack: () => void; initia
                   setListOnPhone(false);
                 }}
                 aria-current={on ? 'page' : undefined}
-                className={`flex w-full shrink-0 items-center gap-3.5 px-3 py-3 text-left transition-colors ${
-                  terminal ? 'mb-2 rounded-xl border border-primary/25 bg-accent py-4' : 'border-b border-border last:border-b-0 md:mb-1 md:rounded-xl md:border md:border-transparent'
+                className={`flex w-full shrink-0 items-center gap-3 px-3 py-3 text-left transition-colors md:gap-2.5 md:px-2.5 md:py-2 ${
+                  terminal ? 'mt-2 rounded-xl border border-primary/25 bg-accent' : 'border-b border-border last:border-b-0 md:mb-1 md:rounded-xl md:border md:border-transparent'
                 } ${on ? 'md:!border-primary md:bg-accent' : 'hover:bg-secondary'}`}
               >
-                <Icon className={`h-6 w-6 shrink-0 ${terminal || on ? 'text-primary' : 'text-foreground/80'}`} />
+                <Icon className={`h-6 w-6 shrink-0 md:h-5 md:w-5 ${terminal || on ? 'text-primary' : 'text-foreground/80'}`} />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">{label}</span>
+                  <span className="block font-semibold md:text-sm">{label}</span>
                   <span className="block truncate text-xs text-muted-foreground">{hint}</span>
                 </span>
-                <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+                <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground md:h-4 md:w-4" aria-hidden />
               </button>
             );
           })}
