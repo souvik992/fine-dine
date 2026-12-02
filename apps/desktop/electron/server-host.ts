@@ -1,14 +1,14 @@
-// DinePOS Server window (`DinePOS.exe --server`, the "DinePOS Server" shortcut on the master PC): runs the outlet server
-// under a ServerSupervisor and shows it: status, addresses and QR codes for phones and kitchen screens, devices,
-// printers, backups, the cloud and the live log. It starts in the tray only (icon by the clock): a click on the icon,
-// or opening the shortcut again, shows the window. Closing the window keeps the server running; Quit stops it.
-import { spawn } from 'node:child_process';
+// P2-17: on the main computer DinePOS itself runs the outlet server (one app, one shortcut). This host keeps the server
+// under a ServerSupervisor (a separate Node process: the single writer of the database), puts an icon by the clock,
+// offers an add-on restart, and shows the server's state: Settings › Server inside DinePOS, and the Server status window
+// (server.html) from the tray. Closing every DinePOS window keeps the server running, so other terminals, captain phones
+// and kitchen screens carry on; only Quit (after a warning) stops it.
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray, type IpcMainInvokeEvent } from 'electron';
 import { addonsDirOf, AddonWatcher } from './addon-watch.js';
 import { ORIGIN } from './protocol.js';
-import { opensWindowAtStart, ServerSupervisor, type ServerCommand } from './server-supervisor.js';
+import { connectedDevices, quitWarning, ServerSupervisor, type ServerCommand } from './server-supervisor.js';
 
 /** How to run the server: the installed bundle, or (development and tests) DINEPOS_SERVER_NODE / _ARGS / _CWD. */
 export function serverCommand(env: NodeJS.ProcessEnv = process.env, resources = process.resourcesPath, platform: NodeJS.Platform = process.platform): ServerCommand {
@@ -62,8 +62,27 @@ function dot(rgb: [number, number, number]): Electron.NativeImage {
   return nativeImage.createFromBuffer(png);
 }
 
+export interface ServerHost {
+  /** The Server status window (server.html). */
+  showStatus(): void;
+  /** Asks first (when the server runs here), stops the server and quits DinePOS. */
+  quit(): Promise<void>;
+  /** True once Quit was confirmed (the app may close). */
+  quitting(): boolean;
+}
+
+export interface ServerHostOptions {
+  devUrl: string | undefined;
+  /** Opens (or brings forward) a DinePOS window. */
+  openPos(): void;
+  /** May this page use the server controls? (DinePOS's own pages only.) */
+  trusted(e: IpcMainInvokeEvent): boolean;
+  /** Started at Windows start without a window: say where DinePOS went. */
+  trayOnly: boolean;
+}
+
 /** Called once the app is ready (after the app:// pages are served). */
-export function runServerMode(devUrl: string | undefined): void {
+export function startServerHost(o: ServerHostOptions): ServerHost {
   const command = serverCommand();
   let win: BrowserWindow | null = null;
   let tray: Tray | null = null;
@@ -78,7 +97,7 @@ export function runServerMode(devUrl: string | undefined): void {
       if (phase === 'starting' && lastPhase !== 'starting') addons.serverStarted();
       lastPhase = phase;
       tray?.setImage(phase === 'running' || phase === 'external' ? icons.running : phase === 'starting' || phase === 'stopping' ? icons.starting : icons.stopped);
-      tray?.setToolTip(`DinePOS Server: ${phase}`);
+      tray?.setToolTip(`DinePOS: server ${phase === 'external' ? 'running' : phase}`);
     },
   });
 
@@ -86,11 +105,11 @@ export function runServerMode(devUrl: string | undefined): void {
   const addons = new AddonWatcher({
     dir: addonsDirOf(command),
     onChanged: () => {
-      if (supervisor.snapshot().phase !== 'running') return; // not started from this window: it cannot restart it
+      if (supervisor.snapshot().phase !== 'running') return; // not started by this DinePOS: it cannot restart it
       void dialog
         .showMessageBox({
           type: 'info',
-          title: 'DinePOS Server',
+          title: 'DinePOS',
           message: 'An add-on was installed, updated or removed.',
           detail: 'Restart the DinePOS server to use it. Terminals pause for a few seconds; bills already saved are safe. During service you can choose Later and restart from the DinePOS icon by the clock.',
           buttons: ['Restart the server now', 'Later'],
@@ -104,26 +123,21 @@ export function runServerMode(devUrl: string | undefined): void {
     },
   });
 
-  const show = () => {
+  const showStatus = () => {
     if (!win) {
       win = new BrowserWindow({
         width: 1180,
         height: 820,
         minWidth: 900,
         minHeight: 600,
-        title: 'DinePOS Server',
+        title: 'DinePOS Server status',
         backgroundColor: '#f7f4ef',
         autoHideMenuBar: true,
         icon: icons.running,
         webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, preload: path.join(app.getAppPath(), 'dist-electron', 'server-preload.cjs'), devTools: !app.isPackaged },
       });
       win.setMenu(null);
-      void win.loadURL(devUrl ? `${devUrl}/server.html` : `${ORIGIN}/server.html`);
-      win.on('close', (e) => {
-        if (quitting) return;
-        e.preventDefault(); // the server keeps running; the tray icon brings the window back
-        win?.hide();
-      });
+      void win.loadURL(o.devUrl ? `${o.devUrl}/server.html` : `${ORIGIN}/server.html`);
       win.on('closed', () => (win = null));
     }
     if (win.isMinimized()) win.restore();
@@ -132,71 +146,68 @@ export function runServerMode(devUrl: string | undefined): void {
   };
 
   const quit = async () => {
-    const phase = supervisor.snapshot().phase;
-    if (phase !== 'stopped' && phase !== 'external') {
-      const r = await dialog.showMessageBox(win ?? undefined!, {
+    if (quitting) return;
+    const s = supervisor.snapshot();
+    if (s.phase !== 'stopped' && s.phase !== 'external') {
+      const parent = BrowserWindow.getFocusedWindow();
+      const opts: Electron.MessageBoxOptions = {
         type: 'warning',
         buttons: ['Stop the server and quit', 'Cancel'],
         defaultId: 1,
         cancelId: 1,
-        title: 'Stop DinePOS Server?',
-        message: 'Stop the DinePOS server?',
-        detail: 'Billing terminals, captain phones and kitchen screens stop working until it starts again. Bills already saved are safe.',
-      });
+        noLink: true,
+        title: 'Quit DinePOS?',
+        message: 'Quit DinePOS and stop the outlet server?',
+        detail: quitWarning(connectedDevices(s)),
+      };
+      const r = parent ? await dialog.showMessageBox(parent, opts) : await dialog.showMessageBox(opts);
       if (r.response !== 0) return;
     }
     quitting = true;
     await supervisor.stop();
     tray?.destroy();
+    tray = null;
     app.quit();
   };
 
-  // the window's buttons; only that window may ask
-  const own = (e: IpcMainInvokeEvent) => {
-    if (!win || e.sender !== win.webContents) throw new Error('not the DinePOS Server window');
+  // the server controls: Settings › Server and the Server status window, DinePOS's own pages only
+  const guard = (e: IpcMainInvokeEvent) => {
+    if (!o.trusted(e)) throw new Error('not a DinePOS page');
   };
   ipcMain.handle('server:snapshot', (e) => {
-    own(e);
+    guard(e);
     return { ...supervisor.snapshot(), log: supervisor.log(), version: app.getVersion() };
   });
-  ipcMain.handle('server:start', (e) => (own(e), supervisor.start()));
-  ipcMain.handle('server:stop', (e) => (own(e), supervisor.stop()));
-  ipcMain.handle('server:restart', (e) => (own(e), supervisor.restart()));
-  ipcMain.handle('server:open-data', (e) => (own(e), shell.openPath(command.dataDir)));
-  ipcMain.handle('server:open-logs', (e) => (own(e), shell.openPath(path.join(command.dataDir, 'logs'))));
-  ipcMain.handle('server:open-terminal', (e) => {
-    own(e);
-    // the billing app itself, as its own process (a terminal on this PC)
-    spawn(process.execPath, app.isPackaged ? [] : [app.getAppPath()], { detached: true, stdio: 'ignore', env: { ...process.env, DINEPOS_SERVER_URL: `http://127.0.0.1:${command.port}` } }).unref();
-  });
-  ipcMain.handle('server:quit', (e) => (own(e), quit()));
+  ipcMain.handle('server:start', (e) => (guard(e), supervisor.start()));
+  ipcMain.handle('server:stop', (e) => (guard(e), supervisor.stop()));
+  ipcMain.handle('server:restart', (e) => (guard(e), supervisor.restart()));
+  ipcMain.handle('server:open-data', (e) => (guard(e), shell.openPath(command.dataDir)));
+  ipcMain.handle('server:open-logs', (e) => (guard(e), shell.openPath(path.join(command.dataDir, 'logs'))));
+  ipcMain.handle('server:open-terminal', (e) => (guard(e), o.openPos()));
+  ipcMain.handle('server:quit', (e) => (guard(e), quit()));
 
-  app.on('second-instance', show);
-  app.on('window-all-closed', () => undefined); // the server lives on in the tray
-  app.on('before-quit', () => {
-    quitting = true;
-  });
+  tray = new Tray(icons.starting);
+  tray.setToolTip('DinePOS');
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Open DinePOS', click: () => o.openPos() },
+      { label: 'Server status', click: showStatus },
+      { label: 'Restart the server', click: () => void supervisor.restart() },
+      { type: 'separator' },
+      { label: 'Quit DinePOS (stops the server)', click: () => void quit() },
+    ]),
+  );
+  tray.on('click', () => o.openPos());
+  if (o.trayOnly && process.platform === 'win32') {
+    tray.displayBalloon({ title: 'DinePOS is running', content: 'The outlet server runs in the background. Click the DinePOS icon by the clock to open DinePOS.', noSound: true });
+  }
 
   void (async () => {
-    // a Mac keeps its app and Edit menus (⌘C / ⌘V / ⌘Q); Windows needs none in this window
-    Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
-    tray = new Tray(icons.starting);
-    tray.setToolTip('DinePOS Server');
-    tray.setContextMenu(
-      Menu.buildFromTemplate([
-        { label: 'Open DinePOS Server', click: show },
-        { label: 'Restart the server', click: () => void supervisor.restart() },
-        { type: 'separator' },
-        { label: 'Quit (stops the server)', click: () => void quit() },
-      ]),
-    );
-    tray.on('click', show);
-    // only the tray icon (after install, at Windows start, from the shortcut); --show opens the window too
-    if (opensWindowAtStart()) show();
-    else if (process.platform === 'win32') tray.displayBalloon({ title: 'DinePOS Server is running', content: 'It runs in the background. Click the DinePOS icon by the clock to open it.', noSound: true });
     await supervisor.start();
     addons.start();
     setInterval(() => void supervisor.poll(), 3000).unref();
     void supervisor.poll();
   })();
+
+  return { showStatus, quit, quitting: () => quitting };
 }

@@ -1,7 +1,7 @@
-// The outlet server under the DinePOS Server window (`DinePOS.exe --server`): starts it (the bundled node.exe +
-// server.mjs, exactly as the old console shortcut did), keeps its last log lines, restarts it if it stops by itself,
-// and reads its state from its own API on loopback (where this PC is the trusted master). Free of Electron so it can be
-// tested; server-mode.ts puts it in a window and the tray.
+// The outlet server run by DinePOS on the main computer (P2-17): starts it (the bundled node.exe + server.mjs, its own
+// process), keeps its last log lines, restarts it if it stops by itself, and reads its state from its own API on
+// loopback (where this PC is the trusted master). Free of Electron so it can be tested; server-host.ts puts it by the
+// clock, in Settings › Server and in the Server status window.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { networkInterfaces } from 'node:os';
 
@@ -249,7 +249,13 @@ export class ServerSupervisor {
   }
 }
 
-/** The DinePOS Server opens its window at start only with --show (tests, support); otherwise it sits in the tray. */
-export function opensWindowAtStart(argv: readonly string[] = process.argv): boolean {
-  return argv.includes('--show');
+/** Terminals, phones and kitchen screens heard from in the last 3 minutes (not this PC). */
+export function connectedDevices(s: Pick<ServerSnapshot, 'devices'>, now = Date.now()): number {
+  return s.devices.filter((d) => !d.master && !d.revokedAt && !!d.lastSeenAt && now - Date.parse(d.lastSeenAt) < 3 * 60_000).length;
+}
+
+/** The warning before Quit stops the server. */
+export function quitWarning(connected: number): string {
+  const who = connected === 1 ? '1 other device is connected right now. ' : connected > 1 ? `${connected} other devices are connected right now. ` : '';
+  return `${who}Other billing terminals, captain phones and kitchen screens stop working until DinePOS is opened again on this PC. Bills already saved are safe. To close only the window, use its close button: the server keeps running by the clock.`;
 }

@@ -15,16 +15,19 @@ await build({
   sourcemap: true,
   logLevel: 'warning',
 });
-// The DinePOS Server window's preload (a sandboxed preload must be CommonJS; only electron is required).
-await build({
-  absWorkingDir: root,
-  entryPoints: ['electron/server-preload.ts'],
-  outfile: 'dist-electron/server-preload.cjs',
-  bundle: true,
-  platform: 'node',
-  format: 'cjs',
-  target: 'node22',
-  external: ['electron'],
-  logLevel: 'warning',
-});
-console.warn('built dist-electron/main.js and server-preload.cjs');
+// The preloads of the DinePOS window and the Server status window (a sandboxed preload must be CommonJS; only electron
+// is required).
+for (const name of ['pos-preload', 'server-preload']) {
+  await build({
+    absWorkingDir: root,
+    entryPoints: [`electron/${name}.ts`],
+    outfile: `dist-electron/${name}.cjs`,
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    external: ['electron'],
+    logLevel: 'warning',
+  });
+}
+console.warn('built dist-electron/main.js, pos-preload.cjs and server-preload.cjs');

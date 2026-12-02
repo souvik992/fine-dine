@@ -1,9 +1,10 @@
 ; DinePOS installer additions (electron-builder NSIS `include`).
 ;
-; "Install as master" (docs/01): this PC runs the DinePOS outlet server, a standalone local process like the
-; order hub: the "DinePOS Server" shortcut opens it in its own window (bundled node.exe + server.mjs, production
-; settings, data in %ProgramData%\DinePOS). "Start with Windows" adds the shortcut to the all-users Startup folder,
-; so it starts when someone signs in. Billing terminals install the same package with "master" unticked.
+; "Install as master" (docs/01): this PC is the main computer. P2-17: DinePOS itself runs the outlet server there (the
+; bundled node.exe + server.mjs as its own process, production settings, data in %ProgramData%\DinePOS) and keeps it
+; running by the clock when its windows close; there is one DinePOS shortcut, no separate server shortcut. "Start with
+; Windows" puts DinePOS --tray in the all-users Startup folder, so the server starts when someone signs in. Billing
+; terminals install the same package with "master" unticked and find the main PC on the network.
 ;
 ; Unattended: DinePOS-Setup.exe /S /MASTER=1 /AUTOSTART=1 (or 0). An upgrade keeps the previous choices.
 ; Uninstalling stops a running server and removes shortcuts and the firewall rule but NEVER deletes
@@ -14,7 +15,9 @@
 !include FileFunc.nsh
 
 !define DINEPOS_SERVER_DIR "$INSTDIR\resources\server"
+; before P2-17 the server had its own shortcuts: removed on upgrade
 !define DINEPOS_SERVER_LNK "DinePOS Server.lnk"
+!define DINEPOS_STARTUP_LNK "DinePOS.lnk"
 !define DINEPOS_FIREWALL_RULE "DinePOS Server"
 !define DINEPOS_REG_KEY "Software\DinePOS"
 ; Stops the server started from this installation only (build/server/stop-server.ps1 matches its node.exe path).
@@ -71,17 +74,17 @@
     ${EndIf}
     ${NSD_CreateLabel} 0 0 100% 30u "One PC in the restaurant is the master. It keeps the bills database and every billing terminal, captain phone and kitchen screen connects to it."
     Pop $0
-    ${NSD_CreateCheckbox} 0 38u 100% 14u "Install as master: run the DinePOS Server on this PC"
+    ${NSD_CreateCheckbox} 0 38u 100% 14u "Install as master: this PC runs the DinePOS server"
     Pop $DinePosMasterCheckbox
     ${If} $DinePosMaster == "1"
       ${NSD_Check} $DinePosMasterCheckbox
     ${EndIf}
-    ${NSD_CreateCheckbox} 12u 56u -12u 14u "Start the DinePOS Server when Windows starts (someone signs in)"
+    ${NSD_CreateCheckbox} 12u 56u -12u 14u "Start the DinePOS server when Windows starts (someone signs in)"
     Pop $DinePosAutostartCheckbox
     ${If} $DinePosAutostart == "1"
       ${NSD_Check} $DinePosAutostartCheckbox
     ${EndIf}
-    ${NSD_CreateLabel} 0 78u 100% 48u "The server runs in its own window (keep it open while the restaurant works) and stores data in %ProgramData%\DinePOS. Port 7420 (TCP and UDP) is opened on private networks only. Untick 'master' on billing terminals; there, enter the master PC's address in DinePOS Settings."
+    ${NSD_CreateLabel} 0 78u 100% 48u "DinePOS runs the server itself and keeps it running by the clock when you close DinePOS. Data is stored in %ProgramData%\DinePOS. Port 7420 (TCP and UDP) is opened on private networks only. Untick 'master' on other billing terminals: DinePOS there finds this PC on the network."
     Pop $0
     nsDialogs::Show
   FunctionEnd
@@ -110,14 +113,15 @@
       ; The server runs as whoever is signed in: every local user may write the data folder (S-1-5-32-545 = Users).
       nsExec::ExecToLog 'icacls "$APPDATA\DinePOS" /grant *S-1-5-32-545:(OI)(CI)M /T /Q'
       Pop $0
-      ; The DinePOS Server (DinePOS.exe --server) runs node.exe + server.mjs from the tray: no window at start (after
-      ; install, at Windows start or from the shortcut); a click on the tray icon shows its status window.
-      CreateShortCut "$SMPROGRAMS\${DINEPOS_SERVER_LNK}" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "--server" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0 SW_SHOWNORMAL "" "Run the DinePOS outlet server"
-      CreateShortCut "$DESKTOP\${DINEPOS_SERVER_LNK}" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "--server" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0 SW_SHOWNORMAL "" "Run the DinePOS outlet server"
+      ; P2-17: one DinePOS shortcut (electron-builder's). The old separate server shortcuts go.
+      Delete "$SMPROGRAMS\${DINEPOS_SERVER_LNK}"
+      Delete "$DESKTOP\${DINEPOS_SERVER_LNK}"
+      Delete "$SMSTARTUP\${DINEPOS_SERVER_LNK}"
+      ; At Windows start: DinePOS --tray runs the server by the clock, no window (opening DinePOS shows one).
       ${If} $DinePosAutostart == "1"
-        CreateShortCut "$SMSTARTUP\${DINEPOS_SERVER_LNK}" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "--server --minimized" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0 SW_SHOWMINIMIZED "" "Run the DinePOS outlet server"
+        CreateShortCut "$SMSTARTUP\${DINEPOS_STARTUP_LNK}" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "--tray" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0 SW_SHOWMINIMIZED "" "DinePOS: run the outlet server"
       ${Else}
-        Delete "$SMSTARTUP\${DINEPOS_SERVER_LNK}"
+        Delete "$SMSTARTUP\${DINEPOS_STARTUP_LNK}"
       ${EndIf}
       nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="${DINEPOS_FIREWALL_RULE}"'
       Pop $0
@@ -128,12 +132,13 @@
       Pop $0
       WriteRegStr HKLM "${DINEPOS_REG_KEY}" "Master" "1"
       WriteRegStr HKLM "${DINEPOS_REG_KEY}" "Autostart" "$DinePosAutostart"
-      ; Start it now as the signed-in user (not as the elevated installer), so the desktop app finds it at once.
-      ${StdUtils.ExecShellAsUser} $0 "$SMPROGRAMS\${DINEPOS_SERVER_LNK}" "open" ""
+      ; Start the server now as the signed-in user (not as the elevated installer), so terminals find it at once.
+      ${StdUtils.ExecShellAsUser} $0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "open" "--tray"
     ${Else}
       Delete "$SMPROGRAMS\${DINEPOS_SERVER_LNK}"
       Delete "$DESKTOP\${DINEPOS_SERVER_LNK}"
       Delete "$SMSTARTUP\${DINEPOS_SERVER_LNK}"
+      Delete "$SMSTARTUP\${DINEPOS_STARTUP_LNK}"
       WriteRegStr HKLM "${DINEPOS_REG_KEY}" "Master" "0"
     ${EndIf}
   !macroend
@@ -148,6 +153,7 @@
     Delete "$SMPROGRAMS\${DINEPOS_SERVER_LNK}"
     Delete "$DESKTOP\${DINEPOS_SERVER_LNK}"
     Delete "$SMSTARTUP\${DINEPOS_SERVER_LNK}"
+    Delete "$SMSTARTUP\${DINEPOS_STARTUP_LNK}"
     nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="${DINEPOS_FIREWALL_RULE}"'
     Pop $0
   ${EndIf}

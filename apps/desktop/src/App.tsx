@@ -4,6 +4,8 @@ import { RefreshCw, Settings } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ApiError } from './api/client.js';
 import { useApp } from './app-context.js';
+import { useMainComputer } from './desktop-bridge.js';
+import { FindServers } from './settings/FindServers.js';
 import { LockScreen } from './auth/LockScreen.js';
 import { useIdleLockSetting, useIdleTimer } from './auth/idle-lock.js';
 import { LoginScreen } from './auth/LoginScreen.js';
@@ -31,7 +33,8 @@ const HIDDEN_HEADER_ADDONS = new Set(['tableqr']);
 type Screen = { kind: 'floor' } | { kind: 'settings'; section?: string } | { kind: 'stock' } | { kind: 'reports' } | { kind: 'bookings' } | { kind: 'online' } | { kind: 'order'; orderId: string } | { kind: 'addon'; id: string };
 
 export function App() {
-  const { api, session, needsPairing, can, lock } = useApp();
+  const { api, session, needsPairing, can, lock, serverUrl, setServerUrl } = useApp();
+  const mainComputer = useMainComputer();
   const [screen, setScreen] = useState<Screen>({ kind: 'floor' });
   const toFloor = () => setScreen({ kind: 'floor' });
   // P5-01: add-on screens (loaded after sign-in, signature checked by this terminal)
@@ -76,6 +79,14 @@ export function App() {
                 <Settings className="h-4 w-4" /> Server settings
               </button>
             </div>
+            {/* P2-17: a new terminal (or the main PC got a new address): offer the servers on the network */}
+            {mainComputer ? (
+              <p className="mt-4 text-sm text-muted-foreground">This PC is the main computer: the server here may still be starting. Its status is under the DinePOS icon by the clock (Server status).</p>
+            ) : (
+              <div className="mt-5 border-t border-border pt-4">
+                <FindServers auto compact current={serverUrl} onPick={setServerUrl} />
+              </div>
+            )}
           </div>
         </div>
       );

@@ -1,4 +1,5 @@
-// The DinePOS Server window's only bridge to the main process (it stays sandboxed): status and the server buttons.
+// The Server status window's only bridge to the main process (it stays sandboxed): status and the server buttons.
+// Handlers: electron/server-host.ts (they answer DinePOS's own pages only).
 import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('dineposServer', {
