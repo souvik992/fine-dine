@@ -1,5 +1,5 @@
 import { formatINR, type TenderMode } from '@dinepos/shared';
-import { Banknote, CircleEllipsis, CreditCard, Gift, NotebookPen, Plus, Smartphone, Trash2, type LucideIcon } from 'lucide-react';
+import { Banknote, CircleAlert, CircleCheck, CircleEllipsis, CreditCard, Gift, HandCoins, NotebookPen, Plus, Smartphone, Trash2, type LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { Modal } from '../components/Modal.js';
@@ -179,23 +179,37 @@ export function SettleDialog({
           <Plus className="h-4 w-4" /> Split payment
         </button>
 
-        <div className="mt-4 space-y-1 rounded-lg bg-secondary p-3 text-sm">
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Received</span>
-            <span className="tabular-nums">{formatINR(paid)}</span>
+        {/* Payment summary: what came in, big, and a coloured strip for what happens next */}
+        <div className={`mt-4 overflow-hidden rounded-2xl border-2 shadow-sm ${remaining > 0 ? 'border-danger/30' : 'border-ok/40'}`}>
+          <div className="flex items-end justify-between gap-4 bg-card px-5 py-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Received</p>
+              <p className="text-3xl font-extrabold tabular-nums leading-tight">{formatINR(paid)}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bill</p>
+              <p className="text-lg font-semibold tabular-nums text-muted-foreground">{formatINR(totalPaise)}</p>
+            </div>
           </div>
           {remaining > 0 ? (
-            <div className="flex justify-between font-bold text-danger">
-              <span>Still to pay</span>
-              <span className="tabular-nums">{formatINR(remaining)}</span>
+            <div className="flex items-center justify-between bg-danger/10 px-5 py-3 text-danger">
+              <span className="flex items-center gap-2 font-semibold">
+                <CircleAlert className="h-5 w-5" /> Still to pay
+              </span>
+              <span className="text-2xl font-extrabold tabular-nums">{formatINR(remaining)}</span>
             </div>
-          ) : null}
-          {change > 0 ? (
-            <div className="flex justify-between text-lg font-bold" data-testid="settle-change">
-              <span>Change to return</span>
-              <span className="tabular-nums">{formatINR(change)}</span>
+          ) : change > 0 ? (
+            <div className="flex items-center justify-between bg-[var(--ready)] px-5 py-3 text-[var(--ready-ink)]" data-testid="settle-change">
+              <span className="flex items-center gap-2 font-semibold">
+                <HandCoins className="h-5 w-5" /> Change to return
+              </span>
+              <span className="text-2xl font-extrabold tabular-nums">{formatINR(change)}</span>
             </div>
-          ) : null}
+          ) : (
+            <div className="flex items-center gap-2 bg-[var(--ready)] px-5 py-3 font-semibold text-[var(--ready-ink)]">
+              <CircleCheck className="h-5 w-5" /> Fully paid
+            </div>
+          )}
         </div>
         {invalid ? <p className="mt-2 text-sm font-semibold text-danger">Amounts are in rupees, e.g. 500 or 499.50.</p> : null}
         {nonCash > totalPaise ? <p className="mt-2 text-sm font-semibold text-danger">Only cash can be more than the bill.</p> : null}
