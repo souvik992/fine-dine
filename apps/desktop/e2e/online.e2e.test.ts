@@ -115,6 +115,9 @@ describe.skipIf(!hubThere)('online orders through the real order hub', () => {
     await page.keyboard.press('Enter');
     await page.waitForSelector('[data-table="T1"]', { timeout: 15_000 });
     await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: /^Outlet & bills/ }).click();
+    const version = await app.evaluate(({ app }) => app.getVersion());
+    await page.getByLabel(`DinePOS version ${version}`).waitFor({ timeout: 10_000 });
     await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: /^Online orders/ }).click();
     await page.getByLabel('Connection link').fill(store.connectUrl);
     await page.getByRole('button', { name: 'Connect' }).click();

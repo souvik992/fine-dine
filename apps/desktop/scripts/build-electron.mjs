@@ -3,6 +3,8 @@ import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+const update = process.env.DINEPOS_UPDATE_ORIGIN ? new URL(process.env.DINEPOS_UPDATE_ORIGIN) : null;
+if (update && (update.protocol !== 'https:' || update.username || update.password)) throw new Error('The desktop update origin must use HTTPS.');
 await build({
   absWorkingDir: root,
   entryPoints: ['electron/main.ts'],
@@ -11,6 +13,7 @@ await build({
   platform: 'node',
   format: 'esm',
   target: 'node22',
+  ...(update ? { define: { __DINEPOS_UPDATE_ORIGIN__: JSON.stringify(update.origin) } } : {}),
   external: ['electron'],
   sourcemap: true,
   logLevel: 'warning',

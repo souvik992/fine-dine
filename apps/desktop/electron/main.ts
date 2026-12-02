@@ -13,6 +13,7 @@ import { discoverServers } from './discovery.js';
 import { isMainComputer, startMode } from './main-computer.js';
 import { IS_MAC, macMenus, macServerMenu } from './mac.js';
 import { startServerHost, type ServerHost } from './server-host.js';
+import { DesktopUpdate, launchWindowsUpdate } from './desktop-update.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const RENDERER_DIR = path.join(here, '..', 'dist-renderer');
@@ -49,6 +50,8 @@ function runsServer(): boolean {
 }
 
 let host: ServerHost | null = null;
+let updater: DesktopUpdate | undefined;
+let installingUpdate = false;
 
 function startUrl(): string {
   const base = DEV_URL ?? START_URL;
@@ -82,6 +85,7 @@ function createWindow(): BrowserWindow {
     },
   });
   posWindows.add(win);
+  updater?.addWindow(win);
   win.on('closed', () => posWindows.delete(win));
   win.once('ready-to-show', () => win.show());
   void win.loadURL(startUrl());
@@ -183,7 +187,14 @@ void app.whenReady().then(() => {
   protocol.handle(SCHEME, serveApp);
   ipcMain.handle('desktop:info', (e) => {
     if (!trusted(e)) throw new Error('not a DinePOS page');
-    return { mainComputer: host !== null };
+    return { mainComputer: host !== null, version: app.getVersion() };
+  });
+  ipcMain.handle('desktop:update-session', (e, signedIn: unknown) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!trusted(e) || e.senderFrame !== e.sender.mainFrame || !win || !posWindows.has(win) || typeof signedIn !== 'boolean') {
+      throw new Error('not a DinePOS terminal');
+    }
+    updater?.session(win, signedIn);
   });
   // P2-17: "Find the main PC" (Settings › This terminal, the cannot-reach screen) and following it to a new address
   ipcMain.handle('desktop:find-servers', (e) => {
@@ -191,6 +202,29 @@ void app.whenReady().then(() => {
     return discoverServers();
   });
   if (runsServer()) startHost();
+  if (app.isPackaged && process.platform === 'win32' && process.arch === 'x64') {
+    updater = new DesktopUpdate({
+      mainComputer: () => host !== null,
+      install: async (file, stillSignedOut) => {
+        if (!stillSignedOut()) return false;
+        const resume = await host?.pauseForUpdate();
+        try {
+          if (!stillSignedOut()) {
+            await resume?.();
+            return false;
+          }
+          await launchWindowsUpdate(file);
+        } catch (e) {
+          await resume?.();
+          throw e;
+        }
+        installingUpdate = true;
+        app.quit();
+        return true;
+      },
+    });
+    void updater.start().catch((e: unknown) => console.warn('DinePOS updater could not start:', e));
+  }
   buildMenu();
   if (START.status && host) host.showStatus();
   if (START.window) createWindow();
@@ -201,7 +235,7 @@ void app.whenReady().then(() => {
 
 // The main computer: Quit (menu, ⌘Q, the tray) asks first and stops the server; a terminal just quits.
 app.on('before-quit', (e) => {
-  if (host && !host.quitting()) {
+  if (host && !host.quitting() && !installingUpdate) {
     e.preventDefault();
     void host.quit();
   }

@@ -2,6 +2,7 @@ import { BILL_NUMBER_STYLE_LABEL, BILL_NUMBER_STYLES, billNumberProblem, DEFAULT
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useApp } from '../app-context.js';
+import { useDesktopInfo } from '../desktop-bridge.js';
 import { bpToPercentText, percentToBp } from '../billing/money-input.js';
 import { ErrorText, Field, SectionHeader, useCatalog, useSave } from './common.js';
 
@@ -48,6 +49,7 @@ function toForm(c: OutletConfig): Form {
 /** Outlet & bills: what is printed on every bill, and how bills are numbered and rounded (docs/08). */
 export function OutletSettings() {
   const { api } = useApp();
+  const desktop = useDesktopInfo();
   const config = useQuery({ queryKey: ['config'], queryFn: () => api.get<OutletConfig>('/v1/config') });
   const catalog = useCatalog();
   const { save, busy, error, setError } = useSave();
@@ -121,7 +123,9 @@ export function OutletSettings() {
         void submit();
       }}
     >
-      <SectionHeader title="Outlet & bills" subtitle="Printed on every bill. Ask your CA to check the GST details." />
+      <SectionHeader title="Outlet & bills" subtitle="Printed on every bill. Ask your CA to check the GST details."
+        action={desktop?.version ? <span className="self-start pt-1 text-xs tabular-nums text-muted-foreground" aria-label={`DinePOS version ${desktop.version}`}>v{desktop.version}</span> : null}
+      />
       <fieldset className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-card p-5">
         <legend className="px-1 text-sm font-bold">Outlet</legend>
         <Field label="Restaurant name">

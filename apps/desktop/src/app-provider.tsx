@@ -134,6 +134,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // A stored session is checked with the server at start (and its rights refreshed): a session from an
   // earlier run, another server or a deactivated person must not look signed in.
   const sessionToken = session?.token ?? null;
+  const signedIn = Boolean(sessionToken);
+  useEffect(() => {
+    const updateSession = desktopBridge()?.updateSession;
+    if (!updateSession) return;
+    const report = () => void updateSession(signedIn).catch(() => undefined);
+    report();
+    window.addEventListener('online', report);
+    return () => window.removeEventListener('online', report);
+  }, [signedIn]);
+
   useEffect(() => {
     if (!sessionToken) return;
     let cancelled = false;
