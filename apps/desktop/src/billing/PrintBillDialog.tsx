@@ -389,7 +389,7 @@ export function PrintBillDialog({
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
             <UserRound className="h-4 w-4 text-muted-foreground" />
             Guest details
-            <span className="font-normal text-muted-foreground">(optional, for a GST bill)</span>
+            <span className="font-normal text-muted-foreground">(optional)</span>
             <ChevronDown className="ml-auto h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
           </summary>
           <div className="mt-3 grid grid-cols-2 gap-2">

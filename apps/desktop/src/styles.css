@@ -136,3 +136,16 @@
 
   .dot { @apply inline-block h-2.5 w-2.5 rounded-full; }
 }
+
+/* Number and amount boxes: value and cursor sit in the middle, digits line up, no spinner arrows.
+   Unlayered on purpose so it wins over per-box text-left/text-right utilities. */
+input[type="number"], input[inputmode="numeric"], input[inputmode="decimal"] {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"]::placeholder, input[inputmode="numeric"]::placeholder, input[inputmode="decimal"]::placeholder { text-align: center; }
+/* A black text cursor in every box. */
+input, textarea, [contenteditable="true"] { caret-color: #000; }
