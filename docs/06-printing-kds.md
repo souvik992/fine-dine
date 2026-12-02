@@ -92,6 +92,11 @@ GST lines, and an "Items n / Qty m" line. Never optional: outlet name, address, 
 number, date/time, every tax line, round-off, total, a guest GSTIN, priced add-ons. Defaults print the standard
 bill byte for byte.
 
+Bill and KOT templates (added 2026-12-02, as quickPOS): an outlet may upload a `.tiffinreceipt` bill template and a
+`.tiffinkot` KOT template (`bill.design`, `kot.design`); without a KOT template the standard KOT has its own
+choices (`kot.display`: dish size, a top line, which details show). Every bill and KOT print path renders through
+`renderOutletBill` / `renderOutletKot`. Rules, blocks and placeholders: `docs/print-designs.md`.
+
 Bills on WhatsApp (through PosiNext Cloud, `apps/server/src/cloud/whatsapp-bill.ts`; off by default):
 - "WhatsApp bill QR" (`display.whatsappQr`): while the outlet is linked with the cloud (Settings › Online orders),
   PrintBill puts `whatsappQr.url` = `<cloud>/wa/bill/<code>` on the document and the bill prints "Get this bill on

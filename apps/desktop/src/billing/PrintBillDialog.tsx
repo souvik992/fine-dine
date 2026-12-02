@@ -41,7 +41,7 @@ export function PrintBillDialog({
   onClose: () => void;
 }) {
   const { api } = useApp();
-  // Discount, or a coupon code (Settings › Coupons / Offers, as quickPOS): a coupon is the bill discount
+  // Discount, or a coupon code (Settings › Coupons, as quickPOS): a coupon is the bill discount
   const [mode, setMode] = useState<"discount" | "coupon">("discount");
   const [code, setCode] = useState("");
   const [coupon, setCoupon] = useState<{

@@ -1,0 +1,50 @@
+{
+  "format": "tiffin-receipt",
+  "version": 1,
+  "name": "Fine dine with table and captain",
+  "description": "Logo, a big table number, captain and covers, rate and GST on each dish, service charge and a GST summary. Best on 80 mm paper.",
+  "money": { "symbol": "Rs" },
+  "blocks": [
+    { "type": "logo" },
+    { "type": "text", "text": "{{outlet.name}}", "align": "center", "bold": true, "size": "tall" },
+    { "type": "text", "text": "{{outlet.header}}", "align": "center" },
+    { "type": "text", "text": "{{outlet.address}}", "align": "center" },
+    { "type": "text", "text": "Ph {{outlet.phone}}", "align": "center" },
+    { "type": "text", "text": "GSTIN {{outlet.gstin}}", "align": "center" },
+    { "type": "text", "text": "FSSAI {{outlet.fssai}}", "align": "center" },
+    { "type": "rule", "char": "=" },
+    { "type": "doc-title" },
+    { "type": "text", "text": "TABLE {{table.label}}", "align": "center", "bold": true, "size": "big", "if": "table.label" },
+    { "type": "text", "text": "{{order.type}} {{order.ref}}", "align": "center", "bold": true, "if": "order.ref" },
+    { "type": "rule", "char": "=" },
+    { "type": "info-table", "columns": [
+      { "label": "Bill No", "value": "{{invoice.no}}" },
+      { "label": "Date", "value": "{{invoice.date-only}}" },
+      { "label": "Time", "value": "{{invoice.time}}" }
+    ] },
+    { "type": "field", "label": "Area", "value": "{{table.area}}" },
+    { "type": "field", "label": "Covers", "value": "{{order.covers}}" },
+    { "type": "field", "label": "Captain", "value": "{{captain.name}}" },
+    { "type": "field", "label": "Guest", "value": "{{customer.name}}" },
+    { "type": "field", "label": "Guest GSTIN", "value": "{{invoice.buyer-gstin}}" },
+    { "type": "rule" },
+    { "type": "items", "columns": [
+      { "field": "name", "label": "Item", "width": "*" },
+      { "field": "qty", "label": "Qty" },
+      { "field": "rate", "label": "Rate" },
+      { "field": "gst", "label": "GST" },
+      { "field": "amount", "label": "Amount" }
+    ] },
+    { "type": "rule" },
+    { "type": "totals", "rows": ["subtotal", "discount", "service-charge", "gst", "roundoff"] },
+    { "type": "rule", "char": "=" },
+    { "type": "grand-total", "label": "AMOUNT PAYABLE" },
+    { "type": "rule", "char": "=" },
+    { "type": "text", "text": "GST summary", "bold": true },
+    { "type": "tax-table" },
+    { "type": "blank" },
+    { "type": "qr", "data": "upi", "size": 5 },
+    { "type": "footer", "bold": true },
+    { "type": "text", "text": "Served by {{cashier.name}}", "align": "center" }
+  ]
+}

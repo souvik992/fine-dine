@@ -102,6 +102,12 @@ Each task lists **Read first**, **Build**, and **Accept** (acceptance criteria �
   a UDP probe gets id, outlet name, computer name and port, anything else is ignored, a taken port does not stop the
   server; DinePOS Kitchen follows only its own server id to a new address and keeps its pairing and station (another
   outlet starts fresh); setup page lists servers found on the network; banner and Settings show the `.local` address.
+- [x] **P2-16 Bill and KOT templates** (added 2026-12-02 at the product owner's request, as quickPOS;
+  `print-designs.md`) — Accept: quickPOS `.tiffinreceipt` and `.tiffinkot` files load unchanged; a bill template
+  without the GST essentials, or a KOT template without one items block, is refused with every problem listed;
+  bills, reprints, splits, voids, samples and KOTs print with the saved template and always keep their safety marks;
+  a template that stops reading prints the standard layout; standard KOT choices (dish size, top line, what shows)
+  default to the old ticket byte for byte; live previews at 80/58 mm show unsaved templates and choices.
 
 ## Phase 3 — Captain app
 

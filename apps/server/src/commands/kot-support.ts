@@ -1,13 +1,14 @@
 // Issuing and reprinting kitchen tickets (docs/06 "KOT"). Every ticket is stored as printed (kot_document) so a
 // reprint matches the original; tickets go to every printer of the station and to the KDS stream.
 import { onlineNote, onlineRef } from '../online/online-support.js';
-import { renderKot, type KotKind, type KotTicket, type KotTicketLine, type PaperWidth } from '@dinepos/printing';
+import { type KotKind, type KotTicket, type KotTicketLine, type PaperWidth } from '@dinepos/printing';
 import { isoInZone, newId } from '@dinepos/shared';
 import type { OrderRow } from '../core/command-handler.js';
 import type { CommandContext } from '../core/context.js';
 import { PosError } from '../core/errors.js';
 import { getConfig } from '../core/outlet-config.js';
 import { nextCounter } from './order-support.js';
+import { renderOutletKot } from './print-designs.js';
 
 type TicketHeader = Omit<KotTicket, 'kotNo' | 'kind' | 'stationName' | 'lines'>;
 
@@ -45,8 +46,9 @@ function printTicket(ctx: CommandContext, stationId: string, kotId: string, tick
     id: string;
     width_mm: number;
   }>;
+  const cfg = getConfig(ctx.db);
   for (const printer of printers) {
-    const { bytes, preview } = renderKot(ticket, { paper: (printer.width_mm === 58 ? 58 : 80) satisfies PaperWidth });
+    const { bytes, preview } = renderOutletKot(cfg, ticket, (printer.width_mm === 58 ? 58 : 80) satisfies PaperWidth);
     ctx.print({ printerId: printer.id, docKind: 'kot', refId: kotId, bytes, previewText: preview });
   }
 }

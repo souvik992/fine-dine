@@ -1,9 +1,9 @@
-import { renderBill, type BillDocument } from '@dinepos/printing';
+import { type BillDocument } from '@dinepos/printing';
 import { newId, voidBillSchema } from '@dinepos/shared';
 import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { getConfig } from '../core/outlet-config.js';
-import { billLogoBits } from './bill-design.js';
+import { renderOutletBill } from './print-designs.js';
 import { billPrinter, printedDateTime } from './billing-support.js';
 import { emitTableState } from './order-support.js';
 
@@ -53,7 +53,7 @@ export const voidBill = defineCommand({
     const when = printedDateTime(ctx.now, ctx.timeZone);
     if (stored && printer) {
       const doc = { ...(JSON.parse(stored.doc_json) as BillDocument), voided: { reason: p.reason, at: `${when.date} ${when.time}` } };
-      const { bytes, preview } = renderBill(doc, { paper: printer.paper, logo: billLogoBits(cfg) });
+      const { bytes, preview } = renderOutletBill(cfg, doc, printer.paper);
       ctx.print({ printerId: printer.id, docKind: 'bill', refId: bill.id, bytes, previewText: preview });
     }
     ctx.audit({

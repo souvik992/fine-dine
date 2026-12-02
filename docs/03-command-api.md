@@ -138,8 +138,11 @@ All writes: `POST /v1/commands`. All reads: `GET /v1/...`. Base URL `http://<mas
 - `SetConfig` `{ values: { "<key>": value } }`, keys: `outlet.name`, `outlet.addressLines`, `outlet.gstin`,
   `outlet.fssai`, `outlet.phone`, `bill.prefix`, `bill.footerLines`, `bill.roundOffStep`, `bill.roundOffTie`,
   `bill.serviceChargeBp`, `bill.upiVpa`, `bill.upiPayeeName`, `bill.printerId`, `bill.display`, `bill.logo`,
-  `kot.default_station_id`. Only changed keys are written and audited; result `{ changed }`; emits `config.changed`
-  on `system`. `bill.display` and `bill.logo` are described in `packages/shared/src/bill-display.ts` (P2-12).
+  `bill.design`, `kot.display`, `kot.design`, `kot.default_station_id`. Only changed keys are written and audited;
+  result `{ changed }`; emits `config.changed` on `system`. `bill.display` and `bill.logo` are described in
+  `packages/shared/src/bill-display.ts` (P2-12). `bill.design` / `kot.design` are uploaded templates (quickPOS
+  `.tiffinreceipt` / `.tiffinkot` files), checked on the server before saving (VALIDATION with `details.errors`, a
+  list of plain sentences); `kot.display` are the standard KOT's choices. See `docs/print-designs.md`.
 
 ### SplitBill payloads
 ```json

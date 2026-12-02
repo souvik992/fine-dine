@@ -1,9 +1,9 @@
-import { renderBill, type BillDocument } from '@dinepos/printing';
+import { type BillDocument } from '@dinepos/printing';
 import { reprintBillSchema } from '@dinepos/shared';
 import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { getConfig } from '../core/outlet-config.js';
-import { billLogoBits } from './bill-design.js';
+import { renderOutletBill } from './print-designs.js';
 import { billPrinter } from './billing-support.js';
 
 /**
@@ -30,7 +30,7 @@ export const reprintBill = defineCommand({
     const cfg = getConfig(db);
     const printer = billPrinter(db, cfg);
     if (!printer) throw new PosError('INVALID_STATE', 'No bill printer is set up. Add one in Settings › Printers.');
-    const { bytes, preview } = renderBill({ ...(JSON.parse(doc.doc_json) as BillDocument), duplicate: true }, { paper: printer.paper, logo: billLogoBits(cfg) });
+    const { bytes, preview } = renderOutletBill(cfg, { ...(JSON.parse(doc.doc_json) as BillDocument), duplicate: true }, printer.paper);
     ctx.print({ printerId: printer.id, docKind: 'bill', refId: bill.id, bytes, previewText: preview });
     const reprint = (db.prepare("SELECT count(*) FROM audit_event WHERE entity_id = ? AND action = 'bill.reprint'").pluck().get(bill.id) as number) + 1;
     ctx.audit({ entity: 'bill', entityId: bill.id, action: 'bill.reprint', after: { billNo: doc.bill_no_text, reprint }, leakage: true });

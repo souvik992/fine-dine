@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { CASHIER_ROLE_ID, MANAGER_ROLE_ID, newId, OWNER_ROLE_ID, RIGHTS } from '@dinepos/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -373,6 +374,28 @@ describe('bill design (Settings › Bill design)', () => {
     expect((await preview(owner, { widthMm: 80, config: { 'bill.display': { hideGstin: true } } })).statusCode).toBe(400);
     expect(db.prepare("SELECT count(*) FROM config WHERE key LIKE 'bill.display%' OR key = 'bill.logo'").pluck().get()).toBe(0);
     expect(db.prepare('SELECT count(*) FROM bill').pluck().get()).toBe(0);
+  });
+
+  it('previews an unsaved bill or KOT design file, or lists why it cannot be used; admin only', async () => {
+    const owner = await seeded();
+    const cashier = (await login(ids.cashier, '1111')).body.token;
+    const designFile = (name: string) => readFileSync(new URL(`../../../../docs/print-designs/${name}`, import.meta.url), 'utf8');
+    const design = (fileName: string, text = designFile(fileName)) => ({ name: 'x', description: null, fileName, text, uploadedAt: '' });
+    const post = (url: string, token: string, payload: Record<string, unknown>) => app.inject({ method: 'POST', url, headers: { 'x-user-session': token }, payload });
+
+    const bill = await post('/v1/bill-preview', owner, { widthMm: 80, config: { 'bill.design': design('fine-dine.tiffinreceipt') } });
+    expect(bill.json<{ preview: string }>().preview).toContain('AMOUNT PAYABLE');
+    const bad = await post('/v1/bill-preview', owner, { widthMm: 80, config: { 'bill.design': design('bad.tiffinreceipt', '{"format":"tiffin-receipt","version":1,"name":"x","blocks":[{"type":"logo"}]}') } });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.body).toContain('A GST bill must show');
+
+    expect((await post('/v1/kot-preview', cashier, { widthMm: 80 })).statusCode).toBe(403);
+    const standard = (await post('/v1/kot-preview', owner, { widthMm: 80, config: { 'kot.display': { headerLine: 'Kitchen copy' } } })).json<{ preview: string }>().preview;
+    expect(standard).toContain('Kitchen copy');
+    expect(standard).toContain('KOT 0043');
+    const designed = (await post('/v1/kot-preview', owner, { widthMm: 58, config: { 'kot.design': design('fine-dine-station.tiffinkot') } })).json<{ preview: string }>().preview;
+    expect(designed).toContain('TABLE T7');
+    expect(db.prepare("SELECT count(*) FROM config WHERE key LIKE '%.design' OR key = 'kot.display'").pluck().get()).toBe(0);
   });
 
   it('PrintSampleBill prints the saved design on the chosen printer without taking a bill number', async () => {

@@ -29,7 +29,7 @@ export function MenuSettings() {
   return (
     <div className="max-w-5xl">
       <SectionHeader title="Menu" subtitle="Changes reach every terminal at once. Prices on orders already taken do not change." />
-      <div className="mb-4 flex flex-wrap gap-1" role="tablist" aria-label="Menu parts">
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Menu parts">
         {(
           [
             ['items', `Items (${catalog.data.items.length})`],
@@ -38,7 +38,7 @@ export function MenuSettings() {
             ...(can('stock.manage') ? [['recipes', 'Recipe mapping'] as const] : []),
             ['kitchen', 'Kitchen mapping'],
             ['import', 'Bulk upload'],
-            ['photos', `Bulk photos (${catalog.data.items.filter((i) => i.image).length} with photo)`],
+            ['photos', 'Bulk photos'],
           ] as const
         ).map(([k, label]) => (
           <button key={k} role="tab" className="tab" aria-selected={tab === k} onClick={() => setTab(k)}>

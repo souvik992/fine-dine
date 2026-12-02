@@ -25,7 +25,7 @@ const STATUS: Record<CouponStatus, [string, string]> = {
   used_up: ["Used up", "bg-danger/15 text-danger"],
 };
 
-/** Settings › Coupons / Offers (as quickPOS): codes the cashier types in the bill dialog. Owner / admin only. */
+/** Settings › Coupons (as quickPOS): codes the cashier types in the bill dialog. Owner / admin only. */
 export function CouponSettings() {
   const { api } = useApp();
   const list = useQuery({
@@ -38,7 +38,7 @@ export function CouponSettings() {
   return (
     <>
       <SectionHeader
-        title="Coupons / Offers"
+        title="Coupons"
         subtitle="Codes customers can use. In the Print bill box (Bill on the order screen), choose Coupon code and type the code. A coupon needs no manager PIN: you approve it here."
         action={
           <button className="btn btn-primary" onClick={() => setEditing("new")}>

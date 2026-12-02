@@ -1,4 +1,4 @@
-import { renderBill, type BillDocLine, type BillDocument } from '@dinepos/printing';
+import { type BillDocLine, type BillDocument } from '@dinepos/printing';
 import {
   calculateBill,
   equalWeights,
@@ -14,7 +14,8 @@ import {
 import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { getConfig } from '../core/outlet-config.js';
-import { billLogoBits, billOutlet } from './bill-design.js';
+import { billOutlet } from './bill-design.js';
+import { renderOutletBill } from './print-designs.js';
 import { billableItems, billPrinter, orderPlace, printedDateTime, toBillLines, userName } from './billing-support.js';
 import { emitTableState, nextCounter } from './order-support.js';
 
@@ -102,7 +103,6 @@ export const splitBill = defineCommand({
     // Numbers: reuse the printed bills in order, take new numbers for extra parts, void the ones left over.
     const when = printedDateTime(ctx.now, ctx.timeZone);
     const printer = billPrinter(db, cfg);
-    const logo = billLogoBits(cfg);
     const out: Array<{ billId: string; billNo: string; totalPaise: number }> = [];
     const insertDoc = db.prepare('INSERT INTO bill_document (bill_id, revision, bill_no_text, doc_json, created_at, command_id) VALUES (?, ?, ?, ?, ?, ?)');
     parts.forEach((b, k) => {
@@ -140,11 +140,12 @@ export const splitBill = defineCommand({
         const label = labels[i]![k]!;
         lines.push(
           label
-            ? { name: it.name, qty: it.qty, qtyText: label, unitPricePaise: whole.lines[i]!.amount, amountPaise: share.amount }
+            ? { name: it.name, qty: it.qty, qtyText: label, unitPricePaise: whole.lines[i]!.amount, amountPaise: share.amount, taxRateBp: it.taxRateBp }
             : {
                 name: it.name,
                 qty: it.qty,
                 unitPricePaise: it.unitPricePaise,
+                taxRateBp: it.taxRateBp,
                 amountPaise: it.unitPricePaise * it.qty,
                 addons: it.addons.map((a) => ({ name: a.name, qty: a.qty, amountPaise: a.pricePaise * a.qty })),
                 ...(it.includes ? { includes: it.includes } : {}),
@@ -166,7 +167,7 @@ export const splitBill = defineCommand({
       };
       insertDoc.run(billId, revision, billNoText, JSON.stringify(doc), ctx.nowIso, ctx.commandId);
       if (printer) {
-        const { bytes, preview } = renderBill(doc, { paper: printer.paper, logo });
+        const { bytes, preview } = renderOutletBill(cfg, doc, printer.paper);
         ctx.print({ printerId: printer.id, docKind: 'bill', refId: billId, bytes, previewText: preview });
       }
       out.push({ billId, billNo: billNoText, totalPaise: b.total });

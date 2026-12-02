@@ -44,7 +44,7 @@
 
 @theme inline {
   --font-sans: "Manrope", system-ui, "Segoe UI", sans-serif;
-  --font-display: "Fraunces", Georgia, serif;
+  --font-display: "Manrope", system-ui, "Segoe UI", sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -95,16 +95,22 @@
   }
   .settings-page fieldset.rounded-xl > legend + * { clear: both; }
   .settings-page input.input, .settings-page select.input { @apply h-11; }
-  .settings-page .input { @apply rounded-xl bg-background px-3.5 transition-shadow hover:border-ring/40 focus:border-ring focus:bg-card focus:ring-4 focus:ring-ring/15; }
-  .settings-page .field-label { @apply text-[13px] font-medium text-foreground/80; }
+  /* white boxes with a crisp edge and a faint inner shade, so they read as "type here" on the white card */
+  .settings-page .input {
+    @apply rounded-[10px] border-foreground/15 bg-card px-3.5 text-[15px] font-medium text-foreground transition-[border-color,box-shadow] duration-150
+      shadow-[inset_0_1px_2px_oklch(0%_0_0/.05)] placeholder:font-normal placeholder:text-muted-foreground/60
+      hover:border-foreground/30 focus:border-ring focus:shadow-none focus:ring-4 focus:ring-ring/12;
+  }
+  .settings-page textarea.input { @apply resize-none py-2.5 leading-relaxed; }
+  .settings-page .field-label { @apply text-[13px] font-semibold tracking-tight text-foreground/75; }
   /* a segmented switch (floor areas, floor view): one rounded track, the chosen item a raised white pill */
   .seg { @apply inline-flex shrink-0 items-center gap-0.5 rounded-full bg-secondary p-1; }
   .seg-item { @apply h-8 rounded-full px-4 text-sm font-semibold text-muted-foreground transition-all hover:text-foreground; }
   .seg-item[aria-selected="true"], .seg-item[aria-checked="true"] { @apply bg-card text-primary shadow-sm; }
   /* the floor's tools (Reservation, Online orders, Bills, Cash, …): separate bordered buttons in a row */
   .floor-tools { @apply flex flex-wrap items-center gap-2; }
-  .tab { @apply h-9 rounded-full px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary; }
-  .tab[aria-selected="true"] { @apply bg-primary text-primary-foreground; }
+  .tab { @apply inline-flex h-10 items-center rounded-xl border border-foreground/12 bg-card px-4 text-sm font-bold whitespace-nowrap text-foreground shadow-sm hover:border-foreground/25 hover:bg-secondary; }
+  .tab[aria-selected="true"] { @apply border-primary bg-primary text-primary-foreground shadow-md hover:bg-primary; }
 
   /* the brand-coloured top bar (floor, settings); its plain buttons stay light cards */
   .appbar { @apply flex shrink-0 items-center gap-2 bg-primary px-3 text-primary-foreground; min-height: 3.5rem; }
@@ -149,3 +155,21 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 input[type="number"]::placeholder, input[inputmode="numeric"]::placeholder, input[inputmode="decimal"]::placeholder { text-align: center; }
 /* A black text cursor in every box. */
 input, textarea, [contenteditable="true"] { caret-color: #000; }
+
+/* Table headers everywhere: a tinted band with small, firm, spaced capitals and a clear rule under it.
+   Unlayered so it wins over per-table header classes; padding and alignment stay with each table. */
+thead th {
+  background: var(--secondary);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+  padding-top: .625rem;
+  padding-bottom: .625rem;
+}
+
+/* Headings: the same sans as the body, heavier and slightly tighter, for a clean product look. */
+.font-display { font-weight: 750; letter-spacing: -.022em; }

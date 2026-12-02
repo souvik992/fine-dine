@@ -113,6 +113,12 @@ Sections are shown by right; every save is a command, so it is audited and other
   converted to printer dots on the terminal), name size, lines under the name, "Show on the bill" switches,
   "Back to the standard choices", footer lines; a live preview at 80/58 mm that follows unsaved changes
   (`POST /v1/bill-preview`, debounced) and **Print a sample** (`PrintSampleBill`) on any bill printer.
+  **Bill template** card at the top: the template in use (name, file, upload time) or "Standard layout",
+  **Upload bill template** (`.tiffinreceipt`, as quickPOS) and **Use standard layout**; the preview shows the
+  template, or the list of problems when the file cannot be used (docs/print-designs.md).
+- **KOT design** (admin, added 2026-12-02): **KOT template** card (`.tiffinkot`), dish size (Normal / Tall / Big),
+  a line at the top, "Show on the KOT" switches (greyed while a template is on), "Back to the standard choices",
+  Save; a live preview of a sample ticket at 80/58 mm (`POST /v1/kot-preview`).
 - **Floor & tables** (admin): areas (name, price list), tables (label, seats, active), "Add several" (prefix +
   range, skips labels that exist, at most 100). Layout editor: drag tiles on a 20-unit grid, unplaced tables wait
   in a tray, "Save layout (n moved)" sends one `UpsertTable` per moved table. A table with an open order cannot
