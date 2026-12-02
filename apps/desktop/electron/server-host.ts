@@ -69,6 +69,8 @@ export interface ServerHost {
   quit(): Promise<void>;
   /** True once Quit was confirmed (the app may close). */
   quitting(): boolean;
+  /** Stop the server this app owns, and return a way to resume if the installer cannot start. */
+  pauseForUpdate(): Promise<(() => Promise<void>) | undefined>;
 }
 
 export interface ServerHostOptions {
@@ -209,5 +211,13 @@ export function startServerHost(o: ServerHostOptions): ServerHost {
     void supervisor.poll();
   })();
 
-  return { showStatus, quit, quitting: () => quitting };
+  return {
+    showStatus, quit, quitting: () => quitting,
+    async pauseForUpdate() {
+      const phase = supervisor.snapshot().phase;
+      if (phase === 'stopped' || phase === 'external') return;
+      await supervisor.stop();
+      return () => supervisor.start();
+    },
+  };
 }

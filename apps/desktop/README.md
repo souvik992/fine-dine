@@ -21,7 +21,7 @@ WebSocket upgrade. Verified on Electron 45 against both `127.0.0.1` and a LAN IP
 ## Folder plan
 ```
 electron/
-  main.ts          window, auto-update (later), settings file, offline outbox file
+  main.ts          windows, updater, server hosting and desktop bridge
   preload.ts       expose a minimal, typed bridge (no Node in renderer)
 src/
   api/client.ts    sendCommand(type, payload, {orderId, expectedVersion}) with retry + commandId reuse
@@ -94,8 +94,14 @@ archive holds node_modules or `resources/server` misses anything the server need
   banner, log file), `stop-server.ps1` (stops only its own server, leaves other Node processes, server restarts
   cleanly), full e2e suite against `win-unpacked\DinePOS.exe` + packaged server
   (`DINEPOS_E2E_PACKAGED=1 npm run test:e2e -w @dinepos/desktop`).
-- Known gaps: not code-signed (SmartScreen warns; needs a certificate), default Electron icon, no auto-update, no
+- Known gaps: Windows SmartScreen may warn about unsigned installers, and there is no
   mDNS discovery for terminals yet, starts at sign-in rather than at boot.
+
+### Desktop updates
+
+Installed Windows terminals check PosiNext Cloud in the background and show the update prompt when all local POS windows are signed out. **Update now** verifies and installs the release. **Later** defers that version for a day. The main computer briefly stops its outlet server during installation. The new version opens with release notes and a **Close** button. **Settings › Outlet & bills** shows the installed desktop version on Windows and Mac.
+
+Deploy the [PosiNext Cloud hub](https://github.com/souvik992/posinext-cloud) and raise the desktop package version before publishing. Run `npm run release -- --only dinepos --update-notes release-notes.txt` with the usual release account and DinePOS signing key. The notes file contains up to 1,800 characters of plain text. The release command builds the Windows app with the configured HTTPS release host, uploads the installer, and publishes its signed version, size, checksum and notes to the update feed. Install the first updater-enabled release manually on existing terminals. Mac updates still use the regular disk images.
 
 ### Manual acceptance (P1-11) on a test PC or VM, not a live outlet PC
 1. Run `DinePOS-Setup-0.1.0.exe`, keep "Install as master" and "Start with Windows" ticked, finish.

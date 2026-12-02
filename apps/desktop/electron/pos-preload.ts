@@ -5,6 +5,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('dineposDesktop', {
   info: () => ipcRenderer.invoke('desktop:info'),
+  updateSession: (signedIn: boolean) => ipcRenderer.invoke('desktop:update-session', signedIn),
   findServers: () => ipcRenderer.invoke('desktop:find-servers'),
   server: {
     snapshot: () => ipcRenderer.invoke('server:snapshot'),
