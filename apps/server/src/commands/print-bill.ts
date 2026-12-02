@@ -1,9 +1,10 @@
-import { renderBill, type BillDocument } from '@dinepos/printing';
+import { type BillDocument } from '@dinepos/printing';
 import { calculateBill, couponOff, couponProblem, financialYearAt, formatBillNo, newId, printBillSchema, type BillDiscount } from '@dinepos/shared';
 import { defineCommand, type OrderRow } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { getConfig } from '../core/outlet-config.js';
-import { billLogoBits, billOutlet } from './bill-design.js';
+import { billOutlet } from './bill-design.js';
+import { renderOutletBill } from './print-designs.js';
 import { couponByCode, couponRule, couponUses, type CouponRow } from './coupon-support.js';
 import { billableItems, billPrinter, orderPlace, printedDateTime, toBillLines, userName } from './billing-support.js';
 import { onlineRef } from '../online/online-support.js';
@@ -172,6 +173,7 @@ export const printBill = defineCommand({
         name: i.name,
         qty: i.qty,
         unitPricePaise: i.unitPricePaise,
+        taxRateBp: i.taxRateBp,
         amountPaise: i.unitPricePaise * i.qty,
         addons: i.addons.map((a) => ({ name: a.name, qty: a.qty, amountPaise: a.pricePaise * a.qty })),
         ...(i.includes ? { includes: i.includes } : {}),
@@ -197,7 +199,7 @@ export const printBill = defineCommand({
 
     const printer = billPrinter(db, cfg);
     if (printer) {
-      const { bytes, preview } = renderBill(doc, { paper: printer.paper, logo: billLogoBits(cfg) });
+      const { bytes, preview } = renderOutletBill(cfg, doc, printer.paper);
       ctx.print({ printerId: printer.id, docKind: 'bill', refId: billId, bytes, previewText: preview });
     }
 

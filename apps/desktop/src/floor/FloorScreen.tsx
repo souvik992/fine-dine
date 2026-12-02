@@ -285,16 +285,25 @@ export function FloorScreen({
             )}
             {!compact || searchOpen ? (
               <form
-                className={`relative ${compact ? 'flex-1' : 'ml-auto'}`}
+                className={`group relative ${compact ? 'flex-1' : 'ml-auto'}`}
                 onSubmit={(e) => {
                   e.preventDefault();
                   submitSearch();
                 }}
               >
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground"
+                  strokeWidth={2.25}
+                  aria-hidden
+                />
+                {search ? (
+                  <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-md border border-border bg-secondary px-1.5 py-0.5 font-sans text-[11px] font-semibold text-muted-foreground">
+                    ↵
+                  </kbd>
+                ) : null}
                 <input
                   ref={searchBox}
-                  className={`input h-10 rounded-full bg-background pl-9 ${compact ? 'w-full' : 'w-48'}`}
+                  className={`input h-10 rounded-full border-foreground/12 bg-card pl-10 font-medium shadow-sm placeholder:font-normal placeholder:text-muted-foreground/70 hover:border-foreground/25 focus:border-ring focus:ring-4 focus:ring-ring/12 aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/15 ${search ? 'pr-9' : 'pr-4'} ${compact ? 'w-full' : 'w-40'}`}
                   placeholder="Table, e.g. T7"
                   aria-label="Find table"
                   aria-invalid={searchError ? true : undefined}

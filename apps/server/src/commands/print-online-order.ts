@@ -1,10 +1,10 @@
-import { renderBill, type BillDocument } from '@dinepos/printing';
+import { type BillDocument } from '@dinepos/printing';
 import { printOnlineOrderSchema } from '@dinepos/shared';
 import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { getConfig } from '../core/outlet-config.js';
 import { requireOnline, unprintedKots } from '../online/online-support.js';
-import { billLogoBits } from './bill-design.js';
+import { renderOutletBill } from './print-designs.js';
 import { billPrinter } from './billing-support.js';
 import { printStoredKot } from './kot-support.js';
 
@@ -40,7 +40,7 @@ export const printOnlineOrder = defineCommand({
     const cfg = getConfig(db);
     const printer = billPrinter(db, cfg);
     if (!printer) throw new PosError('INVALID_STATE', 'No bill printer is set up. Add one in Settings › Printers.');
-    const { bytes, preview } = renderBill(JSON.parse(doc.doc_json) as BillDocument, { paper: printer.paper, logo: billLogoBits(cfg) });
+    const { bytes, preview } = renderOutletBill(cfg, JSON.parse(doc.doc_json) as BillDocument, printer.paper);
     ctx.print({ printerId: printer.id, docKind: 'bill', refId: oo.bill_id, bytes, previewText: preview });
     ctx.audit({ entity: 'bill', entityId: oo.bill_id, action: 'bill.print', after: { billNo: doc.bill_no_text, onlineOrderId: oo.id, late: true } });
     return { result: { printed: 1 } };

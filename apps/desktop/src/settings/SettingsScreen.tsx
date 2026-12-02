@@ -1,5 +1,5 @@
 import type { Right } from '@dinepos/shared';
-import { ArrowLeft, ChefHat, ChevronRight, CloudUpload, DatabaseBackup, KeyRound, LayoutGrid, MapPin, MapPinned, MonitorSmartphone, Printer, Puzzle, ShoppingBag, ReceiptText, Store, Ticket, Users, UtensilsCrossed } from 'lucide-react';
+import { ArrowLeft, ChefHat, ClipboardList, ChevronRight, CloudUpload, DatabaseBackup, KeyRound, LayoutGrid, MapPin, MapPinned, MonitorSmartphone, Printer, Puzzle, ShoppingBag, ReceiptText, Store, Ticket, Users, UtensilsCrossed } from 'lucide-react';
 import { useState, type ComponentType } from 'react';
 import { useApp } from '../app-context.js';
 import { UserBadge } from '../components/UserBadge.js';
@@ -9,6 +9,7 @@ import { CouponSettings } from './CouponSettings.js';
 import { DeviceSettings } from './DeviceSettings.js';
 import { FloorSettings } from './FloorSettings.js';
 import { KitchenSettings } from './KitchenSettings.js';
+import { KotDesignSettings } from './KotDesignSettings.js';
 import { PrinterSettings } from './PrinterSettings.js';
 import { MenuSettings } from './MenuSettings.js';
 import { OutletSettings } from './OutletSettings.js';
@@ -21,17 +22,18 @@ import { TerminalSettings } from './TerminalSettings.js';
 import { AddonsSettings } from './AddonsSettings.js';
 import { AddonView, useAddonRegistrations } from '../addons/runtime.js';
 
-type SectionKey = 'outlet' | 'bill' | 'backups' | 'devices' | 'floor' | 'menu' | 'kitchen' | 'printers' | 'coupons' | 'staff' | 'sections' | 'licence' | 'online' | 'serviceability' | 'sync' | 'addons' | 'terminal' | `addon:${string}`;
+type SectionKey = 'outlet' | 'bill' | 'kot' | 'backups' | 'devices' | 'floor' | 'menu' | 'kitchen' | 'printers' | 'coupons' | 'staff' | 'sections' | 'licence' | 'online' | 'serviceability' | 'sync' | 'addons' | 'terminal' | `addon:${string}`;
 
 const SECTIONS: Array<{ key: SectionKey; label: string; hint: string; icon: ComponentType<{ className?: string }>; right: Right | null }> = [
   { key: 'outlet', label: 'Outlet & bills', hint: 'Name, GSTIN, bill number, round-off, UPI', icon: Store, right: 'admin' },
   { key: 'menu', label: 'Menu', hint: 'Categories, items, options and add-ons', icon: UtensilsCrossed, right: 'admin' },
   { key: 'floor', label: 'Floor & tables', hint: 'Areas, tables and the floor layout', icon: LayoutGrid, right: 'admin' },
-  { key: 'bill', label: 'Bill design', hint: 'Logo, what the bill shows, footer, preview', icon: ReceiptText, right: 'admin' },
-  { key: 'kitchen', label: 'Kitchen (KDS)', hint: 'Stations, kitchen screens (KDS)', icon: ChefHat, right: 'admin' },
-  { key: 'coupons', label: 'Coupons / Offers', hint: 'Coupon codes and offers for bills', icon: Ticket, right: 'admin' },
+  { key: 'bill', label: 'Bill design', hint: 'Bill template, logo, what the bill shows, footer, preview', icon: ReceiptText, right: 'admin' },
+  { key: 'kot', label: 'KOT design', hint: 'Kitchen ticket template and choices, preview', icon: ClipboardList, right: 'admin' },
+  { key: 'kitchen', label: 'Kitchen', hint: 'Stations and kitchen screens', icon: ChefHat, right: 'admin' },
+  { key: 'coupons', label: 'Coupons', hint: 'Coupon codes and offers for bills', icon: Ticket, right: 'admin' },
   { key: 'printers', label: 'Printers', hint: 'USB, Wi-Fi and Bluetooth printers, tests, cash drawer', icon: Printer, right: 'admin' },
-  { key: 'online', label: 'Online orders (ODS)', hint: 'Order hub, channels and menu sync, accepting, printing', icon: ShoppingBag, right: 'admin' },
+  { key: 'online', label: 'Online orders', hint: 'Order hub, channels and menu sync, accepting, printing', icon: ShoppingBag, right: 'admin' },
   { key: 'serviceability', label: 'Serviceability', hint: 'Delivery areas and charges, store location, hours', icon: MapPin, right: 'admin' },
   { key: 'staff', label: 'Staff & roles', hint: 'People, PINs, rights and discount limits', icon: Users, right: 'users.manage' },
   { key: 'sections', label: 'Captain', hint: 'Who looks after which areas and tables', icon: MapPinned, right: 'staff.sections' },
@@ -96,12 +98,12 @@ export function SettingsScreen({ onBack, initial }: { onBack: () => void; initia
                 {/* the icon on a soft square; the chosen section's square is filled with the brand colour */}
                 <span
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors md:h-8 md:w-8 ${
-                    on ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-secondary text-foreground/70 group-hover:bg-card group-hover:text-foreground'
+                    on ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-secondary text-foreground group-hover:bg-card'
                   }`}
                 >
                   <Icon className="h-5 w-5 md:h-[18px] md:w-[18px]" />
                 </span>
-                <span className={`min-w-0 flex-1 truncate text-[15px] md:text-sm ${on ? 'font-semibold' : 'font-medium'}`}>{label}</span>
+                <span className={`min-w-0 flex-1 truncate text-[15px] md:text-sm font-bold`}>{label}</span>
                 <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground md:hidden" aria-hidden />
               </button>
             );
@@ -111,6 +113,7 @@ export function SettingsScreen({ onBack, initial }: { onBack: () => void; initia
         <main className={`settings-page min-w-0 flex-1 overflow-y-auto bg-background px-4 py-4 md:block md:px-8 md:py-6 max-md:[&_.grid]:!grid-cols-1 ${listOnPhone ? 'hidden' : 'block'}`}>
           {current.key === 'outlet' ? <OutletSettings /> : null}
           {current.key === 'bill' ? <BillDesignSettings /> : null}
+          {current.key === 'kot' ? <KotDesignSettings /> : null}
           {current.key === 'coupons' ? <CouponSettings /> : null}
           {current.key === 'backups' ? <BackupSettings /> : null}
           {current.key === 'devices' ? <DeviceSettings /> : null}

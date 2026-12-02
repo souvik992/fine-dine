@@ -125,6 +125,13 @@ export class EscPos {
     return this;
   }
 
+  /** Right-aligned text, word-wrapped (uploaded bill and KOT designs). */
+  right(s: string): this {
+    const w = this.width();
+    for (const part of wrapText(s, w)) this.line(' '.repeat(Math.max(0, w - sanitize(part).length)) + part);
+    return this;
+  }
+
   rule(ch = '-'): this {
     return this.line(ch.repeat(this.width()));
   }

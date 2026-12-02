@@ -1,5 +1,5 @@
 // Outlet settings from the `config` table, with safe defaults (docs/08; keys in shared configSchemas).
-import { configSchemas, DEFAULT_BILL_DISPLAY, DEFAULT_BILL_NUMBER_FORMAT, DEFAULT_BILL_PREFIX, DEFAULT_MENU_SYNC, DEFAULT_ONLINE_SETTINGS, type ConfigKey, type OutletConfig } from '@dinepos/shared';
+import { configSchemas, DEFAULT_BILL_DISPLAY, DEFAULT_BILL_NUMBER_FORMAT, DEFAULT_BILL_PREFIX, DEFAULT_KOT_DISPLAY, DEFAULT_MENU_SYNC, DEFAULT_ONLINE_SETTINGS, type ConfigKey, type OutletConfig } from '@dinepos/shared';
 import type { Db } from '../db/connection.js';
 
 export const CONFIG_DEFAULTS: OutletConfig = {
@@ -19,6 +19,9 @@ export const CONFIG_DEFAULTS: OutletConfig = {
   'bill.printerId': null,
   'bill.display': DEFAULT_BILL_DISPLAY,
   'bill.logo': null,
+  'bill.design': null,
+  'kot.display': DEFAULT_KOT_DISPLAY,
+  'kot.design': null,
   'kot.default_station_id': null,
   'kds.amberMin': 10,
   'kds.redMin': 20,

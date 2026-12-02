@@ -27,6 +27,8 @@ export interface BillDocLine {
   addons?: Array<{ name: string; qty: number; amountPaise: number }>;
   /** A combo: the dishes it brings, printed under it without amounts ("2 x Butter Naan"). */
   includes?: string[];
+  /** The line's GST rate (basis points), for an uploaded design's "gst" column; older stored bills have none. */
+  taxRateBp?: number;
 }
 
 export interface BillDocument {

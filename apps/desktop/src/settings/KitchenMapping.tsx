@@ -9,7 +9,7 @@ type Category = AdminCatalog['categories'][number];
 /** Kitchen mapping (Settings › Menu and Settings › Kitchen): which kitchen cooks what, by category (every dish in it) or dish by dish. */
 export function KitchenMapping({ catalog }: { catalog: AdminCatalog }) {
   const [view, setView] = useState<'category' | 'dish'>('category');
-  if (catalog.stations.length === 0) return <Empty>No kitchen stations yet. Add them in Settings › Kitchen (KDS), then map dishes here.</Empty>;
+  if (catalog.stations.length === 0) return <Empty>No kitchen stations yet. Add them in Settings › Kitchen, then map dishes here.</Empty>;
   return (
     <>
       <div className="mb-3 inline-flex rounded-lg border border-border bg-card p-1" role="radiogroup" aria-label="Map kitchens">

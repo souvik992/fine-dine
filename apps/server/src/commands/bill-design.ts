@@ -52,6 +52,7 @@ export function sampleBillDocument(cfg: OutletConfig, now: Date, timeZone: strin
       name: l.name,
       qty: l.qty,
       unitPricePaise: l.unitPricePaise,
+      taxRateBp: l.taxRateBp,
       amountPaise: l.unitPricePaise * l.qty,
       addons: l.addons.map((a) => ({ name: a.name, qty: a.qty, amountPaise: a.pricePaise * a.qty })),
     })),

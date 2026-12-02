@@ -1,8 +1,9 @@
-import { billNumberProblem, newId, setConfigSchema, type BillNumberFormat, type ConfigKey } from '@dinepos/shared';
+import { billNumberProblem, newId, setConfigSchema, type BillNumberFormat, type ConfigKey, type PrintDesign } from '@dinepos/shared';
 import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { getConfig, setConfigValue } from '../core/outlet-config.js';
 import { menuChanged, requireRef } from './admin-support.js';
+import { checkedDesign } from './print-designs.js';
 import { bookingsChanged } from './reservation-support.js';
 import type { CommandContext } from '../core/context.js';
 
@@ -40,6 +41,14 @@ export const setConfig = defineCommand({
     if (values['kot.default_station_id']) requireRef(ctx.db, 'station', values['kot.default_station_id'] as string, 'kot.default_station_id');
 
     const before = getConfig(ctx.db);
+    // uploaded bill / KOT designs are read and checked here; one that cannot print a proper ticket is refused.
+    // The same file sent again (the page saves all its settings) keeps its first upload time and is not a change.
+    for (const kind of ['bill', 'kot'] as const) {
+      const design = values[`${kind}.design`] as PrintDesign | null | undefined;
+      const saved = before[`${kind}.design`];
+      if (design) values[`${kind}.design`] = saved && saved.text === design.text ? saved : checkedDesign(kind, design, ctx.nowIso);
+    }
+
     // the prefix and the number style together must stay within GST's 16 characters, whichever of the two changes
     if (values['bill.prefix'] !== undefined || values['bill.numberFormat'] !== undefined) {
       const problem = billNumberProblem((values['bill.prefix'] as string | undefined) ?? before['bill.prefix'], (values['bill.numberFormat'] as BillNumberFormat | undefined) ?? before['bill.numberFormat']);

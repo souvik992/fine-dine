@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { gstinProblem } from '../../gstin.js';
 import { BILL_NUMBER_STYLES, BILL_PREFIX_RE } from '../../numbering.js';
 import { billDisplaySchema, billLogoSchema } from '../../bill-display.js';
+import { kotDisplaySchema, printDesignSchema } from '../../print-design.js';
 import { ulidSchema } from '../envelope.js';
 import { tendersSchema } from './tenders.js';
 
@@ -127,6 +128,12 @@ export const configSchemas = {
   'bill.printerId': ulidSchema.nullable(),
   'bill.display': billDisplaySchema,
   'bill.logo': billLogoSchema.nullable(),
+  /** An uploaded bill design (.tiffinreceipt, as quickPOS); null prints the standard bill. */
+  'bill.design': printDesignSchema.nullable(),
+  /** The standard KOT's options (Settings › Kitchen › KOT design). */
+  'kot.display': kotDisplaySchema,
+  /** An uploaded KOT design (.tiffinkot, as quickPOS); null prints the standard KOT with kot.display. */
+  'kot.design': printDesignSchema.nullable(),
   'kot.default_station_id': ulidSchema.nullable(),
   /** P4-02: a kitchen ticket turns amber, then red, after this many minutes without being bumped. */
   'kds.amberMin': z.number().int().min(1).max(120),

@@ -1,9 +1,10 @@
-import { base64ToBytes, bytesToBase64, DEFAULT_BILL_DISPLAY, LOGO_MAX_WIDTH, type BillDisplay, type BillLogo, type OutletConfig } from '@dinepos/shared';
+import { base64ToBytes, bytesToBase64, DEFAULT_BILL_DISPLAY, LOGO_MAX_WIDTH, type BillDisplay, type BillLogo, type OutletConfig, type PrintDesign } from '@dinepos/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ImageUp, Printer, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useApp } from '../app-context.js';
 import { ErrorText, Field, SectionHeader, Toggle, useCatalog, useSave } from './common.js';
+import { DesignFileCard, DesignProblems } from './DesignFileCard.js';
 import { fitLogo, toMono, trimRows } from './logo.js';
 
 const lines = (s: string) => s.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -33,15 +34,17 @@ interface Draft {
   header: string;
   footer: string;
   logo: BillLogo | null;
+  /** An uploaded bill template (.tiffinreceipt), or null for the standard bill. */
+  design: PrintDesign | null;
 }
 
 function toDraft(c: OutletConfig): Draft {
-  return { display: c['bill.display'], header: c['bill.display'].headerLines.join('\n'), footer: c['bill.footerLines'].join('\n'), logo: c['bill.logo'] };
+  return { display: c['bill.display'], header: c['bill.display'].headerLines.join('\n'), footer: c['bill.footerLines'].join('\n'), logo: c['bill.logo'], design: c['bill.design'] };
 }
 
 /** The settings the draft would save (also what the live preview renders). */
-function draftConfig(d: Draft): Pick<OutletConfig, 'bill.display' | 'bill.footerLines' | 'bill.logo'> {
-  return { 'bill.display': { ...d.display, headerLines: lines(d.header).slice(0, 2) }, 'bill.footerLines': lines(d.footer).slice(0, 3), 'bill.logo': d.logo };
+function draftConfig(d: Draft): Pick<OutletConfig, 'bill.display' | 'bill.footerLines' | 'bill.logo' | 'bill.design'> {
+  return { 'bill.display': { ...d.display, headerLines: lines(d.header).slice(0, 2) }, 'bill.footerLines': lines(d.footer).slice(0, 3), 'bill.logo': d.logo, 'bill.design': d.design };
 }
 
 /** A 1-bit logo as a picture for the screen (black dots on white). */
@@ -92,7 +95,11 @@ export function BillDesignSettings() {
       >
         <SectionHeader title="Bill design" subtitle="How the customer bill looks. The GSTIN, FSSAI number, bill number, date and tax lines always print." />
 
-        <LogoCard logo={draft.logo} onChange={(logo) => set({ logo })} />
+        <DesignFileCard kind="bill" design={draft.design} onChange={(design) => set({ design })} />
+
+        <div className="mt-4">
+          <LogoCard logo={draft.logo} onChange={(logo) => set({ logo })} />
+        </div>
 
         <fieldset className="mt-4 space-y-4 rounded-xl border border-border bg-card p-5">
           <legend className="px-1 text-sm font-bold">Header</legend>
@@ -264,6 +271,7 @@ function Preview({ config, logo }: { config: ReturnType<typeof draftConfig>; log
   const preview = useQuery({
     queryKey: ['bill-preview', sent],
     queryFn: () => api.send<{ preview: string }>('POST', '/v1/bill-preview', JSON.parse(sent)),
+    retry: false,
     placeholderData: keepPreviousData,
   });
   const logoUrl = useMemo(() => (logo ? logoDataUrl(logo) : null), [logo]);
@@ -282,6 +290,11 @@ function Preview({ config, logo }: { config: ReturnType<typeof draftConfig>; log
           ))}
         </div>
       </div>
+      {preview.isError ? (
+        <div className="mb-2">
+          <DesignProblems error={preview.error} />
+        </div>
+      ) : null}
       <div className="max-h-[70vh] overflow-auto rounded-lg border border-border bg-white px-3 py-4 text-black">
         {preview.data ? (
           <pre data-testid="bill-preview" className="mx-auto font-mono text-[11px] leading-[1.35]" style={{ width: `${cols}ch` }}>

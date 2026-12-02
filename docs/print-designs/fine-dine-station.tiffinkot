@@ -1,0 +1,20 @@
+{
+  "format": "tiffin-kot",
+  "version": 1,
+  "name": "Fine dine station KOT",
+  "description": "The station on top, the table in big letters, covers and captain, then the dishes by course.",
+  "blocks": [
+    { "type": "text", "text": "{{kot.station}}", "align": "center", "bold": true, "size": "tall" },
+    { "type": "rule" },
+    { "type": "kot-title", "align": "center" },
+    { "type": "text", "text": "TABLE {{table.label}}", "align": "center", "bold": true, "size": "big", "if": "table.label" },
+    { "type": "text", "text": "{{order.no}}", "align": "center", "bold": true, "if": "online.no" },
+    { "type": "field", "label": "{{order.type}}", "value": "Covers {{order.covers}}" },
+    { "type": "field", "label": "Captain {{captain.name}}", "value": "{{kot.time}}" },
+    { "type": "rule" },
+    { "type": "items", "size": "tall" },
+    { "type": "text", "text": "NOTE: {{order.note}}", "bold": true },
+    { "type": "rule" },
+    { "type": "field", "label": "Items {{kot.items}}", "value": "Qty {{kot.qty}}" }
+  ]
+}

@@ -1,14 +1,21 @@
-import { renderBill } from '@dinepos/printing';
 import { configSchemas, loginSchema, unlockSchema, type OutletConfig, type RoleInfo, type StaffMember } from '@dinepos/shared';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requireRight as requireSessionRight, sessionToken as token } from '../auth/require-right.js';
 import { lockSession, login, logout, resolveSession, unlockSession, roleRights, setupState } from '../auth/sessions.js';
-import { billLogoBits, sampleBillDocument } from '../commands/bill-design.js';
+import { sampleBillDocument } from '../commands/bill-design.js';
+import { checkedDesign, renderOutletBill, renderOutletKot, sampleKotTicket } from '../commands/print-designs.js';
 import { PosError } from '../core/errors.js';
 import { getConfig } from '../core/outlet-config.js';
 import { getAdminCatalog } from '../queries/admin-catalog.js';
 import type { Db } from '../db/connection.js';
+
+const kotPreviewSchema = z
+  .object({
+    widthMm: z.union([z.literal(58), z.literal(80)]),
+    config: z.object({ 'kot.display': configSchemas['kot.display'], 'kot.design': configSchemas['kot.design'] }).partial().strict().default({}),
+  })
+  .strict();
 
 const billPreviewSchema = z
   .object({ widthMm: z.union([z.literal(58), z.literal(80)]), config: z.object(configSchemas).partial().strict().default({}) })
@@ -67,7 +74,22 @@ export function sessionRoutes(app: FastifyInstance, deps: { db: Db; now: () => D
       throw new PosError('VALIDATION', 'Invalid bill settings.', body.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
     }
     const cfg = { ...getConfig(db), ...body.data.config } as OutletConfig;
-    const { preview } = renderBill(sampleBillDocument(cfg, now(), timeZone), { paper: body.data.widthMm, logo: billLogoBits(cfg) });
+    // an unsaved design file is checked as SetConfig would (its problems come back as a list)
+    if (cfg['bill.design'] && body.data.config['bill.design']) cfg['bill.design'] = checkedDesign('bill', cfg['bill.design'], now().toISOString());
+    const { preview } = renderOutletBill(cfg, sampleBillDocument(cfg, now(), timeZone), body.data.widthMm);
+    return reply.headers(noStore).send({ preview });
+  });
+
+  /** KOT design preview (Settings › Kitchen): a made-up ticket with the saved settings plus the unsaved ones sent. */
+  app.post('/v1/kot-preview', (req, reply) => {
+    requireRight(req, 'admin');
+    const body = kotPreviewSchema.safeParse(req.body);
+    if (!body.success) {
+      throw new PosError('VALIDATION', 'Invalid KOT settings.', body.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+    }
+    const cfg = { ...getConfig(db), ...body.data.config };
+    if (cfg['kot.design'] && body.data.config['kot.design']) cfg['kot.design'] = checkedDesign('kot', cfg['kot.design'], now().toISOString());
+    const { preview } = renderOutletKot(cfg, sampleKotTicket(now(), timeZone), body.data.widthMm);
     return reply.headers(noStore).send({ preview });
   });
 
