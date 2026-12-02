@@ -158,16 +158,21 @@ export class ApiClient {
       };
       res = await this.fetchImpl(`${this.baseUrl}${path}`, { ...init, headers, signal: ctrl.signal });
     } catch {
-      throw new ApiError('NETWORK', 'Cannot reach the outlet server. On the master PC, open “DinePOS Server” from the Start menu; on a billing terminal, check the network and the server address in Settings.');
-    } finally {
       clearTimeout(timer);
+      throw new ApiError('NETWORK', 'Cannot reach the outlet server. On the master PC, open “DinePOS Server” from the Start menu; on a billing terminal, check the network and the server address in Settings.');
     }
-    if (res.status === 204) return undefined as T;
+    if (res.status === 204) {
+      clearTimeout(timer);
+      return undefined as T;
+    }
     let json: unknown;
     try {
+      // still under the timeout: a reply whose body never finishes must not hang the caller
       json = await res.json();
     } catch {
-      throw new ApiError('INTERNAL', `The server sent an unreadable answer (HTTP ${res.status}).`);
+      throw new ApiError(ctrl.signal.aborted ? 'NETWORK' : 'INTERNAL', ctrl.signal.aborted ? 'The outlet server stopped answering. Try again.' : `The server sent an unreadable answer (HTTP ${res.status}).`);
+    } finally {
+      clearTimeout(timer);
     }
     if (res.ok) return json as T;
     const fail = json as Partial<CommandFailure>;

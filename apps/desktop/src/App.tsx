@@ -1,7 +1,7 @@
 import type { SetupState } from '@dinepos/shared';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw, Settings } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from './api/client.js';
 import { useApp } from './app-context.js';
 import { useMainComputer } from './desktop-bridge.js';
@@ -32,6 +32,18 @@ const HIDDEN_HEADER_ADDONS = new Set(['tableqr']);
 
 type Screen = { kind: 'floor' } | { kind: 'settings'; section?: string } | { kind: 'stock' } | { kind: 'reports' } | { kind: 'bookings' } | { kind: 'online' } | { kind: 'order'; orderId: string } | { kind: 'addon'; id: string };
 
+/** True once `waiting` has stayed true for `ms`; resets when it turns false. */
+function useSlow(waiting: boolean, ms: number): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!waiting) return;
+    const t = setTimeout(() => setSlow(true), ms);
+    return () => clearTimeout(t);
+  }, [waiting, ms]);
+  return slow;
+}
+
 export function App() {
   const { api, session, needsPairing, can, lock, serverUrl, setServerUrl } = useApp();
   const mainComputer = useMainComputer();
@@ -44,6 +56,8 @@ export function App() {
   // Public: first-run setup or the staff list. Refetched whenever nobody is signed in.
   const setup = useQuery({ queryKey: ['setup-state'], queryFn: () => api.get<SetupState>('/v1/setup-state'), enabled: !session, retry: 1 });
   // Start day: after sign-in, the counter asks for the cash in hand until the open business date is started.
+  // "Connecting…" must never be a dead end: after a while the same help as a failed connection is offered.
+  const slowConnect = useSlow(!session && !setup.data && !setup.isError, 15_000);
   const day = useQuery({ queryKey: ['day'], queryFn: () => api.get<DayStatus>('/v1/day'), enabled: !!session && !session.locked && !needsPairing, refetchInterval: 60_000 });
 
   // Screen timeout (Settings › This terminal): nobody touched the terminal for that long, so it locks itself.
@@ -66,11 +80,11 @@ export function App() {
   if (needsPairing) return <PairScreen onSettings={() => setScreen({ kind: 'settings' })} />;
 
   if (!session) {
-    if (setup.isError) {
+    if (setup.isError || (slowConnect && !setup.data)) {
       return (
         <div className="flex h-full items-center justify-center px-6">
           <div role="alert" className="max-w-md rounded-xl border border-border bg-card p-6 text-center">
-            <p className="font-semibold">{setup.error instanceof ApiError ? setup.error.message : 'Cannot reach the outlet server.'}</p>
+            <p className="font-semibold">{setup.error instanceof ApiError ? setup.error.message : setup.isError ? 'Cannot reach the outlet server.' : 'Still connecting to the outlet server…'}</p>
             <div className="mt-4 flex justify-center gap-2">
               <button className="btn" onClick={() => void setup.refetch()}>
                 <RefreshCw className="h-4 w-4" /> Try again

@@ -60,6 +60,21 @@ describe('ApiClient', () => {
     expect(new Set(ids).size).toBe(1);
   });
 
+  it('gives up on a reply whose body never finishes (no endless "Connecting…")', async () => {
+    const fetch: Fetch = (_url, init) => {
+      const body = new ReadableStream({
+        start(c) {
+          init?.signal?.addEventListener('abort', () => c.error(new DOMException('aborted', 'AbortError')));
+        },
+      });
+      return Promise.resolve(new Response(body, { status: 200 }));
+    };
+    const api = new ApiClient({ baseUrl: 'http://s', fetch, timeoutMs: 20 });
+    const err = await api.get('/v1/setup-state').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).code).toBe('NETWORK');
+  });
+
   it('does not retry a server refusal and surfaces its code, details and order', async () => {
     let calls = 0;
     const fetch: Fetch = () => {

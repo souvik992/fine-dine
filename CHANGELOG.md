@@ -2,6 +2,7 @@
 
 One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 
+- 2026-12-02 0.1.21 Desktop no longer sticks on "Connecting…": queries run whatever the browser's online flag says (networkMode always), the request timeout also covers the reply body, and after 15 s the screen offers Try again / Server settings
 - 2026-12-02 P2-17 One DinePOS app: on the main computer DinePOS runs the outlet server itself (tray, Settings › Server, Quit warns with connected devices; Windows start `--tray`; old server shortcuts removed); terminals find the main PC on the network and follow it to a new address
 - 2026-11-02 P0-00 Scaffold, docs and Claude Code commands created
 - 2026-11-02 P1-01 Workspace tooling: package exports, strict tsconfigs (platform-neutral shared), type-aware ESLint flat config, vitest 5 with source aliases, per-workspace test scripts, CI workflow, 0 audit findings
