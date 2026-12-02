@@ -91,6 +91,11 @@ checking the same signature themselves. Code: `apps/server/src/addons/`, `apps/d
     stops answering (at start, or twice in a row while running) it broadcasts the probe, follows the server with the
     same id, and puts the pairing into the new address's browser storage, so the screen is not paired again. A
     different outlet's server never gets that pairing.
+  - **DinePOS terminals (P2-17)** search with the same probe (`apps/desktop/electron/discovery.ts`, through the window's
+    preload): "Find the main PC" in Settings › This terminal and on the cannot-reach screen lists each server's outlet
+    name, computer name and address, and Connect saves it. The terminal saves the server id of its address (from
+    `/v1/health`); when the server has been out of reach for 10 s it searches every 30 s and follows only that id to its
+    new address, carrying over this terminal's pairing and the sign-in (same database, so both stay valid).
   - **Browsers (captain phones, KDS in a browser)** keep pairing per address (browser storage belongs to one origin),
     so they should open the master by computer name: the banner and Settings › Kitchen & printers show
     `http://<computer-name>.local:7420` (`GET /v1/network` → `nameUrl`). Windows answers `.local` names itself; Windows
@@ -122,3 +127,18 @@ profile, so a billing window runs beside it on the master PC. "Start with Window
 sign-in, which only a service could do). Firewall: inbound TCP 7420
 on private/domain profiles only. Users get modify rights on the data folder. Uninstall stops the server and removes
 shortcuts and the rule, never the data folder. Developers run it with `npm start` (bundle) or `npm run dev:server`.
+
+**One app on the main computer (P2-17, 2026-12-02, product owner's request; replaces the separate DinePOS Server app
+above).** There is one **DinePOS** shortcut. On the main computer (Windows: the installer's "Install as master",
+registry `HKLM\Software\DinePOS` `Master`=1; Mac: Server › "This Mac is the main computer") the DinePOS app itself runs
+the server under the same supervisor (`apps/desktop/electron/server-host.ts`): the server is still its **own Node
+process** and the only one that opens the database, so the single-writer rule is unchanged; the Electron process never
+touches the DB. DinePOS's window opens on `http://127.0.0.1:7420`. Closing every DinePOS window keeps the server running
+by the clock (tray icon: Open DinePOS, Server status, Restart, Quit), so other terminals, captain phones and kitchen
+screens carry on. Quit (tray, File menu, Cmd+Q) warns first with the number of devices connected in the last 3 minutes,
+then stops the server. The status, addresses, QR codes, devices, printers, backups and log are in **Settings › Server**
+(admin; main computer only) and in the **Server status** window from the tray (no sign-in, for when the server is down).
+"Start with Windows" puts `DinePOS.exe --tray` (server by the clock, no window) in the all-users Startup folder; the
+installer starts it as the signed-in user straight after install. Upgrades delete the old "DinePOS Server" shortcuts;
+an old `--server` shortcut still works (same as `--tray`). Terminals (master unticked) never run a server: a copy started
+with `DINEPOS_SERVER_URL` is a terminal too.

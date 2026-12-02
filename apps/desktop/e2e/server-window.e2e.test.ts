@@ -1,5 +1,7 @@
-// The DinePOS Server window (`DinePOS.exe --server`): it runs the real outlet server, shows its state (business day,
-// addresses and QR codes for phones and kitchen screens, devices, printers, backups, the log), and stops and starts it.
+// DinePOS on the main computer (P2-17: one app runs the server). Started as an older "DinePOS Server" shortcut does
+// (`--server`, here with --show for the Server status window): it runs the real outlet server, shows its state (business
+// day, addresses and QR codes for phones and kitchen screens, devices, printers, backups, the log), opens DinePOS itself
+// on that server, keeps the server when DinePOS's window closes, and stops and starts it.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -14,7 +16,7 @@ const PORT = 7595;
 let dataDir: string;
 let app: ElectronApplication;
 
-describe('DinePOS Server window', () => {
+describe('DinePOS on the main computer: the server inside the app', () => {
   beforeAll(async () => {
     dataDir = mkdtempSync(path.join(tmpdir(), 'dinepos-server-window-'));
     const env: Record<string, string> = {};
@@ -57,6 +59,18 @@ describe('DinePOS Server window', () => {
     expect(await page.getByTestId('server-log').innerText()).not.toMatch(/incoming request|Ctrl\+C/);
     await page.screenshot({ path: path.join(tmpdir(), 'dinepos-server-window.png') });
   });
+
+  it('opens DinePOS on its own server; closing that window keeps the server running', async () => {
+    const status = await app.firstWindow();
+    const [pos] = await Promise.all([app.waitForEvent('window'), status.getByRole('button', { name: 'Open DinePOS' }).click()]);
+    // a new outlet: the first-run setup, served by this PC's own server (no address typed)
+    await pos.getByText('Set up your outlet to start taking orders', { exact: false }).waitFor({ timeout: 30_000 });
+    expect(pos.url()).toContain(encodeURIComponent(`http://127.0.0.1:${PORT}`));
+    await pos.close();
+    await new Promise((r) => setTimeout(r, 1000));
+    expect((await fetch(`http://127.0.0.1:${PORT}/v1/health`)).ok).toBe(true);
+    expect(app.windows().length).toBe(1); // the Server status window; the app (and its server) still run
+  }, 60_000);
 
   it('Stop stops the server (after asking); Start brings it back', async () => {
     const page = await app.firstWindow();

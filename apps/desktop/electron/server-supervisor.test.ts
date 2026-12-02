@@ -1,9 +1,9 @@
 import http from 'node:http';
 import net from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { lanAddresses, opensWindowAtStart, parseLogLine, ServerSupervisor } from './server-supervisor.js';
+import { connectedDevices, lanAddresses, parseLogLine, quitWarning, ServerSupervisor } from './server-supervisor.js';
 
-// The DinePOS Server window's supervisor: starts the server, reads its state, restarts it when it stops by itself,
+// The supervisor of the server DinePOS runs on the main computer: starts the server, reads its state, restarts it when it stops by itself,
 // stops it on request, and does not start a second one when a server already answers on the port.
 const freePort = () =>
   new Promise<number>((r) => {
@@ -105,13 +105,18 @@ describe('DinePOS Server supervisor', () => {
   });
 });
 
-describe('DinePOS Server at start', () => {
-  it('sits in the tray only: after install, from the shortcut and at Windows start', () => {
-    expect(opensWindowAtStart(['DinePOS.exe', '--server'])).toBe(false);
-    expect(opensWindowAtStart(['DinePOS.exe', '--server', '--minimized'])).toBe(false);
+describe('Quit on the main computer', () => {
+  it('counts the other devices heard from in the last 3 minutes', () => {
+    const now = Date.parse('2026-12-02T12:00:00Z');
+    const d = (id: string, lastSeenAt: string | null, extra: object = {}) => ({ id, name: id, kind: 'terminal', lastSeenAt, ...extra });
+    const devices = [d('a', '2026-12-02T11:59:00Z'), d('b', '2026-12-02T11:50:00Z'), d('c', null), d('me', '2026-12-02T11:59:30Z', { master: true }), d('gone', '2026-12-02T11:59:30Z', { revokedAt: '2026-12-01T00:00:00Z' })];
+    expect(connectedDevices({ devices }, now)).toBe(1);
   });
 
-  it('opens the window at start only with --show', () => {
-    expect(opensWindowAtStart(['DinePOS.exe', '--server', '--show'])).toBe(true);
+  it('says how many devices stop working, and that closing the window keeps the server', () => {
+    expect(quitWarning(2)).toMatch(/^2 other devices are connected right now\. /);
+    expect(quitWarning(1)).toMatch(/^1 other device is connected/);
+    expect(quitWarning(0)).toMatch(/^Other billing terminals/);
+    expect(quitWarning(0)).toContain('the server keeps running');
   });
 });

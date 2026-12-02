@@ -108,6 +108,13 @@ Each task lists **Read first**, **Build**, and **Accept** (acceptance criteria �
   bills, reprints, splits, voids, samples and KOTs print with the saved template and always keep their safety marks;
   a template that stops reading prints the standard layout; standard KOT choices (dish size, top line, what shows)
   default to the old ticket byte for byte; live previews at 80/58 mm show unsaved templates and choices.
+- [x] **P2-17 One DinePOS app; terminals find the main PC** (added 2026-12-02 at the product owner's request;
+  `01-architecture.md` "Running the server on the master", "Ports and discovery") — Accept: one DinePOS shortcut; on the
+  main computer DinePOS runs the server (own Node process, single writer unchanged) and keeps it by the clock when its
+  windows close; Quit warns with the connected devices; Settings › Server and the tray's Server status show it; Windows
+  start runs `--tray`; upgrades remove the old server shortcuts and old `--server` shortcuts still work; terminals list
+  the servers on the network and connect with one press; a terminal follows only its own server id to a new address,
+  keeping pairing and sign-in.
 
 ## Phase 3 — Captain app
 

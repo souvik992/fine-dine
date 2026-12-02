@@ -73,12 +73,17 @@ archive holds node_modules or `resources/server` misses anything the server need
 
 - Per-machine install (admin). Page "Install as master" + "Start with Windows" (both ticked by default; upgrades
   keep the previous choices in `HKLM\Software\DinePOS`). Unattended: `DinePOS-Setup.exe /S /MASTER=1 /AUTOSTART=1`.
-- Master: creates `%ProgramData%\DinePOS` (Users: modify), adds **DinePOS Server** shortcuts (Start menu, desktop,
-  and Startup when chosen), opens TCP 7420 on private/domain networks, and starts the server as the signed-in user
-  (not elevated). The server runs standalone in the tray (icon by the clock, no window at start; a click on the icon
-  or opening the shortcut again shows the DinePOS Server window; `--show` opens it at start). The desktop app defaults to
-  `http://127.0.0.1:7420`, so it connects with no setup. Terminals: untick master, then enter the master's address
-  (shown in the server window) in Settings.
+- Master (P2-17: one app): creates `%ProgramData%\DinePOS` (Users: modify), opens 7420 (TCP and UDP) on private/domain
+  networks, puts `DinePOS.exe --tray` in Startup when chosen, and starts it as the signed-in user (not elevated). There
+  is one **DinePOS** shortcut: on the main computer DinePOS runs the outlet server itself (`electron/server-host.ts`,
+  its own Node process) and uses it at `http://127.0.0.1:7420`. Closing DinePOS keeps the server by the clock (tray: Open
+  DinePOS, Server status, Restart, Quit); Quit warns with the number of connected devices. Status, addresses and QR
+  codes: Settings › Server (admin) or the tray's Server status. Upgrades remove the old "DinePOS Server" shortcuts.
+- Terminals: untick master. DinePOS there searches the network ("Find the main PC": Settings › This terminal, and the
+  cannot-reach screen) and connects with one press; typing the address still works. If the main PC gets a new address,
+  the terminal follows the same server id by itself after about 10 s (pairing and sign-in kept).
+- `electron/main-computer.ts` decides: the registry's Master (Windows), the Mac menu's marker, or
+  `DINEPOS_MAIN_COMPUTER=1`/`0` (development: off unless set, or unless `DINEPOS_SERVER_NODE` is set).
 - Add-ons: the server reads `%ProgramData%\DinePOS\addons` only when it starts. When an add-on is installed, updated or
   removed while it runs, the tray asks **Restart the server now / Later** (`electron/addon-watch.ts`; it checks every
   5 s, only once the change has held on two checks in a row, and asks once per change; an installer that restarts the
@@ -94,13 +99,16 @@ archive holds node_modules or `resources/server` misses anything the server need
 
 ### Manual acceptance (P1-11) on a test PC or VM, not a live outlet PC
 1. Run `DinePOS-Setup-0.1.0.exe`, keep "Install as master" and "Start with Windows" ticked, finish.
-2. The "DinePOS Server" window opens (Running, the addresses and QR codes for phones and kitchen screens); DinePOS
-   opens and the floor says "Live" with no setup.
+2. DinePOS opens (one shortcut, no "DinePOS Server" shortcut) and says "Live" with no setup; the icon by the clock
+   shows Server status (Running, the addresses and QR codes for phones and kitchen screens), also in Settings › Server.
 3. Reboot and sign in. Only the tray icon appears (no window); `http://127.0.0.1:7420/v1/health` → `"ok":true`;
    DinePOS shows "Live".
 4. From another PC on the LAN: `http://<master-ip>:7420/v1/health` answers (firewall rule).
-5. In the DinePOS Server window press Stop → DinePOS shows "Offline"; press Start → "Live" again. Closing the window
-   keeps the server running (tray icon by the clock); Quit stops it after asking.
+5. In Server status press Stop → DinePOS shows "Offline"; press Start → "Live" again. Closing DinePOS keeps the server
+   running (tray icon by the clock; a terminal stays "Live"); Quit warns with the connected devices, then stops it.
+5a. P2-17: install on a second PC with master unticked → DinePOS shows "Find the main PC" with the main PC listed →
+   Connect → "Live". Give the main PC a new IP (router reservation) → within about 40 s the terminal is "Live" again
+   without typing anything, still paired and signed in.
 6. Uninstall → shortcuts gone, `%ProgramData%\DinePOS\dinepos.db` still present.
 
 ## Mac app
@@ -109,7 +117,7 @@ archive holds node_modules or `resources/server` misses anything the server need
 its processor (`build-cache/node-darwin-<arch>`, pinned in `scripts/fetch-runtime.mjs`) and the Mac SQLite libraries
 beside the outlet server; `scripts/inspect-mac.mjs` checks the built app and starts that server.
 - No installer script on a Mac: **Server › This Mac is the main computer** stands in for "Install as master" and
-  "Start with Windows". DinePOS then starts the DinePOS Server (tray icon in the menu bar) whenever it opens, and opens
+  "Start with Windows". DinePOS then runs the outlet server itself (icon in the menu bar) whenever it opens, and opens
   when someone signs in to the Mac. Data: `/Users/Shared/DinePOS`.
 - Printers: network (Wi-Fi / LAN) printers print from a Mac. USB, Bluetooth and Windows-installed printers print from
   Windows only (they say so), or through a print agent on a Windows PC.

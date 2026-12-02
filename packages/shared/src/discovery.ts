@@ -67,3 +67,57 @@ export function localNameUrl(hostname: string, port: number): string | null {
   const label = hostname.trim().toLowerCase();
   return isDnsLabel(label) ? `http://${label}.local:${port}` : null;
 }
+
+/** A server that answered the probe (DinePOS Kitchen and the DinePOS terminal both ask). */
+export interface FoundServer {
+  /** e.g. "http://192.168.1.7:7420" (where the answer came from) */
+  url: string;
+  serverId: string;
+  name: string;
+  host: string;
+}
+
+/** "192.168.1.23" with "255.255.255.0" → "192.168.1.255". */
+export function broadcastOf(address: string, netmask: string): string | null {
+  const a = address.split('.').map(Number);
+  const m = netmask.split('.').map(Number);
+  if (a.length !== 4 || m.length !== 4 || [...a, ...m].some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+  return a.map((n, i) => (n | (~m[i]! & 255)) & 255).join('.');
+}
+
+/** One network interface address, as Node's os.networkInterfaces() lists it. */
+export interface InterfaceAddress {
+  address: string;
+  netmask: string;
+  family: string | number;
+  internal: boolean;
+}
+
+/** Where to send the probe: each LAN's broadcast address, the all-networks one, and this PC (server on the same PC). */
+export function probeTargets(ifaces: Record<string, InterfaceAddress[] | undefined>): string[] {
+  const out = new Set<string>();
+  for (const list of Object.values(ifaces)) {
+    for (const i of list ?? []) {
+      if ((i.family !== 'IPv4' && i.family !== 4) || i.internal || i.address.startsWith('169.254.')) continue;
+      const b = broadcastOf(i.address, i.netmask);
+      if (b) out.add(b);
+    }
+  }
+  out.add('255.255.255.255');
+  out.add('127.0.0.1');
+  return [...out];
+}
+
+/**
+ * The address of the outlet server with this id: the one we had if it still answers, else one on this PC (the
+ * server runs here), else the first that answered. Null when that server did not answer.
+ */
+export function pickServer(found: FoundServer[], serverId: string, current: string | null): string | null {
+  const ours = found.filter((f) => f.serverId === serverId);
+  return (
+    ours.find((f) => f.url === current)?.url ??
+    ours.find((f) => /^https?:\/\/127\.0\.0\.1(?::|\/|$)/.test(f.url))?.url ??
+    ours[0]?.url ??
+    null
+  );
+}

@@ -32,7 +32,7 @@ export interface Snapshot {
   log: LogLine[];
   version: string;
 }
-interface Bridge {
+export interface ServerBridge {
   snapshot(): Promise<Snapshot>;
   start(): Promise<void>;
   stop(): Promise<void>;
@@ -44,7 +44,7 @@ interface Bridge {
 }
 declare global {
   interface Window {
-    dineposServer?: Bridge;
+    dineposServer?: ServerBridge;
   }
 }
 
@@ -96,7 +96,11 @@ function Dot({ ok }: { ok: boolean }) {
   return <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${ok ? 'bg-ok' : 'bg-danger'}`} aria-hidden />;
 }
 
-export function ServerPanel({ bridge }: { bridge: Bridge }) {
+/**
+ * The outlet server on this PC: the Server status window (server.html), and P2-17 Settings › Server inside DinePOS
+ * (`embedded`: a settings page, without the window's own bar, Open DinePOS and Quit).
+ */
+export function ServerPanel({ bridge, embedded = false }: { bridge: ServerBridge; embedded?: boolean }) {
   const [s, setS] = useState<Snapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [problemsOnly, setProblemsOnly] = useState(false);
@@ -128,7 +132,7 @@ export function ServerPanel({ bridge }: { bridge: Bridge }) {
     if (box) box.scrollTop = box.scrollHeight;
   }, [lines.length]);
 
-  if (!s) return <main className="flex h-full items-center justify-center text-muted-foreground">Starting DinePOS Server…</main>;
+  if (!s) return <main className={`flex items-center justify-center text-muted-foreground ${embedded ? 'py-12' : 'h-full'}`}>Starting the DinePOS server…</main>;
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
     try {
@@ -145,10 +149,10 @@ export function ServerPanel({ bridge }: { bridge: Bridge }) {
   const printerProblems = s.printers.filter((p) => p.status !== 'ok').length;
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="appbar flex-wrap gap-3 px-5 py-3 [&_.text-muted-foreground]:text-primary-foreground/80">
-        <BrandMark size={34} inverse />
-        <h1 className="font-display text-2xl font-semibold">DinePOS Server</h1>
+    <div className={embedded ? '' : 'flex h-full flex-col'}>
+      <header className={embedded ? 'mb-4 flex flex-wrap items-center gap-3' : 'appbar flex-wrap gap-3 px-5 py-3 [&_.text-muted-foreground]:text-primary-foreground/80'}>
+        {embedded ? <h2 className="font-display text-2xl font-semibold">Server</h2> : <BrandMark size={34} inverse />}
+        {embedded ? null : <h1 className="font-display text-2xl font-semibold">DinePOS Server</h1>}
         <span className={`rounded-full px-3 py-1 text-sm font-bold ${PHASE[s.phase].tone}`} data-testid="server-phase">
           {PHASE[s.phase].label}
         </span>
@@ -158,9 +162,11 @@ export function ServerPanel({ bridge }: { bridge: Bridge }) {
           {s.restarts ? ` · restarted ${s.restarts}×` : ''}
         </span>
         <span className="ml-auto flex flex-wrap gap-2">
-          <button className="btn" disabled={busy || !running} onClick={() => void bridge.openTerminal()} title="Open the billing app on this PC">
-            <Monitor className="h-4 w-4" /> Open billing
-          </button>
+          {embedded ? null : (
+            <button className="btn" disabled={busy || !running} onClick={() => void bridge.openTerminal()} title="Open DinePOS on this PC">
+              <Monitor className="h-4 w-4" /> Open DinePOS
+            </button>
+          )}
           {s.phase === 'external' ? null : (
             <button className="btn" disabled={busy || s.phase === 'stopped' || s.phase === 'stopping'} onClick={() => void act(() => bridge.restart())}>
               <RotateCcw className="h-4 w-4" /> Restart
@@ -181,13 +187,15 @@ export function ServerPanel({ bridge }: { bridge: Bridge }) {
               <Square className="h-4 w-4" /> Stop
             </button>
           )}
-          <button className="btn" onClick={() => void bridge.quit()} title="Stop the server and close this window">
-            <Power className="h-4 w-4" /> Quit
-          </button>
+          {embedded ? null : (
+            <button className="btn" onClick={() => void bridge.quit()} title="Stop the server and quit DinePOS">
+              <Power className="h-4 w-4" /> Quit
+            </button>
+          )}
         </span>
       </header>
 
-      <main className="min-h-0 flex-1 overflow-y-auto p-5">
+      <div className={embedded ? '' : 'min-h-0 flex-1 overflow-y-auto p-5'}>
         {s.phase === 'crashed' && s.lastExit ? (
           <p role="alert" className="mb-4 flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger">
             <AlertTriangle className="h-4 w-4" /> The server stopped by itself ({s.lastExit}). It is being started again; see the log below.
@@ -199,7 +207,7 @@ export function ServerPanel({ bridge }: { bridge: Bridge }) {
           </p>
         ) : null}
         {s.phase === 'external' ? (
-          <p role="status" className="mb-4 rounded-xl bg-warn/15 px-4 py-3 text-sm">A DinePOS server started elsewhere on this PC is running. It is shown here; close it there to run it from this window.</p>
+          <p role="status" className="mb-4 rounded-xl bg-warn/15 px-4 py-3 text-sm">A DinePOS server started elsewhere on this PC is running (for example an older DinePOS Server, or a development server). It is shown here but cannot be stopped from here.</p>
         ) : null}
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -359,8 +367,10 @@ export function ServerPanel({ bridge }: { bridge: Bridge }) {
             </div>
           </Card>
         </div>
-        <p className="mt-4 text-center text-xs text-muted-foreground">Closing this window keeps the server running (DinePOS icon by the clock). Quit stops it.</p>
-      </main>
+        <p className="mt-4 text-center text-xs text-muted-foreground">
+          {embedded ? 'This PC is the main computer: DinePOS runs the outlet server here. Closing DinePOS keeps it running (icon by the clock) so other terminals carry on; Quit DinePOS stops it.' : 'Closing this window keeps the server running (DinePOS icon by the clock). Quit stops it and DinePOS.'}
+        </p>
+      </div>
     </div>
   );
 }

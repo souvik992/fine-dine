@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { ApiClient, ApiError } from '../api/client.js';
 import { normaliseServerUrl } from '../api/settings.js';
 import { useApp } from '../app-context.js';
+import { useMainComputer } from '../desktop-bridge.js';
 import { IDLE_MAX, IDLE_MIN, saveIdleLock, useIdleLockSetting } from '../auth/idle-lock.js';
 import { SwitchRow } from './common.js';
+import { FindServers } from './FindServers.js';
 
 interface Health {
   ok: boolean;
@@ -17,11 +19,12 @@ export function TerminalSettings({ onSaved }: { onSaved: () => void }) {
   const { serverUrl, setServerUrl } = useApp();
   const [value, setValue] = useState(serverUrl);
   const [state, setState] = useState<{ kind: 'idle' | 'testing' } | { kind: 'ok'; health: Health; url: string } | { kind: 'error'; message: string }>({ kind: 'idle' });
+  const mainComputer = useMainComputer();
 
-  const test = async (): Promise<string | null> => {
+  const test = async (input = value): Promise<string | null> => {
     let url: string;
     try {
-      url = normaliseServerUrl(value);
+      url = normaliseServerUrl(input);
     } catch (e) {
       setState({ kind: 'error', message: (e as Error).message });
       return null;
@@ -40,7 +43,28 @@ export function TerminalSettings({ onSaved }: { onSaved: () => void }) {
   return (
     <div className="max-w-xl">
       <h2 className="font-display text-2xl font-semibold">This terminal</h2>
-      <p className="mb-6 mt-1 text-sm text-muted-foreground">This terminal is a client of the outlet server on the master PC.</p>
+      <p className="mb-6 mt-1 text-sm text-muted-foreground">
+        {mainComputer
+          ? 'This PC is the main computer: DinePOS runs the outlet server here (Settings › Server) and uses it directly.'
+          : 'This terminal works with the outlet server on the main PC. Search the network for it, or type its address.'}
+      </p>
+
+      {mainComputer ? null : (
+        <div className="mb-4">
+          <FindServers
+            current={serverUrl}
+            onPick={(url) => {
+              setValue(url);
+              void test(url).then((ok) => {
+                if (ok) {
+                  setServerUrl(ok);
+                  onSaved();
+                }
+              });
+            }}
+          />
+        </div>
+      )}
 
       <form
         className="rounded-xl border border-border bg-card p-5"
@@ -57,7 +81,7 @@ export function TerminalSettings({ onSaved }: { onSaved: () => void }) {
         <label htmlFor="server" className="block text-sm font-semibold">
           Outlet server address
         </label>
-        <p className="mb-2 text-xs text-muted-foreground">The master PC&apos;s IP address, e.g. 192.168.1.10. Port 7420 is added if you leave it out.</p>
+        <p className="mb-2 text-xs text-muted-foreground">The main PC&apos;s IP address, e.g. 192.168.1.10. Port 7420 is added if you leave it out.</p>
         <input id="server" className="input" value={value} onChange={(e) => setValue(e.target.value)} spellCheck={false} autoComplete="off" />
         <div aria-live="polite" className="mt-3 min-h-6 text-sm">
           {state.kind === 'testing' ? <span className="text-muted-foreground">Checking…</span> : null}

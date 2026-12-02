@@ -18,16 +18,19 @@ const config = createRequire(import.meta.url)('../electron-builder.config.cjs') 
 describe('installer script (NSIS): standalone server like the order hub', () => {
   it('offers "Install as master" and "Start with Windows", with /MASTER= and /AUTOSTART= for unattended installs', () => {
     expect(nsh).toContain('Install as master');
-    expect(nsh).toContain('Start the DinePOS Server when Windows starts');
+    expect(nsh).toContain('Start the DinePOS server when Windows starts');
     expect(nsh).toContain('"/MASTER="');
     expect(nsh).toContain('"/AUTOSTART="');
     expect(nsh).toMatch(/ReadRegStr \$0 HKLM "\$\{DINEPOS_REG_KEY\}" "Master"/); // upgrades keep the choice
   });
 
-  it('starts the bundled server through a "DinePOS Server" shortcut: the DinePOS Server window (no Windows service)', () => {
-    expect(nsh).toContain('CreateShortCut "$SMPROGRAMS\\${DINEPOS_SERVER_LNK}" "$INSTDIR\\${APP_EXECUTABLE_FILENAME}" "--server"');
-    // at Windows start: in the tray (every start is tray-only now; --minimized is kept for older Startup shortcuts)
-    expect(nsh).toContain('CreateShortCut "$SMSTARTUP\\${DINEPOS_SERVER_LNK}" "$INSTDIR\\${APP_EXECUTABLE_FILENAME}" "--server --minimized"');
+  it('P2-17: one DinePOS app runs the server (no separate server shortcut; no Windows service)', () => {
+    // at Windows start: DinePOS --tray (the server by the clock, no window)
+    expect(nsh).toContain('CreateShortCut "$SMSTARTUP\\${DINEPOS_STARTUP_LNK}" "$INSTDIR\\${APP_EXECUTABLE_FILENAME}" "--tray"');
+    expect(nsh).not.toMatch(/CreateShortCut[^\n]*DINEPOS_SERVER_LNK/);
+    // the old "DinePOS Server" shortcuts are removed on upgrade
+    for (const where of ['$SMPROGRAMS', '$DESKTOP', '$SMSTARTUP']) expect(nsh).toContain(`Delete "${where}\\\${DINEPOS_SERVER_LNK}"`);
+    expect(nsh).toContain('${StdUtils.ExecShellAsUser} $0 "$INSTDIR\\${APP_EXECUTABLE_FILENAME}" "open" "--tray"');
     expect(nsh).not.toMatch(/WinSW|sc\.exe|New-Service/i);
   });
 

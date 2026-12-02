@@ -1,16 +1,22 @@
 // The provider behind useApp(): session, server address, live stream. Components only, so edits hot-update.
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { LoginResult, SessionInfo } from '@dinepos/shared';
+import { pickServer, type LoginResult, type SessionInfo } from '@dinepos/shared';
 import { ApiClient, type ApiError } from './api/client.js';
 import { deviceTokenFromHash, loadDeviceToken, loadServerUrl, saveDeviceToken, saveServerUrl, servedByOutlet } from './api/settings.js';
 import { StreamClient, streamUrl, type StreamStatus } from './api/stream.js';
 import { Ctx, type AppContextValue, type PinRequest, type Session } from './app-context.js';
+import { desktopBridge } from './desktop-bridge.js';
 
 /** Which cached GET each stream topic refreshes. Events are triggers; data always comes from GETs (docs/04). */
 const TOPIC_QUERIES: Record<string, string[]> = { floor: ['floor', 'catalog'], printers: ['printers', 'catalog', 'failed-prints'], menu: ['menu', 'catalog'], system: ['health', 'floor', 'config', 'staff', 'roles'], stock: ['stock', 'purchases', 'recipes', 'stock-usage', 'stock-moves'], reservations: ['reservations', 'waitlist'], online: ['online', 'online-orders'] };
 const TOPICS = [...Object.keys(TOPIC_QUERIES), 'order:*'];
 const SESSION_KEY = 'dinepos.session';
+/** P2-17: which outlet server answered at this address (its server id, from /v1/health). */
+const serverIdKey = (url: string) => `dinepos.serverId:${url}`;
+/** How long the server may be out of reach before the terminal looks for it at a new address, then how often. */
+const FOLLOW_FIRST_MS = 10_000;
+const FOLLOW_EVERY_MS = 30_000;
 
 /** Query keys a stream event should refresh. */
 function queriesFor(topic: string): unknown[][] {
@@ -172,6 +178,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
     stream.start();
     return () => stream.stop();
   }, [serverUrl, queryClient, deviceToken]);
+
+  // P2-17: remember which server this address is, so the terminal can follow it when the main PC gets a new address
+  useEffect(() => {
+    if (streamStatus !== 'live') return;
+    api.get<{ serverId?: string }>('/v1/health').then(
+      (h) => {
+        if (h.serverId) storage()?.setItem(serverIdKey(serverUrl), h.serverId);
+      },
+      () => undefined,
+    );
+  }, [api, serverUrl, streamStatus]);
+
+  // P2-17: out of reach for a while: ask the shop network where that same server is now (DinePOS app only). Another
+  // outlet's server is never followed (different id). Same server, so the sign-in and this terminal's pairing carry on.
+  useEffect(() => {
+    const bridge = desktopBridge();
+    const serverId = storage()?.getItem(serverIdKey(serverUrl));
+    if (!bridge || !serverId || streamStatus === 'live') return;
+    let stopped = false;
+    const look = async () => {
+      const found = await bridge.findServers().catch(() => []);
+      const next = pickServer(found, serverId, serverUrl);
+      if (stopped || !next || next === serverUrl) return;
+      const store = storage();
+      const token = loadDeviceToken(store, serverUrl);
+      if (store) {
+        if (token) saveDeviceToken(store, next, token);
+        saveServerUrl(store, next);
+        store.setItem(serverIdKey(next), serverId);
+      }
+      setUrl(next);
+      setDeviceTokenState(token);
+    };
+    const first = setTimeout(() => void look(), FOLLOW_FIRST_MS);
+    const every = setInterval(() => void look(), FOLLOW_EVERY_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(first);
+      clearInterval(every);
+    };
+  }, [serverUrl, streamStatus]);
 
   const value = useMemo<AppContextValue>(
     () => ({

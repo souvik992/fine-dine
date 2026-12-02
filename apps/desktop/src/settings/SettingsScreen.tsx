@@ -1,7 +1,9 @@
 import type { Right } from '@dinepos/shared';
-import { ArrowLeft, ChefHat, ClipboardList, ChevronRight, CloudUpload, DatabaseBackup, KeyRound, LayoutGrid, MapPin, MapPinned, MonitorSmartphone, Printer, Puzzle, ShoppingBag, ReceiptText, Store, Ticket, Users, UtensilsCrossed } from 'lucide-react';
+import { ArrowLeft, ChefHat, ClipboardList, ChevronRight, CloudUpload, DatabaseBackup, KeyRound, LayoutGrid, MapPin, MapPinned, MonitorSmartphone, Printer, Puzzle, ShoppingBag, ReceiptText, Server, Store, Ticket, Users, UtensilsCrossed } from 'lucide-react';
 import { useState, type ComponentType } from 'react';
 import { useApp } from '../app-context.js';
+import { serverBridge, useMainComputer } from '../desktop-bridge.js';
+import { ServerPanel } from '../server/ServerPanel.js';
 import { UserBadge } from '../components/UserBadge.js';
 import { BackupSettings } from './BackupSettings.js';
 import { BillDesignSettings } from './BillDesignSettings.js';
@@ -22,7 +24,7 @@ import { TerminalSettings } from './TerminalSettings.js';
 import { AddonsSettings } from './AddonsSettings.js';
 import { AddonView, useAddonRegistrations } from '../addons/runtime.js';
 
-type SectionKey = 'outlet' | 'bill' | 'kot' | 'backups' | 'devices' | 'floor' | 'menu' | 'kitchen' | 'printers' | 'coupons' | 'staff' | 'sections' | 'licence' | 'online' | 'serviceability' | 'sync' | 'addons' | 'terminal' | `addon:${string}`;
+type SectionKey = 'outlet' | 'bill' | 'kot' | 'backups' | 'devices' | 'floor' | 'menu' | 'kitchen' | 'printers' | 'coupons' | 'staff' | 'sections' | 'licence' | 'online' | 'serviceability' | 'sync' | 'addons' | 'server' | 'terminal' | `addon:${string}`;
 
 const SECTIONS: Array<{ key: SectionKey; label: string; hint: string; icon: ComponentType<{ className?: string }>; right: Right | null }> = [
   { key: 'outlet', label: 'Outlet & bills', hint: 'Name, GSTIN, bill number, round-off, UPI', icon: Store, right: 'admin' },
@@ -42,6 +44,8 @@ const SECTIONS: Array<{ key: SectionKey; label: string; hint: string; icon: Comp
   { key: 'sync', label: 'Cloud sync', hint: 'Sales to the cloud, licence renewals, devices from anywhere', icon: CloudUpload, right: 'admin' },
   { key: 'licence', label: 'Licence', hint: 'Key, end date, seats; this PC’s hardware id', icon: KeyRound, right: 'admin' },
   { key: 'addons', label: 'Add-ons', hint: 'Installed add-ons and whether each is on', icon: Puzzle, right: 'admin' },
+  // P2-17: only on the main computer, where DinePOS runs the outlet server
+  { key: 'server', label: 'Server', hint: 'This PC runs the outlet server: status, addresses, QR codes, log', icon: Server, right: 'admin' },
   { key: 'terminal', label: 'This terminal', hint: 'Outlet server address', icon: MonitorSmartphone, right: null },
 ];
 
@@ -53,7 +57,8 @@ export function SettingsScreen({ onBack, initial }: { onBack: () => void; initia
   const addonSections = addonRegs.flatMap(([id, r]) => (r.settings ? [{ key: `addon:${id}` as SectionKey, label: r.settings.label, hint: r.settings.hint ?? 'Add-on', icon: Puzzle, right: r.settings.right ?? 'admin' }] : []));
   // DinePOS's sections in setup order, then add-ons', and This terminal last (anybody may open it, signed in or not)
   const all = [...SECTIONS.slice(0, -1), ...addonSections, SECTIONS[SECTIONS.length - 1]!];
-  const visible = all.filter((s) => s.right === null || (session && can(s.right)));
+  const mainComputer = useMainComputer();
+  const visible = all.filter((s) => (s.key !== 'server' || mainComputer) && (s.right === null || (session && can(s.right))));
   const [active, setActive] = useState<SectionKey>(visible.find((s) => s.key === initial)?.key ?? (visible.find((s) => s.key !== 'terminal') ?? visible[0]!).key);
   const current = visible.find((s) => s.key === active) ?? visible[0]!;
   // a phone shows the list of sections, then the chosen one full screen ("All settings" goes back); wider screens both
@@ -133,6 +138,7 @@ export function SettingsScreen({ onBack, initial }: { onBack: () => void; initia
                 .filter(([id, r]) => `addon:${id}` === current.key && r.settings)
                 .map(([id, r]) => <AddonView key={id} id={id} reg={r} Comp={r.settings!.Screen} nav={{ openOrder: () => onBack(), back: onBack }} />)
             : null}
+          {current.key === 'server' && serverBridge() ? <ServerPanel bridge={serverBridge()!} embedded /> : null}
           {current.key === 'terminal' ? <TerminalSettings onSaved={onBack} /> : null}
         </main>
       </div>

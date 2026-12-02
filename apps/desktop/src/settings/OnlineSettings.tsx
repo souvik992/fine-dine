@@ -237,17 +237,19 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
           onPick={(p, address) => setSvc({ location: { lat: p.lat, lng: p.lng, label: address } })}
         />
         <table className="mt-3 w-full text-sm" aria-label="Delivery bands">
-          <thead className="text-left text-muted-foreground">
+          {/* each heading sits centred over its box (the boxes centre their numbers), with the same gap as the boxes */}
+          <thead className="text-center text-muted-foreground [&_th]:pl-0 [&_th]:pr-2">
             <tr>
-              <th className="py-1">Up to (km)</th>
+              <th>Up to (km)</th>
               <th>Delivery charge (₹)</th>
               <th>Minimum order (₹)</th>
-              <th>Free above (₹, blank = never)</th>
+              <th>Free delivery above (₹)</th>
               <th>Delivery time (min)</th>
               <th />
             </tr>
           </thead>
-          <tbody>
+          {/* a gap between bands (and under the headings), so the rows of boxes do not touch */}
+          <tbody className="[&_td]:pt-2">
             {svc.zones.map((z, i) => {
               const setZone = (patch: Partial<typeof z>) => setSvc({ zones: svc.zones.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
               return (
@@ -262,7 +264,7 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
                     <input className="input h-9" inputMode="decimal" value={rupees(z.minOrder)} onChange={(e) => setZone({ minOrder: money(e.target.value) })} aria-label={`Band ${i + 1} minimum order`} />
                   </td>
                   <td className="pr-2">
-                    <input className="input h-9" inputMode="decimal" value={z.freeDeliveryAbove === null ? '' : rupees(z.freeDeliveryAbove)} onChange={(e) => setZone({ freeDeliveryAbove: e.target.value.trim() ? money(e.target.value) : null })} aria-label={`Band ${i + 1} free above`} />
+                    <input className="input h-9" inputMode="decimal" value={z.freeDeliveryAbove === null ? '' : rupees(z.freeDeliveryAbove)} onChange={(e) => setZone({ freeDeliveryAbove: e.target.value.trim() ? money(e.target.value) : null })} placeholder="Never free" aria-label={`Band ${i + 1} free above`} />
                   </td>
                   <td className="pr-2">
                     <input className="input h-9" inputMode="numeric" value={z.etaMinutes} onChange={(e) => setZone({ etaMinutes: Math.min(240, Math.max(5, Number(e.target.value) || 30)) })} aria-label={`Band ${i + 1} delivery time`} />
