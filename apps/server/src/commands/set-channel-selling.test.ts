@@ -8,15 +8,15 @@ describe('SetChannelSelling', () => {
   const h = useHarness();
   const channels = () => getConfig(h.db)['online.settings'].channels;
 
-  it('all four channels sell by default', () => {
-    expect(DEFAULT_ONLINE_SETTINGS.channels).toEqual({ app: true, website: true, swiggy: true, zomato: true });
-    expect(channels()).toEqual({ app: true, website: true, swiggy: true, zomato: true });
+  it('keeps the existing channels on and Ownly off by default', () => {
+    expect(DEFAULT_ONLINE_SETTINGS.channels).toEqual({ app: true, website: true, swiggy: true, zomato: true, ownly: false });
+    expect(channels()).toEqual(DEFAULT_ONLINE_SETTINGS.channels);
   });
 
   it('switches one channel off and on again, keeps the other settings, and tells the hub (config.changed)', () => {
     const before = getConfig(h.db)['online.settings'];
     expect(h.run('SetChannelSelling', { channel: 'swiggy', on: false }).result).toEqual({ channel: 'swiggy', on: false, changed: true });
-    expect(channels()).toEqual({ app: true, website: true, swiggy: false, zomato: true });
+    expect(channels()).toEqual({ ...DEFAULT_ONLINE_SETTINGS.channels, swiggy: false });
     expect({ ...getConfig(h.db)['online.settings'], channels: before.channels }).toEqual(before);
     expect(h.count('audit_event', "action = 'online.channel'")).toBe(1);
     expect(h.count('event_log', "event = 'config.changed'")).toBe(1);

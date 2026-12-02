@@ -377,7 +377,36 @@ describe('online orders', () => {
     expect(getConfig(h.db)['online.settings']).toMatchObject({ enabled: true, feeTaxBp: 1800, channels: { app: false, website: true, swiggy: true, zomato: true } });
     // switched off on purpose: stays off
     h.db.prepare("UPDATE config SET value = ? WHERE key = 'online.settings'").run(JSON.stringify({ ...settings, channels: { app: true, website: true, swiggy: false, zomato: false } }));
-    expect(getConfig(h.db)['online.settings'].channels).toEqual({ app: true, website: true, swiggy: false, zomato: false });
+    expect(getConfig(h.db)['online.settings'].channels).toEqual({ app: true, website: true, swiggy: false, zomato: false, ownly: false });
+  });
+
+  it('publishes Ownly availability and prices independently, then bills and tracks an Ownly delivery', () => {
+    h.run('SetChannelSelling', { channel: 'ownly', on: true });
+    h.run('SetItemAvailability', { itemId: S.dalMakhani, available: false, channel: 'ownly' });
+    const existing = getConfig(h.db)['online.menuSync'];
+    h.run('SetConfig', { values: { 'online.menuSync': { ...existing, ownly: { ...existing.ownly, pricing: 'custom', prices: { [S.dalMakhani]: 30_000 } } } } });
+    const cfg = getConfig(h.db);
+    const { body } = publishedMenu(h.db, cfg['online.settings'], cfg);
+    expect(body.options.channels.ownly).toBe(true);
+    expect(body.items.find((i) => i.id === S.dalMakhani)).toMatchObject({ available: true, soldOutOn: ['ownly'], prices: { ownly: 30_000 } });
+
+    const o = receive(zomato({ channel: 'ownly', number: 'O-1004' }, {
+      platform: 'ownly', orderId: 'OWN-1', prepTime: { min: 12, max: 18, suggested: 15 },
+    }));
+    h.run('AcceptOnlineOrder', { onlineOrderId: o.id });
+    expect(payments(row(o.id).bill_id)).toEqual([{ mode: 'other', amount: o.total, ref: 'Ownly OWN-1' }]);
+    expect(JSON.parse(outbox(o.id).find((a) => a.action === 'accept')!.body_json)).toMatchObject({ prepMinutes: 15 });
+    h.run('AdvanceOnlineOrder', { onlineOrderId: o.id, to: 'READY' });
+    h.fail('AdvanceOnlineOrder', { onlineOrderId: o.id, to: 'OUT_FOR_DELIVERY', rider: { name: 'Staff rider' } }, 'INVALID_STATE');
+    h.run('ApplyHubEvent', { event: { seq: ++seq, type: 'order.rider', orderId: o.id, rider: { name: 'Ownly rider', phone: null }, riderStatus: 'At store' } });
+    h.run('ApplyHubEvent', { event: { seq: ++seq, type: 'order.updated', orderId: o.id, state: 'DELIVERED', by: 'aggregator' } });
+    const delivered = h.db.prepare('SELECT state, order_json FROM online_order WHERE id = ?').get(o.id) as { state: string; order_json: string };
+    expect(delivered.state).toBe('DELIVERED');
+    expect((JSON.parse(delivered.order_json) as HubOrder).rider?.name).toBe('Ownly rider');
+
+    h.run('SetChannelSelling', { channel: 'ownly', on: false });
+    const off = getConfig(h.db);
+    expect(publishedMenu(h.db, off['online.settings'], off).body.options.channels).not.toHaveProperty('ownly');
   });
 
   it('payment table rebuilt for "online": rows kept, still append-only', () => {

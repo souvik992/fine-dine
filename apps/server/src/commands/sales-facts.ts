@@ -1,6 +1,6 @@
 // What a printed bill says about the sale, sent up with `bill.printed` for the portal's Analytics page (PosiNext Cloud
 // hub/src/analytics.ts reads exactly these fields; all are optional there, so they can grow without breaking sync).
-import type { BillBreakup } from '@dinepos/shared';
+import { SALES_CHANNELS, type BillBreakup, type SalesChannel } from '@dinepos/shared';
 import type { OrderRow } from '../core/command-handler.js';
 import type { Db } from '../db/connection.js';
 import type { BillableItem } from './billing-support.js';
@@ -8,7 +8,7 @@ import type { BillableItem } from './billing-support.js';
 export interface SalesFacts {
   orderType: 'dine_in' | 'takeaway' | 'delivery';
   /** Where the order came from: this outlet's POS, or an online channel. */
-  channel: 'pos' | 'website' | 'app' | 'swiggy' | 'zomato';
+  channel: 'pos' | SalesChannel;
   /** The device that printed the bill ("Counter 1"), or null (an add-on or the server itself). */
   terminal: string | null;
   covers: number | null;
@@ -24,8 +24,7 @@ export function salesFacts(db: Db, o: OrderRow, items: BillableItem[], breakup: 
     const json = db.prepare('SELECT order_json FROM online_order WHERE local_order_id = ?').pluck().get(o.id) as string | undefined;
     const online = json ? (JSON.parse(json) as { channel?: string; fulfilment?: string }) : null;
     if (online?.fulfilment && online.fulfilment !== 'DELIVERY') orderType = 'takeaway';
-    if (online?.channel === 'website' || online?.channel === 'app' || online?.channel === 'swiggy' || online?.channel === 'zomato') channel = online.channel;
-    else channel = 'website';
+    channel = SALES_CHANNELS.find((c) => c === online?.channel) ?? 'website';
   }
   const categoryOf = new Map(
     (

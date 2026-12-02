@@ -43,7 +43,7 @@ export function requireOnline(ctx: CommandContext, id: string): OnlineOrderRow {
 export const hubOrder = (o: OnlineOrderRow) => JSON.parse(o.order_json) as HubOrder;
 
 /** Changes the order's state (and what staff must know); the screens refresh. */
-export function setOnlineState(ctx: CommandContext, id: string, state: HubOrderState, patch: { alert?: string | null; prepMinutes?: number; etaAt?: number; rider?: HubOrder['rider']; reasonText?: string | null } = {}): void {
+export function setOnlineState(ctx: CommandContext, id: string, state: HubOrderState, patch: { alert?: string | null; prepMinutes?: number; etaAt?: number; rider?: HubOrder['rider']; riderStatus?: string | null; reasonText?: string | null } = {}): void {
   const o = requireOnline(ctx, id);
   const order = hubOrder(o);
   const next: HubOrder = {
@@ -51,6 +51,7 @@ export function setOnlineState(ctx: CommandContext, id: string, state: HubOrderS
     state,
     ...(patch.etaAt !== undefined ? { etaAt: patch.etaAt } : {}),
     ...(patch.rider !== undefined ? { rider: patch.rider } : {}),
+    ...(order.external && patch.riderStatus !== undefined ? { external: { ...order.external, riderStatus: patch.riderStatus } } : {}),
     ...(patch.reasonText !== undefined ? { reasonText: patch.reasonText } : {}),
     ...(patch.prepMinutes !== undefined ? { prepMinutes: patch.prepMinutes } : {}),
   };

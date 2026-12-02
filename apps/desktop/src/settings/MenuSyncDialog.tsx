@@ -1,4 +1,4 @@
-import { channelPrice, formatINR, parseRupees, type ChannelSync, type MenuSnapshot, type MenuSync, type OutletConfig, type SalesChannel } from '@dinepos/shared';
+import { channelPrice, formatINR, MENU_CHANNEL_NAME, parseRupees, type ChannelSync, type MenuSnapshot, type MenuSync, type OutletConfig, type SalesChannel } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -8,7 +8,7 @@ import { DishPhoto } from '../components/DishPhoto.js';
 import { Modal } from '../components/Modal.js';
 import { ErrorText } from './common.js';
 
-const NAME: Record<SalesChannel, string> = { website: 'Website', app: 'App', swiggy: 'Swiggy', zomato: 'Zomato' };
+const NAME = MENU_CHANNEL_NAME;
 const MODES: Array<[ChannelSync['mode'], string, string]> = [
   ['all', 'All dishes', 'The whole menu'],
   ['exclude', 'All except…', 'Pick dishes to leave out'],

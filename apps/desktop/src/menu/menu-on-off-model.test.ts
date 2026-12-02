@@ -14,7 +14,7 @@ const menu: MenuSnapshot = {
 describe('menu on/off', () => {
   it('shows the POS and the online channels switched on, in a fixed order', () => {
     expect(menuOnOffChannels(undefined)).toEqual(['pos']);
-    expect(menuOnOffChannels({ channels: { app: true, website: true, swiggy: false, zomato: true } })).toEqual(['pos', 'website', 'app', 'zomato']);
+    expect(menuOnOffChannels({ channels: { app: true, website: true, swiggy: false, zomato: true, ownly: true } })).toEqual(['pos', 'website', 'app', 'zomato', 'ownly']);
   });
 
   it('filters by name or short code, category, and dishes switched off somewhere', () => {

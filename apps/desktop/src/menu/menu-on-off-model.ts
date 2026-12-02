@@ -1,10 +1,8 @@
-import type { MenuChannel, MenuItem, MenuSnapshot, OnlineSettings } from '@dinepos/shared';
+import { MENU_CHANNELS, type MenuChannel, type MenuItem, type MenuSnapshot, type OnlineSettings } from '@dinepos/shared';
 
 /** The POS, then the online channels switched on in Settings › Online orders (website, app, Swiggy, Zomato). */
 export function menuOnOffChannels(online: Pick<OnlineSettings, 'channels'> | undefined): MenuChannel[] {
-  const out: MenuChannel[] = ['pos'];
-  for (const c of ['website', 'app', 'swiggy', 'zomato'] as const) if (online?.channels[c]) out.push(c);
-  return out;
+  return MENU_CHANNELS.filter((c) => c === 'pos' || online?.channels[c]);
 }
 
 /** The dishes to show: by name or short code, by category, or only those switched off somewhere. */
