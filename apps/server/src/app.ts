@@ -327,7 +327,7 @@ export function buildApp(deps: AppDeps): DinePosApp {
   onlineRoutes(app, { db, now, connector: online, execute, ...(deps.onlineFetch ? { fetch: deps.onlineFetch } : {}) });
   // P7-03: trial / sign-in activation through DinePOS Cloud (DINEPOS_CLOUD_URL for a test cloud)
   const cloudUrl = deps.cloudUrl ?? process.env.DINEPOS_CLOUD_URL;
-  licenceActivationRoutes(app, { db, now, licence: licenceGate, execute, connector: online, ...(cloudUrl ? { cloudUrl } : {}), ...(deps.onlineFetch ? { fetch: deps.onlineFetch } : {}) });
+  licenceActivationRoutes(app, { db, now, licence: licenceGate, execute, connector: online, sync, ...(cloudUrl ? { cloudUrl } : {}), ...(deps.onlineFetch ? { fetch: deps.onlineFetch } : {}) });
   syncRoutes(app, { db, now, agent: sync });
   whatsappRoutes(app, { db, now, ...(deps.onlineFetch ? { fetch: deps.onlineFetch } : {}) });
   sessionRoutes(app, { db, now, timeZone });

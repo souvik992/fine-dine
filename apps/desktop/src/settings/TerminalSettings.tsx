@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { ApiClient, ApiError } from '../api/client.js';
 import { normaliseServerUrl } from '../api/settings.js';
 import { useApp } from '../app-context.js';
-import { useMainComputer } from '../desktop-bridge.js';
 import { IDLE_MAX, IDLE_MIN, saveIdleLock, useIdleLockSetting } from '../auth/idle-lock.js';
+import { serverBridge, useMainComputer } from '../desktop-bridge.js';
+import { ServerPanel } from '../server/ServerPanel.js';
 import { SwitchRow } from './common.js';
 import { FindServers } from './FindServers.js';
 
@@ -14,12 +15,33 @@ interface Health {
   businessDate: string | null;
 }
 
-/** Terminal settings: which outlet server this terminal talks to (docs/01: static IP recommended). */
+/** Connection and screen timeout for this terminal, plus server controls for main PC admins. */
 export function TerminalSettings({ onSaved }: { onSaved: () => void }) {
+  const { session, can } = useApp();
+  const mainComputer = useMainComputer();
+  const bridge = mainComputer && session && can('admin') ? serverBridge() : null;
+
+  return (
+    <div className="space-y-8">
+      <div className="max-w-xl">
+        <h2 className="font-display text-2xl font-semibold">This terminal</h2>
+        <p className="mb-6 mt-1 text-sm text-muted-foreground">
+          {mainComputer
+            ? 'This is the main computer for your outlet. DinePOS runs the server on this PC.'
+            : 'This terminal works with the outlet server on the main PC. Search the network for it, or type its address.'}
+        </p>
+        <ServerConnection onSaved={onSaved} mainComputer={mainComputer} />
+        <ScreenTimeout />
+      </div>
+      {bridge ? <ServerPanel bridge={bridge} embedded /> : null}
+    </div>
+  );
+}
+
+function ServerConnection({ onSaved, mainComputer }: { onSaved: () => void; mainComputer: boolean }) {
   const { serverUrl, setServerUrl } = useApp();
   const [value, setValue] = useState(serverUrl);
   const [state, setState] = useState<{ kind: 'idle' | 'testing' } | { kind: 'ok'; health: Health; url: string } | { kind: 'error'; message: string }>({ kind: 'idle' });
-  const mainComputer = useMainComputer();
 
   const test = async (input = value): Promise<string | null> => {
     let url: string;
@@ -41,14 +63,7 @@ export function TerminalSettings({ onSaved }: { onSaved: () => void }) {
   };
 
   return (
-    <div className="max-w-xl">
-      <h2 className="font-display text-2xl font-semibold">This terminal</h2>
-      <p className="mb-6 mt-1 text-sm text-muted-foreground">
-        {mainComputer
-          ? 'This PC is the main computer: DinePOS runs the outlet server here (Settings › Server) and uses it directly.'
-          : 'This terminal works with the outlet server on the main PC. Search the network for it, or type its address.'}
-      </p>
-
+    <>
       {mainComputer ? null : (
         <div className="mb-4">
           <FindServers
@@ -106,9 +121,7 @@ export function TerminalSettings({ onSaved }: { onSaved: () => void }) {
           </button>
         </div>
       </form>
-
-      <ScreenTimeout />
-    </div>
+    </>
   );
 }
 

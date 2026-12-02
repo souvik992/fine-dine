@@ -122,10 +122,11 @@ Built in P2-09 (product owner's decisions 2026-11-03: **no key → billing canno
   cloud key over 400 days, is `invalid`. Development runs: `DINEPOS_CLOUD_LICENCE_PUBLIC_KEY` adds a test cloud key.
 - **Activation with a DinePOS account (P7-03):** Settings › Licence › Your DinePOS account: **Start 30-day free trial**
   or **Sign in and get my licence** (`POST /v1/licence/activate`, right `admin`). The server asks DinePOS Cloud with the
-  email, password and this PC's hardware id, installs the key it gets (`InstallLicence`) and links the outlet to the
-  cloud for renewals (`SaveOnlineLink`). The password is never stored. Without internet the screen says so, and
-  pasting a key still works. Keys with the feature `trial` (cloud trials and browser demos) show as a free trial and
-  warn only in their last 2 days.
+  email, password and this PC's hardware id. It saves the signed key, the verified email and a cloud device credential
+  together. The linked email becomes read-only and the password is discarded. **Check for licence update** uses the
+  saved credential to install an approved Free plan or a replacement key. Free requests use password confirmation,
+  and the ticket stays visible until the Free key is installed. Pasting a key still works offline. Keys with the
+  feature `trial` (cloud trials and browser demos) show as a free trial and warn only in their last 2 days.
 
 ## Backups
 - SQLite online backup API (`db.backup()` in better-sqlite3) every 15 min to `backups/`; retain 7 days

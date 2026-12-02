@@ -62,6 +62,7 @@ export interface LicenceStatus {
   seats?: LicenceSeats;
   /** The Free plan (key feature `plan:free`, PosiNext Cloud 2026-11-29): what the paid plans add is refused (plan.ts). */
   plan?: 'free' | 'full';
+  trial?: boolean;
   hardwareId: string;
 }
 
@@ -72,6 +73,12 @@ export const GRACE_DAYS = 7;
 const DAY = 86_400_000;
 /** P8-02: this app's product code (keys for another product, e.g. Tiffin POS, are refused). */
 export const PRODUCT = 'fine_dine';
+
+/** Cloud replacements for the same outlet are ordered by issuance, even when the new plan ends sooner. */
+export function compareCloudIssue(incoming: LicencePayload, current: LicencePayload): number {
+  if (incoming.kid !== 'cloud' || current.kid !== 'cloud' || !incoming.outletId || incoming.outletId !== current.outletId) return 0;
+  return Date.parse(incoming.issuedAt) - Date.parse(current.issuedAt);
+}
 
 const b64url = (s: string) => Buffer.from(s, 'base64url');
 
@@ -135,9 +142,9 @@ export function licenceStatus(verified: Verified | null, now: Date, hardwareId: 
   const expires = Date.parse(p.expiresAt);
   const daysLeft = Math.ceil((expires - now.getTime()) / DAY);
   const plan: 'free' | 'full' = Array.isArray(p.features) && p.features.includes('plan:free') ? 'free' : 'full';
-  const base = { licensee: p.licensee, expiresAt: p.expiresAt, daysLeft, seats: p.seats, plan, hardwareId };
+  const trial = Array.isArray(p.features) && p.features.includes('trial');
+  const base = { licensee: p.licensee, expiresAt: p.expiresAt, daysLeft, seats: p.seats, plan, trial, hardwareId };
   if (now.getTime() < expires) {
-    const trial = Array.isArray(p.features) && p.features.includes('trial');
     const left = `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`;
     if (daysLeft <= (trial ? TRIAL_WARN_DAYS : WARN_DAYS)) {
       return { ...base, state: 'expiring', canOpenDay: true, message: trial ? `The free trial ends on ${dateText(p.expiresAt)} (${left}). Choose a plan in your DinePOS account to keep billing.` : `The licence ends on ${dateText(p.expiresAt)} (${left}). Renew it in time.` };

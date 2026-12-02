@@ -612,8 +612,17 @@ export interface LicenceInfo {
   expiresAt?: string;
   daysLeft?: number;
   graceEndsAt?: string;
+  plan?: 'free' | 'full';
+  trial?: boolean;
   seats?: { terminals: number; captains: number; kds: number };
   used: { terminals: number; captains: number; kds: number };
+}
+
+/** The outlet's saved DinePOS account, available to signed-in admins. */
+export interface LicenceAccountInfo {
+  email: string | null;
+  canRefresh: boolean;
+  freeRequest: { ticket: number | null } | null;
 }
 
 

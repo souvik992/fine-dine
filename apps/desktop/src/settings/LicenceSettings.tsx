@@ -1,7 +1,7 @@
-import type { LicenceInfo } from '@dinepos/shared';
+import type { LicenceAccountInfo, LicenceInfo } from '@dinepos/shared';
 import { ApiError } from '@dinepos/client';
-import { useQuery } from '@tanstack/react-query';
-import { Copy, Gift, KeyRound, LogIn, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Copy, Gift, KeyRound, LogIn, RefreshCw, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../app-context.js';
 import { ErrorText, SectionHeader, useSave } from './common.js';
@@ -16,96 +16,185 @@ const STATE_TEXT: Record<LicenceInfo['state'], string> = {
   expired: 'Ended',
 };
 
-/** The DinePOS account portal (P7-01), where customers sign up and manage plans. */
-const PORTAL = 'https://portal.posinext.com';
+const CLOUD_REQUEST_TIMEOUT = 25_000;
+const UNLINKED_ACCOUNT: LicenceAccountInfo = { email: null, canRefresh: false, freeRequest: null };
+type AccountAction = 'trial' | 'signin' | 'free' | 'refresh';
+interface AccountResult {
+  licence: LicenceInfo;
+  account?: LicenceAccountInfo;
+}
 
-/**
- * P7-03: activate this PC with a DinePOS account: a 30-day free trial (every feature), or the key the account already
- * has for this PC. When the trial has ended, "Request free licence" asks for the Free plan (2026-11-30): a support ticket,
- * approved by the PosiNext team; then the Free key arrives by itself (linked outlet) or with "Sign in".
- * The outlet server talks to DinePOS Cloud; the password is never stored.
- */
-function AccountActivation({ onDone }: { onDone: () => Promise<unknown> }) {
+function AccountActivation({ licence }: { licence: LicenceInfo }) {
   const { api } = useApp();
+  const queryClient = useQueryClient();
+  const accountQuery = useQuery({
+    queryKey: ['licence-account'],
+    queryFn: async () => {
+      try {
+        return await api.get<LicenceAccountInfo>('/v1/licence/account');
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'NOT_FOUND') return null;
+        throw e;
+      }
+    },
+  });
+  const olderServer = accountQuery.data === null;
+  const account = olderServer ? UNLINKED_ACCOUNT : accountQuery.data;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState<'trial' | 'signin' | 'free' | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'signin' | 'free' | null>(null);
+  const [busy, setBusy] = useState<AccountAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  const go = async (mode: 'trial' | 'signin') => {
+  const accountEmail = account?.email ?? email.trim();
+  const activeLicence = licence.state === 'ok' || licence.state === 'expiring';
+  const showFree = licence.plan !== 'free' || licence.state === 'grace' || licence.state === 'expired';
+  const ready = accountEmail.length > 3 && password.length > 0 && busy === null;
+
+  const applyResult = (r: AccountResult) => {
+    queryClient.setQueryData(['licence'], r.licence);
+    if (r.account) queryClient.setQueryData(['licence-account'], r.account);
+    void queryClient.invalidateQueries({ queryKey: ['health'] });
+    void queryClient.invalidateQueries({ queryKey: ['day'] });
+  };
+
+  const go = async (mode: AccountAction) => {
     setBusy(mode);
     setError(null);
     setDone(null);
     try {
-      const r = await api.send<{ kind: string | null; licence: LicenceInfo }>('POST', '/v1/licence/activate', { mode, email: email.trim(), password });
+      const credentials = { email: accountEmail, password };
+      if (mode === 'refresh') {
+        const r = await api.send<AccountResult & { message: string | null }>('POST', '/v1/licence/refresh', undefined, {}, CLOUD_REQUEST_TIMEOUT);
+        applyResult(r);
+        setDone(r.message);
+      } else if (mode === 'free') {
+        const r = await api.send<{ ticket: number | null; again: boolean }>('POST', '/v1/licence/free-request', credentials, {}, CLOUD_REQUEST_TIMEOUT);
+        const ticket = r.ticket === null ? '' : ` (ticket #${r.ticket})`;
+        setDone(r.again ? `Your request is already with the PosiNext team${ticket}.` : `Request sent${ticket}. PosiNext will email you after review.`);
+        void accountQuery.refetch();
+      } else {
+        const r = await api.send<AccountResult>('POST', '/v1/licence/activate', { mode, ...credentials }, {}, CLOUD_REQUEST_TIMEOUT);
+        applyResult(r);
+        setDone(r.account ? 'Account connected.' : 'Licence installed.');
+      }
       setPassword('');
-      setDone(r.kind === 'trial' ? `Free trial started: ${r.licence.message}` : `Licence installed: ${r.licence.message}`);
-      await onDone();
+      setConfirmAction(null);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not reach the outlet server.');
+      const noMatchingLicence = e instanceof ApiError && (e.details as { reason?: string } | undefined)?.reason === 'no_licence';
+      setError(mode === 'signin' && activeLicence && noMatchingLicence
+        ? `This PC already has an active licence for ${licence.licensee}. PosiNext Cloud could not match it to ${accountEmail}. Sign in with the account that owns the licence, or ask PosiNext to check the assignment using the hardware ID above.`
+        : e instanceof ApiError ? e.message : 'Could not reach the outlet server.');
     } finally {
       setBusy(null);
     }
   };
-  const requestFree = async () => {
-    setBusy('free');
+
+  const confirm = (action: 'signin' | 'free') => {
     setError(null);
     setDone(null);
-    try {
-      const r = await api.send<{ ticket: number | null; again: boolean }>('POST', '/v1/licence/free-request', { email: email.trim(), password });
-      setPassword('');
-      const num = r.ticket ? ` (ticket #${r.ticket})` : '';
-      setDone(
-        r.again
-          ? `Your request is already with the PosiNext team${num}. We email you when it is approved.`
-          : `Request sent${num}. We email you when it is approved; then press “Sign in and get my licence” (a linked outlet gets it by itself).`,
-      );
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not reach the outlet server.');
-    } finally {
-      setBusy(null);
-    }
+    setPassword('');
+    setConfirmAction(action);
   };
-  const ready = email.trim().length > 3 && password.length > 0 && busy === null;
+
   return (
     <div className="mb-6 rounded-xl border border-border bg-card p-4" data-testid="licence-account">
       <p className="font-semibold">Your DinePOS account</p>
-      <p className="mb-3 text-sm text-muted-foreground">
-        Sign in to start a 30-day free trial with every feature on this PC, or to get the licence your account already has for it. After the trial, request the
-        free licence (one billing PC). No account yet? Create one at{' '}
-        <span className="font-semibold text-foreground">portal.posinext.com</span>.
-      </p>
-      <form
-        className="grid gap-3 sm:grid-cols-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (ready) void go('signin');
-        }}
-      >
-        <label className="block text-sm font-semibold">
-          Email
-          <input className="input mt-1" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Account email" />
-        </label>
-        <label className="block text-sm font-semibold">
-          Password
-          <input className="input mt-1" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Account password" />
-        </label>
-        <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-          <button type="button" className="btn btn-primary" disabled={!ready} onClick={() => void go('trial')}>
-            <Sparkles className="h-4 w-4" /> {busy === 'trial' ? 'Starting…' : 'Start 30-day free trial'}
-          </button>
-          <button type="submit" className="btn" disabled={!ready}>
-            <LogIn className="h-4 w-4" /> {busy === 'signin' ? 'Signing in…' : 'Sign in and get my licence'}
-          </button>
-          <button type="button" className="btn" disabled={!ready} onClick={() => void requestFree()}>
-            <Gift className="h-4 w-4" /> {busy === 'free' ? 'Sending…' : 'Request free licence'}
-          </button>
-          <span className="text-xs text-muted-foreground">Needs internet once. Billing then works offline.</span>
+      {account?.email ? (
+        <p className="mb-3 mt-1 break-all text-sm text-muted-foreground">Linked account <span className="font-semibold text-foreground">{account.email}</span></p>
+      ) : account ? (
+        <p className="mb-3 text-sm text-muted-foreground">
+          {activeLicence ? 'Sign in with the DinePOS account that owns the licence for this PC.' : 'Sign in to start a 30-day free trial or get your licence. Create an account at portal.posinext.com.'}
+        </p>
+      ) : accountQuery.isError ? (
+        <div>
+          <ErrorText error={accountQuery.error instanceof ApiError ? accountQuery.error.message : 'Could not load the account.'} />
+          <button type="button" className="btn mt-2" disabled={accountQuery.isFetching} onClick={() => void accountQuery.refetch()}>Retry</button>
         </div>
-      </form>
+      ) : (
+        <p className="text-sm text-muted-foreground">Loading account…</p>
+      )}
+      {olderServer ? (
+        <p className="mb-3 text-sm text-muted-foreground">Update DinePOS on the main computer to save this account and check for licence updates here.</p>
+      ) : null}
+      {account?.freeRequest ? (
+        <p className="mb-3 text-sm" role="status">
+          Free licence requested{account.freeRequest.ticket === null ? '' : ` (ticket #${account.freeRequest.ticket})`}. PosiNext will email you after review.
+        </p>
+      ) : null}
+      {account?.email && !confirmAction ? (
+        <div className="flex flex-wrap gap-2">
+          {account.canRefresh ? (
+            <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => void go('refresh')}>
+              <RefreshCw className="h-4 w-4" /> {busy === 'refresh' ? 'Checking…' : 'Check for licence update'}
+            </button>
+          ) : null}
+          {showFree ? (
+            <button type="button" className="btn" disabled={busy !== null} onClick={() => confirm('free')}>
+              <Gift className="h-4 w-4" /> Request free licence
+            </button>
+          ) : null}
+          <button type="button" className="btn" disabled={busy !== null} onClick={() => confirm('signin')}>
+            <LogIn className="h-4 w-4" /> Reconnect account
+          </button>
+        </div>
+      ) : account ? (
+        <form
+          className="grid gap-3 sm:grid-cols-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (ready) void go(confirmAction ?? 'signin');
+          }}
+        >
+          {!account.email ? (
+            <label className="block text-sm font-semibold">
+              Email
+              <input className="input mt-1" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy !== null} aria-label="Account email" />
+            </label>
+          ) : null}
+          <label className="block text-sm font-semibold">
+            Password
+            <input className="input mt-1" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy !== null} aria-label="Account password" />
+          </label>
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+            {!account.email ? (
+              <>
+                {!activeLicence ? <button type="button" className="btn btn-primary" disabled={!ready} onClick={() => void go('trial')}>
+                  <Sparkles className="h-4 w-4" /> {busy === 'trial' ? 'Starting…' : 'Start 30-day free trial'}
+                </button> : null}
+                <button type="submit" className="btn" disabled={!ready}>
+                  <LogIn className="h-4 w-4" /> {busy === 'signin' ? 'Signing in…' : 'Sign in and get my licence'}
+                </button>
+                {showFree ? (
+                  <button type="button" className="btn" disabled={!ready} onClick={() => void go('free')}>
+                    <Gift className="h-4 w-4" /> {busy === 'free' ? 'Sending…' : 'Request free licence'}
+                  </button>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <button type="submit" className="btn btn-primary" disabled={!ready}>
+                  {confirmAction === 'free' ? (busy ? 'Sending…' : 'Send request') : (busy ? 'Signing in…' : 'Reconnect account')}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    setConfirmAction(null);
+                    setPassword('');
+                    setError(null);
+                  }}
+                >
+                  Cancel
+                </button>
+              </>
+            )}
+          </div>
+        </form>
+      ) : null}
       <ErrorText error={error} />
-      {done ? <p className="mt-3 text-sm font-semibold text-ok">{done}</p> : null}
-      <p className="sr-only">{PORTAL}</p>
+      {done ? <p className="mt-3 text-sm" role="status">{done}</p> : null}
     </div>
   );
 }
@@ -140,7 +229,10 @@ export function LicenceSettings() {
       <div className={`mb-6 flex items-start gap-3 rounded-xl border-2 p-4 ${good ? 'border-ok' : 'border-danger'}`} data-testid="licence-status">
         {good ? <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0 text-ok" /> : <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-danger" />}
         <div className="flex-1">
-          <p className="font-semibold">{STATE_TEXT[l.state]}</p>
+          <div className="flex flex-wrap items-center gap-x-2">
+            <p className="font-semibold">{STATE_TEXT[l.state]}</p>
+            {l.trial || l.plan === 'free' ? <span className="text-sm text-muted-foreground">{l.trial ? 'Trial' : 'Free plan'}</span> : null}
+          </div>
           <p className="text-sm">{l.message}</p>
           {l.licensee && l.state !== 'ok' ? (
             <p className="mt-1 text-sm text-muted-foreground">
@@ -176,7 +268,7 @@ export function LicenceSettings() {
         <span className="text-sm text-muted-foreground">Send this to your DinePOS supplier to get or renew a key.</span>
       </div>
 
-      {l.enforced ? <AccountActivation onDone={() => info.refetch()} /> : null}
+      {l.enforced ? <AccountActivation licence={l} /> : null}
 
       {l.enforced ? (
         <form

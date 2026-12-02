@@ -146,7 +146,7 @@ Sections are shown by right; every save is a command, so it is audited and other
   terminal**: a name, then a 6-digit code to approve; it opens the sign-in screen once approved.
 - **Staff & roles** (users.manage): people (name, role, new PIN, active) and roles (discount limit, each right
   allowed / allowed with manager PIN / not allowed).
-- **This terminal** (everyone): server address and connection test.
+- **This terminal** (everyone) has the server address, connection test and screen timeout. On the main computer, admins also have server status, controls, QR codes and logs here.
 - Later: devices (P2-02), tax, licence, backup.
 
 ### 8. Stock (built in P2-10: `apps/desktop/src/stock/`; Floor header "Stock" button for `stock.manage`)

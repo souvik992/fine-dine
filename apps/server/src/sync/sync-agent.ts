@@ -3,12 +3,13 @@
 //  - sends the outbox up in order (POST /v1/pos/sync/batches), each batch resent as it is until the hub answers, and
 //    marks what the hub acks as sent through a command (RecordSyncAck);
 //  - fetches a renewed licence key the vendor put on the hub (GET /v1/pos/licence) and installs it through a command
-//    (RenewLicence), which checks it is for this PC and ends later.
+//    (RenewLicence), which checks it is for this PC and supersedes the installed key.
 // Billing never waits for this: the outbox only grows while the hub cannot be reached, and is sent when it can.
 import type { SyncStatus } from '@dinepos/shared';
 import { PosError } from '../core/errors.js';
 import type { EventBus } from '../core/events.js';
 import type { Db } from '../db/connection.js';
+import { licenceAccount } from '../licence/account.js';
 import type { Execute } from '../online/connector.js';
 import { linkRow } from '../online/online-support.js';
 import { pendingSummary, stockSnapshot, syncStream, unsentRows, type OutboxRow } from './sync-support.js';
@@ -252,14 +253,24 @@ export class SyncAgent {
     return this.checking;
   }
 
+  private licenceHub(): { url: string; key: string } | null {
+    const account = licenceAccount(this.o.db);
+    if (account.account_cloud_url && account.account_device_key) {
+      return { url: account.account_cloud_url, key: account.account_device_key };
+    }
+    return this.hub();
+  }
+
   private async fetchLicence(): Promise<void> {
-    const hub = this.hub();
+    const hub = this.licenceHub();
     if (!hub) return;
+    const installed = this.o.db.prepare('SELECT licence_key FROM licence WHERE id = 1').pluck();
+    const before = installed.get();
     let key: string | null;
     try {
       const r = await this.o.fetch(`${hub.url}/v1/pos/licence`, { headers: { authorization: `Bearer ${hub.key}` }, signal: AbortSignal.timeout(15_000) });
       if (!r.ok) {
-        this.licenceResult = `The hub did not answer (${r.status}).`;
+        this.licenceResult = r.status === 401 || r.status === 403 ? 'The licence connection has expired. Reconnect your account in Settings › Licence.' : `The hub did not answer (${r.status}).`;
         return;
       }
       key = ((await r.json()) as { key?: string | null }).key ?? null;
@@ -268,6 +279,11 @@ export class SyncAgent {
       return;
     } finally {
       this.licenceCheckedAt = this.o.now().toISOString();
+    }
+    const currentHub = this.licenceHub();
+    if (currentHub?.url !== hub.url || currentHub.key !== hub.key || installed.get() !== before) {
+      this.licenceResult = 'The licence changed during the check. Check again for the latest key.';
+      return;
     }
     if (!key) {
       this.licenceResult = 'No renewed key on the hub.';

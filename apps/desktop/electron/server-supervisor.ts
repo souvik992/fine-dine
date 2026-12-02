@@ -1,7 +1,7 @@
 // The outlet server run by DinePOS on the main computer (P2-17): starts it (the bundled node.exe + server.mjs, its own
 // process), keeps its last log lines, restarts it if it stops by itself, and reads its state from its own API on
 // loopback (where this PC is the trusted master). Free of Electron so it can be tested; server-host.ts puts it by the
-// clock, in Settings › Server and in the Server status window.
+// clock, in Settings › This terminal and in the Server status window.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { networkInterfaces } from 'node:os';
 

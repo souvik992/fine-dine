@@ -151,6 +151,29 @@ describe('desktop app', () => {
     expect(await page.getByTestId('signed-in-user').innerText()).toContain('Asha (Owner)');
   });
 
+  it('Licence settings keeps sign-in available with an older outlet server', async () => {
+    if (PACKAGED) return;
+    const page = await app.firstWindow();
+    const accountUrl = '**/v1/licence/account';
+    await page.route(accountUrl, async (route) => {
+      const response = await route.fetch();
+      const headers = response.headers();
+      delete headers['content-length'];
+      await route.fulfill({ headers, status: 404, json: { ok: false, error: { code: 'NOT_FOUND', message: 'No route for GET /v1/licence/account.' } } });
+    });
+    try {
+      await page.getByRole('button', { name: 'Settings' }).click();
+      await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: /^Licence/ }).click();
+      const account = page.getByTestId('licence-account');
+      await account.getByText(/Update DinePOS on the main computer/).waitFor();
+      await account.getByRole('textbox', { name: 'Account email' }).waitFor();
+      await account.getByRole('button', { name: 'Sign in and get my licence' }).waitFor();
+      await page.getByRole('button', { name: 'Tables', exact: true }).click();
+    } finally {
+      await page.unroute(accountUrl);
+    }
+  });
+
   it('Licence (P2-09): no business day until a key was installed; Settings › Licence shows it, this PC’s id and seats', async () => {
     if (PACKAGED) return;
     expect(licenceBefore).toMatchObject({ businessDate: null, licence: { state: 'none', canOpenDay: false } });

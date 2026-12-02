@@ -18,6 +18,9 @@ export function checkedKey(ctx: CommandContext, key: string): { payload: Licence
 export function storeLicenceKey(ctx: CommandContext, key: string, checked: { payload: LicencePayload; state: string }, action: 'licence.install' | 'licence.renew') {
   const before = ctx.db.prepare('SELECT licence_key FROM licence WHERE id = 1').pluck().get() as string | null;
   ctx.db.prepare('UPDATE licence SET licence_key = ?, installed_at = ?, installed_by = ? WHERE id = 1').run(key.replace(/\s+/g, ''), ctx.nowIso, ctx.actor.userId);
+  if (Array.isArray(checked.payload.features) && checked.payload.features.includes('plan:free')) {
+    ctx.db.prepare('UPDATE licence SET free_request_email = NULL, free_request_ticket = NULL WHERE id = 1').run();
+  }
   const { licensee, expiresAt, seats, hardwareId } = checked.payload;
   ctx.audit({ entity: 'licence', entityId: 'licence', action, before: { hadKey: before !== null }, after: { licensee, expiresAt, seats, hardwareId } });
 

@@ -97,7 +97,7 @@ function Dot({ ok }: { ok: boolean }) {
 }
 
 /**
- * The outlet server on this PC: the Server status window (server.html), and P2-17 Settings › Server inside DinePOS
+ * The outlet server on this PC: the Server status window (server.html), and Settings › This terminal inside DinePOS
  * (`embedded`: a settings page, without the window's own bar, Open DinePOS and Quit).
  */
 export function ServerPanel({ bridge, embedded = false }: { bridge: ServerBridge; embedded?: boolean }) {
@@ -132,7 +132,7 @@ export function ServerPanel({ bridge, embedded = false }: { bridge: ServerBridge
     if (box) box.scrollTop = box.scrollHeight;
   }, [lines.length]);
 
-  if (!s) return <main className={`flex items-center justify-center text-muted-foreground ${embedded ? 'py-12' : 'h-full'}`}>Starting the DinePOS server…</main>;
+  if (!s) return <div role="status" className={`flex items-center justify-center text-muted-foreground ${embedded ? 'py-12' : 'h-full'}`}>Starting the DinePOS server…</div>;
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
     try {
@@ -151,7 +151,7 @@ export function ServerPanel({ bridge, embedded = false }: { bridge: ServerBridge
   return (
     <div className={embedded ? '' : 'flex h-full flex-col'}>
       <header className={embedded ? 'mb-4 flex flex-wrap items-center gap-3' : 'appbar flex-wrap gap-3 px-5 py-3 [&_.text-muted-foreground]:text-primary-foreground/80'}>
-        {embedded ? <h2 className="font-display text-2xl font-semibold">Server</h2> : <BrandMark size={34} inverse />}
+        {embedded ? <h3 className="font-display text-2xl font-semibold">Server status</h3> : <BrandMark size={34} inverse />}
         {embedded ? null : <h1 className="font-display text-2xl font-semibold">DinePOS Server</h1>}
         <span className={`rounded-full px-3 py-1 text-sm font-bold ${PHASE[s.phase].tone}`} data-testid="server-phase">
           {PHASE[s.phase].label}

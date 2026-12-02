@@ -78,7 +78,7 @@ archive holds node_modules or `resources/server` misses anything the server need
   is one **DinePOS** shortcut: on the main computer DinePOS runs the outlet server itself (`electron/server-host.ts`,
   its own Node process) and uses it at `http://127.0.0.1:7420`. Closing DinePOS keeps the server by the clock (tray: Open
   DinePOS, Server status, Restart, Quit); Quit warns with the number of connected devices. Status, addresses and QR
-  codes: Settings › Server (admin) or the tray's Server status. Upgrades remove the old "DinePOS Server" shortcuts.
+  codes: Settings › This terminal (admin) or the tray's Server status. Upgrades remove the old "DinePOS Server" shortcuts.
 - Terminals: untick master. DinePOS there searches the network ("Find the main PC": Settings › This terminal, and the
   cannot-reach screen) and connects with one press; typing the address still works. If the main PC gets a new address,
   the terminal follows the same server id by itself after about 10 s (pairing and sign-in kept).
@@ -106,7 +106,7 @@ Deploy the [PosiNext Cloud hub](https://github.com/souvik992/posinext-cloud) and
 ### Manual acceptance (P1-11) on a test PC or VM, not a live outlet PC
 1. Run `DinePOS-Setup-0.1.0.exe`, keep "Install as master" and "Start with Windows" ticked, finish.
 2. DinePOS opens (one shortcut, no "DinePOS Server" shortcut) and says "Live" with no setup; the icon by the clock
-   shows Server status (Running, the addresses and QR codes for phones and kitchen screens), also in Settings › Server.
+   shows Server status (Running, the addresses and QR codes for phones and kitchen screens), also in Settings › This terminal for admins.
 3. Reboot and sign in. Only the tray icon appears (no window); `http://127.0.0.1:7420/v1/health` → `"ok":true`;
    DinePOS shows "Live".
 4. From another PC on the LAN: `http://<master-ip>:7420/v1/health` answers (firewall rule).

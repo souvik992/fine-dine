@@ -2,6 +2,8 @@
 
 One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 
+- 2026-12-03 0.1.22 Desktop saves the linked licence account, tracks Free licence requests, and refreshes approved plan changes. Licence settings explain account mismatches and support older outlet servers. Server controls now appear under This terminal, and online orders show the official Ownly icon.
+
 - 2026-12-02 0.1.21 Desktop no longer sticks on "Connecting…": queries run whatever the browser's online flag says (networkMode always), the request timeout also covers the reply body, and after 15 s the screen offers Try again / Server settings
 - 2026-12-02 P2-17 One DinePOS app: on the main computer DinePOS runs the outlet server itself (tray, Settings › Server, Quit warns with connected devices; Windows start `--tray`; old server shortcuts removed); terminals find the main PC on the network and follow it to a new address
 - 2026-11-02 P0-00 Scaffold, docs and Claude Code commands created

@@ -93,12 +93,12 @@ export class ApiClient {
   }
 
   /** POST/DELETE outside the command envelope (sign-in, sign-out). */
-  send<T>(method: 'POST' | 'DELETE', path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+  send<T>(method: 'POST' | 'DELETE', path: string, body?: unknown, headers: Record<string, string> = {}, timeoutMs?: number): Promise<T> {
     return this.request<T>(path, {
       method,
       headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+    }, undefined, timeoutMs);
   }
 
   /**
@@ -144,9 +144,9 @@ export class ApiClient {
   }
 
   /** `sessionToken`: undefined = the signed-in session; otherwise exactly this one (null = none). */
-  private async request<T>(path: string, init: RequestInit, sessionToken?: string | null): Promise<T> {
+  private async request<T>(path: string, init: RequestInit, sessionToken?: string | null, timeoutMs = this.timeoutMs): Promise<T> {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     let res: Response;
     try {
       const token = sessionToken === undefined ? this.opts.getToken?.() : sessionToken;

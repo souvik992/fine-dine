@@ -1,6 +1,6 @@
 // P2-17: on the main computer DinePOS itself runs the outlet server (one app, one shortcut). This host keeps the server
 // under a ServerSupervisor (a separate Node process: the single writer of the database), puts an icon by the clock,
-// offers an add-on restart, and shows the server's state: Settings › Server inside DinePOS, and the Server status window
+// offers an add-on restart, and shows the server's state: Settings › This terminal inside DinePOS, and the Server status window
 // (server.html) from the tray. Closing every DinePOS window keeps the server running, so other terminals, captain phones
 // and kitchen screens carry on; only Quit (after a warning) stops it.
 import path from 'node:path';
@@ -172,7 +172,7 @@ export function startServerHost(o: ServerHostOptions): ServerHost {
     app.quit();
   };
 
-  // the server controls: Settings › Server and the Server status window, DinePOS's own pages only
+  // the server controls: Settings › This terminal and the Server status window, DinePOS's own pages only
   const guard = (e: IpcMainInvokeEvent) => {
     if (!o.trusted(e)) throw new Error('not a DinePOS page');
   };

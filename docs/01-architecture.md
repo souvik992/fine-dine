@@ -136,7 +136,7 @@ process** and the only one that opens the database, so the single-writer rule is
 touches the DB. DinePOS's window opens on `http://127.0.0.1:7420`. Closing every DinePOS window keeps the server running
 by the clock (tray icon: Open DinePOS, Server status, Restart, Quit), so other terminals, captain phones and kitchen
 screens carry on. Quit (tray, File menu, Cmd+Q) warns first with the number of devices connected in the last 3 minutes,
-then stops the server. The status, addresses, QR codes, devices, printers, backups and log are in **Settings › Server**
+then stops the server. The status, addresses, QR codes, devices, printers, backups and log are in **Settings › This terminal**
 (admin; main computer only) and in the **Server status** window from the tray (no sign-in, for when the server is down).
 "Start with Windows" puts `DinePOS.exe --tray` (server by the clock, no window) in the all-users Startup folder; the
 installer starts it as the signed-in user straight after install. Upgrades delete the old "DinePOS Server" shortcuts;

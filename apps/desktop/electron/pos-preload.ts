@@ -1,6 +1,6 @@
 // P2-17: the DinePOS window's only bridge to the main process (it stays sandboxed, no Node): whether this PC is the main
 // computer, a search of the shop network for DinePOS servers, and on the main computer the server controls shown in
-// Settings › Server (the same calls as the Server status window, electron/server-preload.ts).
+// Settings › This terminal (the same calls as the Server status window, electron/server-preload.ts).
 import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('dineposDesktop', {

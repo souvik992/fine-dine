@@ -176,6 +176,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deviceToken: () => deviceRef.current,
       onUnpaired: () => setNeedsPairing(true),
       onEvent: (e) => {
+        if (e.event === 'licence.changed') {
+          for (const key of ['licence', 'licence-account', 'day']) void queryClient.invalidateQueries({ queryKey: [key] });
+        }
         for (const queryKey of queriesFor(e.topic)) void queryClient.invalidateQueries({ queryKey });
       },
       onResync: () => void queryClient.invalidateQueries(),

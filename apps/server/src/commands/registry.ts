@@ -27,6 +27,7 @@ import { dayEnd, printSalesReport, printZReport, startDay } from './day-end.js';
 import { fireKot } from './fire-kot.js';
 import { importMenu } from './import-menu.js';
 import { installLicence } from './install-licence.js';
+import { activateLicence } from './activate-licence.js';
 import { importRecipes } from './import-recipes.js';
 import { removeItemImage } from './remove-item-image.js';
 import { setItemImage } from './set-item-image.js';
@@ -175,6 +176,7 @@ export const coreHandlers: readonly CommandHandler<unknown, unknown>[] = [
   // cloud sync (P4-05): reset by the admin; the rest internal to the sync agent
   resetSyncStream,
   recordSyncAck,
+  activateLicence,
   renewLicence,
   // billing + day
   printBill,
