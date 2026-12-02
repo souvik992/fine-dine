@@ -1,4 +1,4 @@
-import { formatINR, REJECT_REASONS, type OnlineOrderView, type OnlineStatus, type OutletConfig, type RejectReason } from '@dinepos/shared';
+import { formatINR, MENU_CHANNELS, MENU_CHANNEL_NAME, REJECT_REASONS, type OnlineOrderView, type OnlineStatus, type OutletConfig, type RejectReason } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlarmClock, TruckElectric, CheckCircle2, ChefHat, CircleAlert, Clock, Inbox, Map as MapIcon, PackageCheck, Printer, ReceiptText, ToggleRight, Wifi, WifiOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -18,7 +18,7 @@ const COLUMNS: Array<[Column, string, typeof Inbox]> = [
   ['ready', 'Ready', PackageCheck],
   ['out', 'On the way', TruckElectric],
 ];
-const CHANNEL_LABEL = { website: 'Website', app: 'App', swiggy: 'Swiggy', zomato: 'Zomato' } as const;
+const CHANNEL_LABEL = MENU_CHANNEL_NAME;
 const STEP_LABEL = { PREPARING: 'Preparing', READY: 'Ready', OUT_FOR_DELIVERY: 'Out for delivery', DELIVERED: 'Delivered', PICKED_UP: 'Collected' } as const;
 const ago = (ms: number, now: number) => {
   const m = Math.max(0, Math.round((now - ms) / 60_000));
@@ -38,7 +38,7 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
   const [now, setNow] = useState(() => Date.now());
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const [menuOnOff, setMenuOnOff] = useState(false);
-  const [dialog, setDialog] = useState<{ kind: 'reject' | 'rider' | 'cancel' | 'payment'; order: OnlineOrderView; to?: 'DELIVERED' | 'PICKED_UP' } | null>(null);
+  const [dialog, setDialog] = useState<{ kind: 'reject' | 'rider' | 'cancel' | 'payment' | 'ownly-contact'; order: OnlineOrderView; to?: 'DELIVERED' | 'PICKED_UP' } | null>(null);
   const config = useQuery({ queryKey: ['config'], queryFn: () => api.get<OutletConfig>('/v1/config'), staleTime: 60_000 });
   const storeLoc = config.data?.['online.settings'].serviceability.location ?? null;
   const [mapFor, setMapFor] = useState<OnlineOrderView | null>(null);
@@ -76,7 +76,7 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
   const card = (o: OnlineOrderView) => {
     const ord = o.order;
     const x = ord.external ?? null;
-    const platform = ord.channel === 'zomato' ? 'Zomato' : 'Swiggy';
+    const platform = CHANNEL_LABEL[ord.channel];
     const isNew = o.state === 'SENT_TO_STORE' || o.state === 'RECEIVED';
     const left = isNew ? timeLeft(ord.acceptBy, now) : null;
     const clock = prepClock(o.state, ord.etaAt, now);
@@ -167,6 +167,10 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
                 </span>
               ) : null}
               <span>{x.deliveredBy === 'platform' ? `${platform} rider delivers` : 'Your rider delivers'}</span>
+              {ord.channel === 'ownly' && x.platformTotal !== ord.total ? <span>Ownly customer total <b>{formatINR(x.platformTotal)}</b></span> : null}
+              {ord.channel === 'ownly' && manage && !finished ? (
+                <button className="font-semibold text-primary underline" onClick={() => setDialog({ kind: 'ownly-contact', order: o })}>Get contact number</button>
+              ) : null}
             </div>
             {x.notes.map((n, i) => (
               <div key={i} className="font-medium text-primary">
@@ -205,6 +209,7 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
             <div className="text-muted-foreground">
               Rider: {ord.rider.name}
               {ord.rider.phone ? ` (${ord.rider.phone})` : ''}
+              {x?.riderStatus ? ` · ${x.riderStatus}` : ''}
             </div>
           ) : null}
         </div>
@@ -236,7 +241,7 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
                   </button>
                 </>
               ) : null}
-              {nextSteps(o).map((to, i) => (
+              {nextSteps(o).filter((to) => ord.channel !== 'ownly' || x?.deliveredBy !== 'platform' || to === 'PREPARING' || to === 'READY').map((to, i) => (
                 <button
                   key={to}
                   className={`btn h-9 ${i === 0 ? 'btn-primary' : ''}`}
@@ -284,8 +289,7 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
   };
 
   const onlineSettings = config.data?.['online.settings'];
-  // all four channels, always, each with its selling switch (SetChannelSelling; managers too, like Menu on/off)
-  const channels = (['website', 'app', 'swiggy', 'zomato'] as const).map((c) => ({ c, on: onlineSettings?.channels[c] ?? true }));
+  const channels = MENU_CHANNELS.filter((c) => c !== 'pos').map((c) => ({ c, on: onlineSettings?.channels[c] ?? (c !== 'ownly') }));
   const live = s?.connection === 'connected';
   const sellingRight = can('menu.stock', true);
 
@@ -418,8 +422,39 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
       ) : null}
       {mapFor?.order.location ? <DeliveryMap order={mapFor} store={storeLoc ? { lat: storeLoc.lat, lng: storeLoc.lng } : null} onClose={() => setMapFor(null)} /> : null}
       {menuOnOff ? <MenuOnOffDialog onClose={() => setMenuOnOff(false)} /> : null}
+      {dialog?.kind === 'ownly-contact' ? <OwnlyContactDialog order={dialog.order} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'cancel' ? <CancelDialog order={dialog.order} onClose={() => setDialog(null)} onCancel={(reason) => void run(dialog.order.id, 'CancelOnlineOrder', { onlineOrderId: dialog.order.id, reason }, `${dialog.order.number} cancelled; its bill is void.`).then(() => setDialog(null))} /> : null}
     </div>
+  );
+}
+
+function OwnlyContactDialog({ order, onClose }: { order: OnlineOrderView; onClose: () => void }) {
+  const { api } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [contact, setContact] = useState<{ number: string; otp: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const lookup = async (to: 'customer' | 'rider') => {
+    setBusy(true);
+    setError(null);
+    setContact(null);
+    try {
+      setContact(await api.get<{ number: string; otp: string }>(`/v1/online/orders/${encodeURIComponent(order.id)}/ownly-contact?to=${to}`));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not reach the outlet server.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={`Ownly contact for ${order.number}`} onClose={onClose}>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn" disabled={busy} onClick={() => void lookup('customer')}>Customer</button>
+        {order.order.external?.deliveredBy === 'platform' && order.order.rider ? <button className="btn" disabled={busy} onClick={() => void lookup('rider')}>Rider</button> : null}
+      </div>
+      {busy ? <p className="mt-3 text-sm" role="status">Requesting a masked number…</p> : null}
+      {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}
+      {contact ? <p className="mt-3 text-sm" role="status">Call <b>{contact.number}</b> and enter PIN <b>{contact.otp}</b> when prompted.</p> : null}
+    </Modal>
   );
 }
 

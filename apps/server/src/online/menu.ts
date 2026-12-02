@@ -28,7 +28,7 @@ export interface PublishedMenuBody {
     priceIncludesTax: boolean;
     modifierGroupIds: string[];
     available: boolean;
-    channels: Array<'app' | 'website' | 'swiggy' | 'zomato'>;
+    channels: SalesChannel[];
     /** The dish's photo ("<sha256>.webp"), served by the hub once the connector uploaded it. */
     image: string | null;
     /** Menu on/off: channels the dish is switched off on (shown sold out there), the rest still sell it (contract `MenuItem.soldOutOn`). */
@@ -42,7 +42,8 @@ export interface PublishedMenuBody {
   options: {
     acceptMode: 'manual' | 'auto';
     acceptTimeoutMin: number;
-    channels: { app: boolean; website: boolean; swiggy: boolean; zomato: boolean };
+    channels: Omit<OnlineSettings['channels'], 'ownly'> & { ownly?: boolean };
+    ownlyPrepMinutes?: number;
     fulfilment: { pickup: boolean; delivery: boolean };
     payments: { online: boolean; cod: boolean };
   };
@@ -53,6 +54,7 @@ export interface PublishedMenuBody {
 export function publishedMenu(db: Db, settings: OnlineSettings, cfg: OutletConfig): { body: PublishedMenuBody; hash: string } {
   const menu = getMenu(db) as MenuSnapshot;
   const sync = cfg['online.menuSync'];
+  const { ownly, ...existingChannels } = settings.channels;
   // each dish is sold on the channels switched on that list it (menu sync; Swiggy / Zomato too, P6-06: the hub sends this
   // menu to UrbanPiper, so platform orders come back with these ids), at each channel's own price
   const on = SALES_CHANNELS.filter((c) => settings.channels[c]);
@@ -93,7 +95,8 @@ export function publishedMenu(db: Db, settings: OnlineSettings, cfg: OutletConfi
     options: {
       acceptMode: settings.acceptMode,
       acceptTimeoutMin: settings.acceptTimeoutMin,
-      channels: { app: settings.channels.app, website: settings.channels.website, swiggy: settings.channels.swiggy, zomato: settings.channels.zomato },
+      channels: { ...existingChannels, ...(ownly ? { ownly } : {}) },
+      ...(ownly ? { ownlyPrepMinutes: settings.prepMinutes } : {}),
       fulfilment: settings.fulfilment,
       payments: settings.payments,
     },

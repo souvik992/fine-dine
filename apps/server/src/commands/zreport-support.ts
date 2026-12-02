@@ -14,6 +14,7 @@ const ORDER_TYPE: Record<string, string> = {
   app: 'App',
   swiggy: 'Swiggy',
   zomato: 'Zomato',
+  ownly: 'Ownly',
 };
 
 /** Settled bills of the date (the sales); split bills count one each. */

@@ -62,6 +62,7 @@ export class OnlineConnector {
   private state: OnlineStatus['connection'] = 'off';
   private lastError: string | null = null;
   private lastEventAt: string | null = null;
+  private ownly: OnlineStatus['ownly'];
   private running = false;
   private abort: AbortController | null = null;
   private wake: (() => void) | null = null;
@@ -80,7 +81,10 @@ export class OnlineConnector {
   start(): void {
     this.unsubscribe ??= this.o.bus.subscribe((e) => {
       if (e.event === 'online.outbox') void this.flush();
-      else if (e.event === 'online.linked' || e.event === 'config.changed' || e.event === 'day.changed' || e.event === 'addon.hub') this.refresh();
+      else if (e.event === 'online.linked') {
+        this.ownly = undefined;
+        this.refresh();
+      } else if (e.event === 'config.changed' || e.event === 'day.changed' || e.event === 'addon.hub') this.refresh();
       else if (e.event === 'menu.changed' || e.event === 'stock.changed') void this.publish();
     });
     this.refresh();
@@ -106,6 +110,7 @@ export class OnlineConnector {
       notAcceptingReason: !this.settings().enabled ? 'online-off' : currentBusinessDate(this.o.db) === null ? 'no-business-day' : null,
       pendingActions: pending,
       menuVersion: link.menu_version,
+      ...(link.device_key && this.ownly ? { ownly: this.ownly } : {}),
     };
   }
 
@@ -313,12 +318,16 @@ export class OnlineConnector {
       this.o.execute('RecordOnlinePublish', { hash, version }, SYSTEM_ACTOR);
     }
     const accepting = this.accepting();
-    await this.o.fetch(this.url('/v1/pos/status'), {
+    const response = await this.o.fetch(this.url('/v1/pos/status'), {
       method: 'PUT',
       headers: this.headers({ 'content-type': 'application/json' }),
       body: JSON.stringify(accepting ? { accepting: true } : { accepting: false, reason: 'The restaurant is not taking online orders right now.' }),
       signal: AbortSignal.timeout(10_000),
     });
+    if (response.ok) {
+      const result = (await response.json().catch(() => null)) as { ownly?: OnlineStatus['ownly'] } | null;
+      if (link.device_key === linkRow(this.o.db).device_key) this.ownly = result?.ownly;
+    }
   }
 
   /**

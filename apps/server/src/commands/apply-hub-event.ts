@@ -1,7 +1,7 @@
 import { applyHubEventSchema, HUB_ORDER_STATES, type HubEvent, type HubOrder } from '@dinepos/shared';
 import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
-import { enqueueHubAction, findOnline, linkRow, onlineChanged, setOnlineState } from '../online/online-support.js';
+import { enqueueHubAction, findOnline, hubOrder, linkRow, onlineChanged, setOnlineState } from '../online/online-support.js';
 
 /**
  * Internal (P4-06): one event from the hub's stream, applied once — events at or below the stored number are ignored
@@ -40,6 +40,9 @@ export const applyHubEvent = defineCommand({
     } else if (ev.type === 'order.updated') {
       const o = findOnline(db, ev.orderId);
       if (o && o.state !== ev.state && HUB_ORDER_STATES.includes(ev.state)) setOnlineState(ctx, o.id, ev.state);
+    } else if (ev.type === 'order.rider') {
+      const o = findOnline(db, ev.orderId);
+      if (o && hubOrder(o).channel === 'ownly') setOnlineState(ctx, o.id, o.state, { rider: ev.rider, riderStatus: ev.riderStatus });
     }
     db.prepare('UPDATE online_link SET last_seq = ? WHERE id = 1').run(ev.seq);
     return { result: { applied: true } };

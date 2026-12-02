@@ -214,7 +214,7 @@ export function FloorScreen({
         </button>
       ) : null}
       {can('menu.stock', true) ? (
-        <button className="btn h-10" onClick={() => setPanel('menu')} title="Switch dishes off or on for the POS, website, app, Swiggy and Zomato">
+        <button className="btn h-10" onClick={() => setPanel('menu')} title="Switch dishes off or on for the POS and each online channel">
           <ToggleRight className="h-4 w-4" /> Menu on/off
         </button>
       ) : null}

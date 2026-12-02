@@ -7,7 +7,7 @@ import { resolveSession } from '../auth/sessions.js';
 import { PosError } from '../core/errors.js';
 import type { Db } from '../db/connection.js';
 import type { Execute, OnlineConnector } from '../online/connector.js';
-import { onlineView, type OnlineOrderRow } from '../online/online-support.js';
+import { findOnline, hubOrder, linkRow, onlineView, type OnlineOrderRow } from '../online/online-support.js';
 
 /** "https://orders.example.in/connect/ABCD-EFGH" → hub address + code. Plain http only for a hub on this PC (testing). */
 export function parseConnectLink(link: string): { hubUrl: string; code: string } {
@@ -40,6 +40,29 @@ export function onlineRoutes(app: FastifyInstance, deps: { db: Db; now: () => Da
     const orders: OnlineOrderView[] = rows.map((r) => onlineView(db, r));
     void reply.header('cache-control', 'no-store').send({ orders });
     return reply;
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { to?: string } }>('/v1/online/orders/:id/ownly-contact', async (req, reply) => {
+    requireRight(db, req, 'online.orders', now());
+    const order = findOnline(db, req.params.id);
+    if (!order || hubOrder(order).channel !== 'ownly') throw new PosError('NOT_FOUND', 'Ownly order not found.');
+    const target = req.query.to;
+    if (target !== 'customer' && target !== 'rider') throw new PosError('VALIDATION', 'Choose the customer or rider.');
+    const link = linkRow(db);
+    if (!link.hub_url || !link.device_key) throw new PosError('INVALID_STATE', 'Connect to the order hub first.');
+    const failure = 'Ownly could not provide a contact number right now.';
+    let response: Response;
+    try {
+      response = await (deps.fetch ?? fetch)(`${link.hub_url}/v1/pos/orders/${encodeURIComponent(order.id)}/ownly-contact?to=${target}`, {
+        headers: { authorization: `Bearer ${link.device_key}` }, redirect: 'error', signal: AbortSignal.timeout(12_000),
+      });
+    } catch {
+      throw new PosError('INVALID_STATE', failure);
+    }
+    const data = await response.json().catch(() => null) as { number?: string; otp?: string; error?: { message?: string } } | null;
+    if (!response.ok || !data?.number || !data.otp) throw new PosError('INVALID_STATE', data?.error?.message ?? failure);
+    void reply.header('cache-control', 'no-store');
+    return { number: data.number, otp: data.otp };
   });
 
   /**

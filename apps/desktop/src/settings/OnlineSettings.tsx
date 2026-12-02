@@ -1,4 +1,4 @@
-import { formatINR, parseRupees, type ChannelSync, type OnlineSettings as Settings, type OnlineStatus, type OutletConfig, type SalesChannel, type Serviceability } from '@dinepos/shared';
+import { formatINR, MENU_CHANNELS, MENU_CHANNEL_NAME, parseRupees, type ChannelSync, type OnlineSettings as Settings, type OnlineStatus, type OutletConfig, type SalesChannel, type Serviceability } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link2, Plus, SlidersHorizontal, Trash2, Unlink } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -70,9 +70,9 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
   return (
     <div className="max-w-4xl">
       {orders ? (
-        <SectionHeader title="Online orders" subtitle="Orders from your website, app, Swiggy and Zomato arrive through the order hub. Delivery areas, charges and hours are in Serviceability." />
+        <SectionHeader title="Online orders" subtitle="Orders from your website, app, Swiggy, Zomato and Ownly arrive through the order hub. Set delivery areas, charges and hours in Serviceability." />
       ) : (
-        <SectionHeader title="Serviceability" subtitle="Where you deliver and what it costs, pickup, the store’s location and the hours you take online orders. The hub checks every order against these." />
+        <SectionHeader title="Serviceability" subtitle="Set delivery bands and pickup for your website and app, plus the store location and online opening hours." />
       )}
 
       {orders ? (
@@ -139,15 +139,15 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
 
         <SettingsCard title="Channels">
           {/* P6-06: Swiggy / Zomato through UrbanPiper on the order hub (the hub admin links the outlet there) */}
-          {(['website', 'app', 'swiggy', 'zomato'] as const).map((c) => (
-            <SwitchRow key={c} checked={s.channels[c]} onChange={(v) => set({ channels: { ...s.channels, [c]: v } })} label={CHANNEL_NAME[c]} hint={CHANNEL_HINT[c]} icon={<ChannelLogo channel={c} px={36} />}>
+          {MENU_CHANNELS.filter((c) => c !== 'pos').map((c) => (
+            <SwitchRow key={c} checked={s.channels[c]} onChange={(v) => set({ channels: { ...s.channels, [c]: v } })} label={CHANNEL_NAME[c]} hint={c === 'ownly' && st?.ownly && s.enabled ? ownlyStatus(st.ownly) : CHANNEL_HINT[c]} icon={<ChannelLogo channel={c} px={36} />}>
               <button type="button" className="btn h-8 px-2 text-xs" onClick={() => setSyncing(c)} title="Menu sync: which dishes this channel lists, and its prices" aria-label={`Menu sync for ${CHANNEL_NAME[c]}`}>
                 <SlidersHorizontal className="h-3.5 w-3.5" /> Menu sync{syncNote(config.data['online.menuSync'][c])}
               </button>
             </SwitchRow>
           ))}
-          {(s.channels.swiggy || s.channels.zomato) && (
-            <p className="pb-1 pt-2 text-xs text-muted-foreground">Swiggy and Zomato bills are paid as “Other” (the platform pays later), except cash your own rider collects.</p>
+          {(s.channels.swiggy || s.channels.zomato || s.channels.ownly) && (
+            <p className="pb-1 pt-2 text-xs text-muted-foreground">Marketplace orders settle as “Other” when the platform collects payment. Cash your own rider collects is settled at delivery.</p>
           )}
         </SettingsCard>
 
@@ -311,6 +311,7 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
             Copy Monday to all days
           </button>
         </div>
+        {s.channels.ownly ? <p className="mb-2 text-sm text-muted-foreground">Ownly uses these hours, the store location and the packaging charge. Manage Ownly delivery coverage in Ownly.</p> : null}
         <table className="text-sm" aria-label="Opening hours">
           <tbody>
             {DAYS.map((name, d) => {
@@ -366,12 +367,19 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
   );
 }
 
-const CHANNEL_NAME: Record<SalesChannel, string> = { website: 'Website', app: 'App', swiggy: 'Swiggy', zomato: 'Zomato' };
+const CHANNEL_NAME = MENU_CHANNEL_NAME;
+function ownlyStatus(status: NonNullable<OnlineStatus['ownly']>): string {
+  if (!status.enabled) return 'Ownly is paused in PosiNext Cloud.';
+  if (status.menuPending) return 'Ownly is processing your menu.';
+  if (!status.menuPublished) return 'Waiting for Ownly to confirm your menu.';
+  return status.ordering ? 'Ownly is taking orders.' : 'Ownly ordering is closed.';
+}
 const CHANNEL_HINT: Record<SalesChannel, string> = {
   website: 'Your own ordering website.',
   app: 'Your own ordering app.',
   swiggy: 'Through the order hub’s Swiggy link.',
   zomato: 'Through the order hub’s Zomato link.',
+  ownly: 'Link this restaurant in PosiNext Cloud to receive Ownly delivery orders.',
 };
 /** The hub's reject-after choices (2–15 minutes, as onlineSettingsSchema allows). */
 const ACCEPT_MINUTES = [2, 3, 5, 7, 10, 15];

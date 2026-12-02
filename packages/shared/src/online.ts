@@ -4,6 +4,11 @@ import { z } from 'zod';
 import { mulDivRound } from './money.js';
 import { tendersSchema } from './schemas/commands/tenders.js';
 
+export const PLATFORM_CHANNELS = ['swiggy', 'zomato', 'ownly'] as const;
+export type PlatformChannel = (typeof PLATFORM_CHANNELS)[number];
+export const SALES_CHANNELS = ['app', 'website', ...PLATFORM_CHANNELS] as const;
+export type SalesChannel = (typeof SALES_CHANNELS)[number];
+
 export const HUB_ORDER_STATES = [
   'PLACED', 'PAYMENT_PENDING', 'PAYMENT_FAILED', 'SENT_TO_STORE', 'RECEIVED',
   'ACCEPTED', 'REJECTED', 'AUTO_REJECTED', 'PREPARING', 'READY',
@@ -27,7 +32,7 @@ export interface HubOrderLine {
 
 /** A Swiggy / Zomato order's own details, as the hub sends them (contract `ExternalOrder`, P6-06). Paise. */
 export interface HubExternalOrder {
-  platform: 'swiggy' | 'zomato';
+  platform: PlatformChannel;
   /** The platform's own order number (what its rider and the customer quote). */
   orderId: string;
   /** Who delivers: the platform's riders, or the store's own (self-delivery). */
@@ -40,6 +45,8 @@ export interface HubExternalOrder {
   discounts: Array<{ title: string; amount: number; byStore: boolean }>;
   /** Things the store should know before accepting (an item not on the menu, cash the rider collects, ...). */
   notes: string[];
+  riderStatus?: string | null;
+  prepTime?: { min: number; max: number; suggested: number };
 }
 
 /** An order as the hub sends it (contract `Order`). */
@@ -47,7 +54,7 @@ export interface HubOrder {
   id: string;
   number: string;
   storeId: string;
-  channel: 'app' | 'website' | 'swiggy' | 'zomato';
+  channel: SalesChannel;
   state: HubOrderState;
   fulfilment: 'PICKUP' | 'DELIVERY';
   payment: 'ONLINE' | 'COD';
@@ -76,7 +83,7 @@ export interface HubOrder {
 }
 
 /** A Swiggy / Zomato order (the platform arranges the customer, the price shown and usually the delivery). */
-export const isPlatformOrder = (o: Pick<HubOrder, 'channel'>): boolean => o.channel === 'swiggy' || o.channel === 'zomato';
+export const isPlatformOrder = (o: Pick<HubOrder, 'channel'>): o is { channel: PlatformChannel } => PLATFORM_CHANNELS.some((c) => c === o.channel);
 
 /**
  * Is the money collected at the door (cash on delivery or at pickup, settled when the order is finished)? Website/app
@@ -92,7 +99,8 @@ export type HubEvent =
   | { seq: number; type: 'order.cancelled'; at: number; orderId: string; by: 'customer' | 'aggregator'; reasonText: string | null }
   | { seq: number; type: 'order.auto_rejected'; at: number; orderId: string }
   | { seq: number; type: 'order.updated'; at: number; orderId: string; state: HubOrderState; by: 'pos' | 'aggregator' }
-  | { seq: number; type: 'order.rider' | 'order.notice'; at: number; orderId: string };
+  | { seq: number; type: 'order.rider'; at: number; orderId: string; rider: HubOrder['rider']; riderStatus?: string | null }
+  | { seq: number; type: 'order.notice'; at: number; orderId: string };
 
 // ---------------------------------------------------------------- settings
 
@@ -133,9 +141,6 @@ export const DEFAULT_SERVICEABILITY: Serviceability = {
 
 // ---------------------------------------------------------------- menu sync per channel (quickPOS ODS)
 
-export const SALES_CHANNELS = ['app', 'website', 'swiggy', 'zomato'] as const;
-export type SalesChannel = (typeof SALES_CHANNELS)[number];
-
 /**
  * One channel's menu: which dishes it lists (all / all except / only; menu item ids, every size of a dish together)
  * and its prices — the POS price, or the POS price changed by a percentage (to the nearest rupee) with prices set per
@@ -152,10 +157,10 @@ export const channelSyncSchema = z
   })
   .strict();
 export type ChannelSync = z.infer<typeof channelSyncSchema>;
-export const menuSyncSchema = z.object({ app: channelSyncSchema, website: channelSyncSchema, swiggy: channelSyncSchema, zomato: channelSyncSchema }).strict();
-export type MenuSync = z.infer<typeof menuSyncSchema>;
 const everything: ChannelSync = { mode: 'all', items: [], pricing: 'same', markupBp: 0, prices: {} };
-export const DEFAULT_MENU_SYNC: MenuSync = { app: everything, website: everything, swiggy: everything, zomato: everything };
+export const menuSyncSchema = z.object({ app: channelSyncSchema, website: channelSyncSchema, swiggy: channelSyncSchema, zomato: channelSyncSchema, ownly: channelSyncSchema.default(everything) }).strict();
+export type MenuSync = z.infer<typeof menuSyncSchema>;
+export const DEFAULT_MENU_SYNC: MenuSync = { app: everything, website: everything, swiggy: everything, zomato: everything, ownly: everything };
 
 /** Does this channel list the dish? */
 export const channelLists = (s: ChannelSync, menuItemId: string): boolean => s.mode === 'all' || (s.mode === 'include' ? s.items.includes(menuItemId) : !s.items.includes(menuItemId));
@@ -180,7 +185,7 @@ export const onlineSettingsSchema = z
     acceptMode: z.enum(['manual', 'auto']),
     acceptTimeoutMin: z.number().int().min(2).max(15),
     /** Where the outlet sells (Swiggy / Zomato through UrbanPiper on the hub, P6-06): all on unless switched off; settings saved before keep loading. */
-    channels: z.object({ app: z.boolean(), website: z.boolean(), swiggy: z.boolean().default(true), zomato: z.boolean().default(true) }).strict(),
+    channels: z.object({ app: z.boolean(), website: z.boolean(), swiggy: z.boolean().default(true), zomato: z.boolean().default(true), ownly: z.boolean().default(false) }).strict(),
     fulfilment: z.object({ pickup: z.boolean(), delivery: z.boolean() }).strict(),
     payments: z.object({ online: z.boolean(), cod: z.boolean() }).strict(),
     /** GST on delivery and packaging charges (basis points); 0% (exempt) unless chosen. Null ("Not set"): no fees can be charged (the hub refuses them). */
@@ -195,14 +200,14 @@ export const onlineSettingsSchema = z
 export type OnlineSettings = z.infer<typeof onlineSettingsSchema>;
 
 /** Online orders bar: stop or start selling on one channel (right menu.stock, like Menu on/off). */
-export const setChannelSellingSchema = z.object({ channel: z.enum(['website', 'app', 'swiggy', 'zomato']), on: z.boolean() }).strict();
+export const setChannelSellingSchema = z.object({ channel: z.enum(SALES_CHANNELS), on: z.boolean() }).strict();
 export type SetChannelSellingPayload = z.infer<typeof setChannelSellingSchema>;
 
 export const DEFAULT_ONLINE_SETTINGS: OnlineSettings = {
   enabled: false,
   acceptMode: 'manual',
   acceptTimeoutMin: 5,
-  channels: { app: true, website: true, swiggy: true, zomato: true },
+  channels: { app: true, website: true, swiggy: true, zomato: true, ownly: false },
   fulfilment: { pickup: true, delivery: false },
   payments: { online: true, cod: true },
   feeTaxBp: 0,
@@ -225,6 +230,7 @@ export interface OnlineStatus {
   notAcceptingReason?: 'online-off' | 'no-business-day' | null;
   pendingActions: number;
   menuVersion: number;
+  ownly?: { enabled: boolean; menuPublished: boolean; menuPending: boolean; ordering: boolean | null };
 }
 
 /** An online order as the terminals show it. */

@@ -1,4 +1,4 @@
-import { acceptOnlineOrderSchema, cashAtDoor, fireKotSchema, formatINR, isPlatformOrder, newId, printBillSchema } from '@dinepos/shared';
+import { acceptOnlineOrderSchema, cashAtDoor, fireKotSchema, formatINR, isPlatformOrder, MENU_CHANNEL_NAME, newId, printBillSchema } from '@dinepos/shared';
 import { defineCommand, type OrderRow } from '../core/command-handler.js';
 import type { CommandContext } from '../core/context.js';
 import { PosError } from '../core/errors.js';
@@ -61,7 +61,9 @@ export const acceptOnlineOrder = defineCommand({
         { reason: 'price', posTotalPaise: priced.totalPaise, customerTotalPaise: order.total, problem: priced.problem },
       );
     }
-    const prep = p.prepMinutes ?? (order.fulfilment === 'PICKUP' ? settings.serviceability.pickup.etaMinutes : settings.prepMinutes);
+    const range = order.channel === 'ownly' ? order.external?.prepTime : undefined;
+    const requestedPrep = p.prepMinutes ?? range?.suggested ?? (order.fulfilment === 'PICKUP' ? settings.serviceability.pickup.etaMinutes : settings.prepMinutes);
+    const prep = range ? Math.min(range.max, Math.max(range.min, requestedPrep)) : requestedPrep;
 
     // 1. The DinePOS order (no table), linked first: its KOT and bill print the online order's number.
     const orderId = newId();
@@ -99,7 +101,7 @@ export const acceptOnlineOrder = defineCommand({
     if (isPlatformOrder(order) && !cashAtDoor(order)) {
       // P6-06: the platform pays the outlet later (payment mode `other`, reference = the platform's order number);
       // a cash order the outlet's own rider delivers is settled in cash when delivered, like any cash order
-      const name = order.channel === 'swiggy' ? 'Swiggy' : 'Zomato';
+      const name = MENU_CHANNEL_NAME[order.channel];
       settleBill(ctx, reload(db, orderId), billId, [{ mode: 'other', amountPaise: totalPaise, ref: `${name} ${order.external?.orderId ?? oo.number}`.slice(0, 60) }]);
     } else if (order.payment === 'ONLINE' && order.paid) {
       const ref = `${oo.number}${totalPaise !== order.total ? ` (customer paid ${formatINR(order.total)})` : ''}`.slice(0, 60);

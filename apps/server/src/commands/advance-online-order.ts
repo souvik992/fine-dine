@@ -27,6 +27,9 @@ export const advanceOnlineOrder = defineCommand({
     const oo = requireOnline(ctx, p.onlineOrderId);
     const order = hubOrder(oo);
     const rule = NEXT[p.to]!;
+    if (order.channel === 'ownly' && order.external?.deliveredBy === 'platform' && rule.fulfilment) {
+      throw new PosError('INVALID_STATE', 'Ownly updates this order after its rider collects it.');
+    }
     if (!rule.from.includes(oo.state) || (rule.fulfilment && rule.fulfilment !== order.fulfilment)) {
       throw new PosError('INVALID_STATE', `A ${order.fulfilment.toLowerCase()} order cannot go from ${oo.state.toLowerCase().replace(/_/g, ' ')} to ${p.to.toLowerCase().replace(/_/g, ' ')}.`, { state: oo.state, to: p.to });
     }

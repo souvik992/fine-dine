@@ -1,11 +1,12 @@
 import type { HubOrder } from '@dinepos/shared';
-import { Globe, Smartphone } from 'lucide-react';
+import { Globe, Smartphone, Utensils } from 'lucide-react';
 
 type Channel = HubOrder['channel'];
 
 const LOOK: Record<Channel, { label: string; title: string; tile: string; text: string; stripe: string }> = {
   swiggy: { label: 'Swiggy', title: 'Swiggy', tile: 'bg-[#FC8019] text-white', text: 'text-[#C2410C] font-extrabold tracking-tight', stripe: 'border-l-[#FC8019]' },
   zomato: { label: 'zomato', title: 'Zomato', tile: 'bg-[#E23744] text-white', text: 'text-[#CB202D] font-extrabold italic tracking-tight', stripe: 'border-l-[#E23744]' },
+  ownly: { label: 'Ownly', title: 'Ownly', tile: 'bg-teal-700 text-white', text: 'text-teal-700 dark:text-teal-300 font-semibold', stripe: 'border-l-teal-700' },
   website: { label: 'Website', title: 'The store’s website', tile: 'bg-[#2563EB] text-white', text: 'text-[#1D4ED8] font-semibold', stripe: 'border-l-[#2563EB]' },
   app: { label: 'App', title: 'The store’s app', tile: 'bg-[#7C3AED] text-white', text: 'text-[#6D28D9] font-semibold', stripe: 'border-l-[#7C3AED]' },
 };
@@ -23,6 +24,8 @@ export function ChannelLogo({ channel, px }: { channel: Channel; px: number }) {
         <svg viewBox="0 0 24 24" width={px * 0.8} height={px * 0.8}>
           <text x="12" y="17.5" textAnchor="middle" fontSize="19" fontWeight="900" fontStyle="italic" fontFamily="Arial, Helvetica, sans-serif" fill="currentColor">z</text>
         </svg>
+      ) : channel === 'ownly' ? (
+        <Utensils style={{ width: px * 0.62, height: px * 0.62 }} strokeWidth={2.4} />
       ) : channel === 'website' ? (
         <Globe style={{ width: px * 0.62, height: px * 0.62 }} strokeWidth={2.4} />
       ) : (
