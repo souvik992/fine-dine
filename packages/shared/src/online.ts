@@ -123,10 +123,8 @@ export type Serviceability = z.infer<typeof serviceabilitySchema>;
 const everyDay = (open: string, close: string) => Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, [{ open, close }]])) as Serviceability['hours'];
 export const DEFAULT_SERVICEABILITY: Serviceability = {
   location: null,
-  zones: [
-    { upToKm: 3, deliveryFee: 2000, minOrder: 10000, freeDeliveryAbove: 50000, etaMinutes: 35 },
-    { upToKm: 6, deliveryFee: 4000, minOrder: 20000, freeDeliveryAbove: null, etaMinutes: 50 },
-  ],
+  // one band to start with (Add a band for more)
+  zones: [{ upToKm: 3, deliveryFee: 2000, minOrder: 10000, freeDeliveryAbove: 50000, etaMinutes: 35 }],
   packagingFee: 0,
   pickup: { minOrder: 0, etaMinutes: 25 },
   hours: everyDay('12:00', '23:00'),
