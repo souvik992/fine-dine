@@ -215,6 +215,16 @@ Each task lists **Read first**, **Build**, and **Accept** (acceptance criteria �
   rider collects takes no payment at the door; a self-delivery cash order is settled in cash when delivered; with the
   platforms on, each dish lists them; old settings load with both off. Not yet: the platform's OTP and rider on the
   order card, platform requests (items out of stock, rider check), per-platform menu and prices.
+- [x] **P6-07 Swiggy / Zomato set up by the owner from the POS** (added 2026-12-04: shops waited on the hub admin to
+  link them). Read first: posinext-cloud `hub/src/urbanpiper.ts`, `apps/server/src/online/platform-link.ts`. Settings ›
+  Online orders › **Swiggy & Zomato** (once connected to the hub, admin): the Swiggy restaurant ID and Zomato Res ID,
+  city, address, phone, packaging, on/off; Save, **1. Send store details**, **2. Send menu**, and the hub's last 10
+  activity lines. The server passes them to the hub's `/v1/pos/urbanpiper` with the outlet's device key (nothing stored
+  here). The hub keeps its one UrbanPiper account to itself, keeps the UrbanPiper store id (the store address unless the
+  admin changes it), sends the ids to UrbanPiper as `platform_data`, and lets each send happen once a minute per store.
+  Accept: not connected or not admin is refused before the hub is called; a platform chosen without its id is refused;
+  the hub's refusals (no UrbanPiper account, once a minute, unknown outlet) come back in its words; one shop never sees
+  another's details. Not yet: checked against UrbanPiper's real test account (`platform_data` shape).
 
 
 ## Phase 7 — Accounts, demos, automatic licences, billing (ADR-0006)

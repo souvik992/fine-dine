@@ -8,6 +8,7 @@ import { PosError } from '../core/errors.js';
 import type { Db } from '../db/connection.js';
 import type { Execute, OnlineConnector } from '../online/connector.js';
 import { findOnline, hubOrder, linkRow, onlineView, type OnlineOrderRow } from '../online/online-support.js';
+import { PlatformLink } from '../online/platform-link.js';
 
 /** "https://orders.example.in/connect/ABCD-EFGH" → hub address + code. Plain http only for a hub on this PC (testing). */
 export function parseConnectLink(link: string): { hubUrl: string; code: string } {
@@ -105,4 +106,31 @@ export function onlineRoutes(app: FastifyInstance, deps: { db: Db; now: () => Da
     deps.connector.refresh();
     return deps.connector.status();
   });
+
+  // ---- Swiggy / Zomato set-up by the owner (admin), through the order hub's UrbanPiper link
+  const platforms = new PlatformLink(db, deps.fetch);
+  app.get('/v1/online/platforms', async (req, reply) => {
+    requireRight(db, req, 'admin', now());
+    return reply.header('cache-control', 'no-store').send(await platforms.view());
+  });
+  app.post('/v1/online/platforms', async (req) => {
+    requireRight(db, req, 'admin', now());
+    return platforms.save(req.body);
+  });
+  /** Step 1: the outlet's details to Swiggy / Zomato (UrbanPiper). The hub needs this outlet's latest settings first. */
+  app.post('/v1/online/platforms/store', async (req) => {
+    requireRight(db, req, 'admin', now());
+    await publishFirst();
+    return platforms.sendStore();
+  });
+  /** Step 2, once the store is accepted: the menu (with each channel's dishes and prices). */
+  app.post('/v1/online/platforms/menu', async (req) => {
+    requireRight(db, req, 'admin', now());
+    await publishFirst();
+    return platforms.sendMenu();
+  });
+  /** The menu and settings to the hub now, so it sends what the POS has (not needed when the hub is not connected: it says so). */
+  const publishFirst = async () => {
+    if (deps.connector.status().connection === 'connected') await deps.connector.publish(true).catch(() => undefined);
+  };
 }

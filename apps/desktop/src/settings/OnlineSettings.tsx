@@ -7,6 +7,7 @@ import { useApp } from '../app-context.js';
 import { ChannelLogo } from '../online/ChannelBadge.js';
 import { ErrorText, Field, SectionHeader, SwitchRow, useSave } from './common.js';
 import { MenuSyncDialog } from './MenuSyncDialog.js';
+import { PlatformLinkCard } from './PlatformLinkCard.js';
 import { StoreLocationMap } from './StoreLocationMap.js';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -109,6 +110,9 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
       </div>
       ) : null}
 
+      {/* Swiggy / Zomato set up by the owner here, through the hub's UrbanPiper link (once connected to the hub) */}
+      {orders && st?.paired ? <PlatformLinkCard /> : null}
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -138,7 +142,7 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
         </SettingsCard>
 
         <SettingsCard title="Channels">
-          {/* P6-06: Swiggy / Zomato through UrbanPiper on the order hub (the hub admin links the outlet there) */}
+          {/* P6-06: Swiggy / Zomato through UrbanPiper on the order hub (linked in the Swiggy & Zomato card above) */}
           {MENU_CHANNELS.filter((c) => c !== 'pos').map((c) => (
             <SwitchRow key={c} checked={s.channels[c]} onChange={(v) => set({ channels: { ...s.channels, [c]: v } })} label={CHANNEL_NAME[c]} hint={c === 'ownly' && st?.ownly && s.enabled ? ownlyStatus(st.ownly) : CHANNEL_HINT[c]} icon={<ChannelLogo channel={c} px={36} />}>
               <button type="button" className="btn h-8 px-2 text-xs" onClick={() => setSyncing(c)} title="Menu sync: which dishes this channel lists, and its prices" aria-label={`Menu sync for ${CHANNEL_NAME[c]}`}>
@@ -377,8 +381,8 @@ function ownlyStatus(status: NonNullable<OnlineStatus['ownly']>): string {
 const CHANNEL_HINT: Record<SalesChannel, string> = {
   website: 'Your own ordering website.',
   app: 'Your own ordering app.',
-  swiggy: 'Through the order hub’s Swiggy link.',
-  zomato: 'Through the order hub’s Zomato link.',
+  swiggy: 'Through the order hub. Link your Swiggy outlet in Swiggy & Zomato above.',
+  zomato: 'Through the order hub. Link your Zomato outlet in Swiggy & Zomato above.',
   ownly: 'Link this restaurant in PosiNext Cloud to receive Ownly delivery orders.',
 };
 /** The hub's reject-after choices (2–15 minutes, as onlineSettingsSchema allows). */
