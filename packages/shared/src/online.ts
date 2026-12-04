@@ -284,6 +284,42 @@ export const platformLinkInputSchema = z
   });
 export type PlatformLinkInput = z.infer<typeof platformLinkInputSchema>;
 
+/**
+ * `GET /v1/online/ownly`: the outlet's Ownly link as the hub keeps it (posinext-cloud `GET /v1/pos/ownly`). Never the
+ * keys. `ready` false: the hub is not set up for Ownly yet (only the POS provider can do that).
+ */
+export interface OwnlyLinkView {
+  ready: boolean;
+  linked: boolean;
+  restaurantId: string;
+  enabled: boolean;
+  menuPublished: boolean;
+  menuPending: boolean;
+  /** Ownly's own on/off for the restaurant, when known. */
+  ordering: boolean | null;
+  lastError: string | null;
+  pendingUpdates: number;
+  failedUpdates: number;
+  /** The addresses to give Ownly for orders, order status and rider updates. */
+  webhooks: { order: string; status: string; rider: string } | null;
+}
+
+/** `POST /v1/online/ownly` (admin): the keys from Ownly. Keys left empty keep the saved ones (all are needed the first time). */
+export const ownlyLinkInputSchema = z
+  .object({
+    restaurantId: z.string().trim().min(1, 'Enter the Ownly restaurant ID').max(100),
+    apiKey: z.string().trim().max(512),
+    inventoryAuth: z
+      .string()
+      .trim()
+      .max(1024)
+      .regex(/^(|Basic [A-Za-z0-9+/]+=*)$/i, 'The inventory authorization starts with "Basic " (as Ownly gave it)'),
+    webhookKey: z.string().trim().max(512),
+    enabled: z.boolean(),
+  })
+  .strict();
+export type OwnlyLinkInput = z.infer<typeof ownlyLinkInputSchema>;
+
 /** An online order as the terminals show it. */
 export interface OnlineOrderView {
   id: string;

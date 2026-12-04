@@ -217,9 +217,13 @@ Each task lists **Read first**, **Build**, and **Accept** (acceptance criteria �
   order card, platform requests (items out of stock, rider check), per-platform menu and prices.
 - [x] **P6-07 Swiggy / Zomato set up by the owner from the POS** (added 2026-12-04: shops waited on the hub admin to
   link them). Read first: posinext-cloud `hub/src/urbanpiper.ts`, `apps/server/src/online/platform-link.ts`. Settings ›
-  Online orders › **Swiggy & Zomato** (once connected to the hub, admin): the Swiggy restaurant ID and Zomato Res ID,
-  city, address, phone, packaging, on/off; Save, **1. Send store details**, **2. Send menu**, and the hub's last 10
-  activity lines. The server passes them to the hub's `/v1/pos/urbanpiper` with the outlet's device key (nothing stored
+  Online orders › Channels: Swiggy and Zomato each get **Setup** (before Menu sync; once connected to the hub, admin),
+  a popup with the platform's restaurant ID (Zomato: Res ID) and the store details both share (city, address, phone,
+  packaging); Save, **1. Send store details**, **2. Send menu**, and the hub's last 10 activity lines. Setup shows a
+  tick once the platform's id is saved. Ownly gets **Setup** too (2026-12-05): its restaurant ID and the three keys
+  from Ownly (API key, inventory authorization, inbound webhook key; kept only on the hub, never shown back, empty keeps
+  the saved ones), take Ownly orders on/off, Republish menu, the menu's state and the three addresses to give Ownly
+  (`/v1/online/ownly` → hub `/v1/pos/ownly`). The server passes them to the hub's `/v1/pos/urbanpiper` with the outlet's device key (nothing stored
   here). The hub keeps its one UrbanPiper account to itself, keeps the UrbanPiper store id (the store address unless the
   admin changes it), sends the ids to UrbanPiper as `platform_data`, and lets each send happen once a minute per store.
   Accept: not connected or not admin is refused before the hub is called; a platform chosen without its id is refused;

@@ -1,7 +1,8 @@
-// Swiggy / Zomato set-up from the POS (Settings › Online orders › Swiggy & Zomato). The outlet's link at UrbanPiper
-// lives on the order hub (posinext-cloud hub/src/urbanpiper.ts, `/v1/pos/urbanpiper`); the server only passes the
-// owner's details on with the outlet's device key and returns what the hub says. Nothing is written here.
-import { platformLinkInputSchema, type PlatformLinkView } from '@dinepos/shared';
+// Swiggy / Zomato / Ownly set-up from the POS (Settings › Online orders › Channels › Setup). The outlet's links live on
+// the order hub (posinext-cloud hub/src/urbanpiper.ts `/v1/pos/urbanpiper`, hub/src/ownly.ts `/v1/pos/ownly`); the
+// server only passes the owner's details on with the outlet's device key and returns what the hub says. Nothing is
+// written here, and Ownly's keys are never kept or sent back.
+import { ownlyLinkInputSchema, platformLinkInputSchema, type OwnlyLinkView, type PlatformLinkView } from '@dinepos/shared';
 import { PosError } from '../core/errors.js';
 import type { Db } from '../db/connection.js';
 import { linkRow } from './online-support.js';
@@ -21,12 +22,7 @@ export class PlatformLink {
   }
 
   save(input: unknown): Promise<PlatformLinkView> {
-    const p = platformLinkInputSchema.safeParse(input);
-    if (!p.success) {
-      const issue = p.error.issues[0]!;
-      throw new PosError('VALIDATION', issue.message, { field: issue.path.join('.') });
-    }
-    return this.call<PlatformLinkView>('PUT', '/v1/pos/urbanpiper', p.data);
+    return this.call<PlatformLinkView>('PUT', '/v1/pos/urbanpiper', checked(platformLinkInputSchema, input));
   }
 
   /** Step 1: the outlet's details to UrbanPiper (it answers in the background; see the activity). */
@@ -37,6 +33,21 @@ export class PlatformLink {
   /** Step 2, once the store is accepted: the menu. Later menu changes follow by themselves. */
   sendMenu(): Promise<PlatformSendResult> {
     return this.call<PlatformSendResult>('POST', '/v1/pos/urbanpiper/menu');
+  }
+
+  /** Ownly: the outlet's link (never the keys). */
+  ownlyView(): Promise<OwnlyLinkView> {
+    return this.call<OwnlyLinkView>('GET', '/v1/pos/ownly');
+  }
+
+  /** Ownly: the restaurant ID and the keys from Ownly (empty keys keep the saved ones). */
+  ownlySave(input: unknown): Promise<OwnlyLinkView> {
+    return this.call<OwnlyLinkView>('PUT', '/v1/pos/ownly', checked(ownlyLinkInputSchema, input));
+  }
+
+  /** Ownly: send the menu again. */
+  ownlyRepublish(): Promise<OwnlyLinkView> {
+    return this.call<OwnlyLinkView>('POST', '/v1/pos/ownly/menu');
   }
 
   private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -62,4 +73,11 @@ export class PlatformLink {
     if (res.status === 429) throw new PosError('RATE_LIMITED', msg);
     throw new PosError('INTERNAL', msg, undefined, 502);
   }
+}
+
+function checked<T>(schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false; error: { issues: Array<{ message: string; path: PropertyKey[] }> } } }, input: unknown): T {
+  const p = schema.safeParse(input);
+  if (p.success) return p.data;
+  const issue = p.error.issues[0]!;
+  throw new PosError('VALIDATION', issue.message, { field: issue.path.map(String).join('.') });
 }

@@ -2,7 +2,7 @@
 
 One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 
-- 2026-12-04 P6-07 Swiggy & Zomato set up by the owner in Settings › Online orders (restaurant IDs, store details, Send store details, Send menu, activity) through the hub's new `/v1/pos/urbanpiper`
+- 2026-12-04 P6-07 Swiggy, Zomato and Ownly set up by the owner in Settings › Online orders › Channels › Setup (restaurant ID, store details, Send store details, Send menu, activity) through the hub's new `/v1/pos/urbanpiper`
 - 2026-12-02 P2-17 One DinePOS app: on the main computer DinePOS runs the outlet server itself (tray, Settings › Server, Quit warns with connected devices; Windows start `--tray`; old server shortcuts removed); terminals find the main PC on the network and follow it to a new address
 - 2026-11-02 P0-00 Scaffold, docs and Claude Code commands created
 - 2026-11-02 P1-01 Workspace tooling: package exports, strict tsconfigs (platform-neutral shared), type-aware ESLint flat config, vitest 5 with source aliases, per-workspace test scripts, CI workflow, 0 audit findings

@@ -129,6 +129,20 @@ export function onlineRoutes(app: FastifyInstance, deps: { db: Db; now: () => Da
     await publishFirst();
     return platforms.sendMenu();
   });
+  // ---- Ownly set-up by the owner (admin): the restaurant ID and keys from Ownly, kept only on the hub
+  app.get('/v1/online/ownly', async (req, reply) => {
+    requireRight(db, req, 'admin', now());
+    return reply.header('cache-control', 'no-store').send(await platforms.ownlyView());
+  });
+  app.post('/v1/online/ownly', async (req, reply) => {
+    requireRight(db, req, 'admin', now());
+    return reply.header('cache-control', 'no-store').send(await platforms.ownlySave(req.body));
+  });
+  app.post('/v1/online/ownly/menu', async (req) => {
+    requireRight(db, req, 'admin', now());
+    await publishFirst();
+    return platforms.ownlyRepublish();
+  });
   /** The menu and settings to the hub now, so it sends what the POS has (not needed when the hub is not connected: it says so). */
   const publishFirst = async () => {
     if (deps.connector.status().connection === 'connected') await deps.connector.publish(true).catch(() => undefined);

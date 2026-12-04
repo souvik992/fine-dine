@@ -22,7 +22,7 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 const fakeHub = ((input: string | URL | Request, init?: RequestInit) =>
   Promise.resolve().then(() => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
-    if (!url.pathname.startsWith('/v1/pos/urbanpiper')) return json(404, { error: { message: 'Not in this test.' } });
+    if (!url.pathname.startsWith('/v1/pos/urbanpiper') && !url.pathname.startsWith('/v1/pos/ownly')) return json(404, { error: { message: 'Not in this test.' } });
     const method = init?.method ?? 'GET';
     hubCalls.push({ path: url.pathname, method, auth: new Headers(init?.headers).get('authorization'), body: init?.body ? JSON.parse(init.body as string) : null });
     const a = hubAnswer(url.pathname, method);
@@ -110,5 +110,28 @@ describe('Swiggy & Zomato set-up from the POS', () => {
     expect(notOn.message).toMatch(/not available on this hub/);
     hubAnswer = () => ({ status: 401, body: { error: { message: 'This POS is not connected to the hub. Pair it again.' } } });
     expect(failure(await call(owner, 'GET', '/v1/online/platforms')).message).toMatch(/Connect it again in Settings › Online orders/);
+  }, 20_000);
+
+  it('Ownly: the keys go to the hub and are never sent back; Republish publishes first', async () => {
+    const { owner, cashier } = await staff();
+    link();
+    const OWNLY = { ready: true, linked: true, restaurantId: 'ownly-spice', enabled: true, menuPublished: false, menuPending: false, ordering: null, lastError: null, pendingUpdates: 0, failedUpdates: 0, webhooks: { order: 'https://hub.test/v1/ownly/spice/api/v1/order/', status: 's', rider: 'r' } };
+    hubAnswer = () => ({ status: 200, body: OWNLY });
+    const keys = { restaurantId: 'ownly-spice', apiKey: 'outgoing-secret', inventoryAuth: 'Basic dGVzdDpwdw==', webhookKey: 'incoming-secret', enabled: true };
+
+    expect((await call(cashier, 'POST', '/v1/online/ownly', keys)).statusCode).toBe(403);
+    expect(failure(await call(owner, 'POST', '/v1/online/ownly', { ...keys, inventoryAuth: 'dGVzdDpwdw==' })).details?.field).toBe('inventoryAuth');
+    expect(hubCalls).toEqual([]);
+
+    const saved = await call(owner, 'POST', '/v1/online/ownly', keys);
+    expect(saved.statusCode).toBe(200);
+    expect(saved.body).not.toMatch(/secret|dGVzdDpwdw/);
+    expect(hubCalls[0]).toMatchObject({ path: '/v1/pos/ownly', method: 'PUT', auth: 'Bearer tpk_device', body: keys });
+    expect((await call(owner, 'GET', '/v1/online/ownly')).json<Record<string, unknown>>()).toMatchObject({ linked: true, restaurantId: 'ownly-spice' });
+    expect((await call(owner, 'POST', '/v1/online/ownly/menu')).statusCode).toBe(200);
+    expect(hubCalls.at(-1)).toMatchObject({ path: '/v1/pos/ownly/menu', method: 'POST' });
+
+    hubAnswer = () => ({ status: 409, body: { error: { message: 'Ownly is not available on this hub yet. Ask your POS provider to turn it on.' } } });
+    expect(failure(await call(owner, 'POST', '/v1/online/ownly', keys)).message).toMatch(/Ownly is not available/);
   }, 20_000);
 });
