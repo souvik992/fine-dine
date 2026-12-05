@@ -320,6 +320,11 @@ closed; audited as `<entity>.create|update` with before/after. Rules:
 - Takeaway and delivery (2026-12-06, docs/02): `UpsertMenuItem.orderTypes` `{ takeaway, delivery }`, each
   `{ sold, prices: [{ variantId | null, pricePaise }] | null }` (null: same as dine-in; a price for the dish only when
   it has no options, else per option; left out: unchanged). VALIDATION for a price that does not fit the dish.
+- Prices by channel (2026-12-06): `UpsertMenuItem.channelPrices` `{ app?, website?, swiggy?, zomato?, ownly? }`, each
+  `[{ variantId | null, pricePaise ≤ ₹10,000 }] | null` (null: the channel's default; channels left out: unchanged).
+  Saved into `online.menuSync[channel].prices` by online item id (`<itemId>` or `<itemId>:<variantId>`) in the same
+  transaction; a channel priced "same" becomes `custom` with `markupBp` 0 so other dishes keep the POS price. Audited
+  as `config.set` on `online.menuSync` (with the item id); emits `config.changed`.
 
 ## Order snapshot shape (abridged)
 ```ts

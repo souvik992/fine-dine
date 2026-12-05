@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ulidSchema } from '../envelope.js';
 import { menuTimesSchema } from '../../menu-times.js';
 import { comboSchema } from '../../combos.js';
+import { MAX_CHANNEL_PRICE_PAISE, SALES_CHANNELS, type SalesChannel } from '../../online.js';
 
 const name = z.string().trim().min(1).max(80);
 const sort = z.number().int().min(0).max(1_000_000).default(0);
@@ -120,6 +121,12 @@ export const upsertAddonGroupSchema = z
   .strict()
   .refine((g) => g.minSelect <= g.maxSelect, { message: 'minSelect cannot exceed maxSelect', path: ['minSelect'] });
 
+const channelPricesSchema = z
+  .array(z.object({ variantId: ulidSchema.nullable(), pricePaise: z.number().int().min(0).max(MAX_CHANNEL_PRICE_PAISE) }).strict())
+  .max(20)
+  .nullable()
+  .refine((ps) => ps === null || new Set(ps.map((p) => p.variantId)).size === ps.length, { message: 'a size is priced twice' });
+
 /** One counter order type's setting on a dish (order-type-menu.ts): prices per size, or one for the dish (variantId null). */
 const orderTypeSettingSchema = z
   .object({
@@ -166,6 +173,15 @@ export const upsertMenuItemSchema = z
     addonGroupIds: z.array(ulidSchema).max(10).default([]),
     /** Takeaway and delivery at the POS: sold or not, and own prices (null: the dine-in price). Left out: unchanged. */
     orderTypes: z.object({ takeaway: orderTypeSettingSchema, delivery: orderTypeSettingSchema }).strict().optional(),
+    /**
+     * Own prices per online channel (saved in `online.menuSync`): per size, or for the dish; null: the channel's default
+     * price. Channels left out: unchanged.
+     */
+    channelPrices: z
+      .object(Object.fromEntries(SALES_CHANNELS.map((c) => [c, channelPricesSchema])) as Record<SalesChannel, typeof channelPricesSchema>)
+      .partial()
+      .strict()
+      .optional(),
   })
   .strict()
   .refine((i) => !(i.egg && i.veg), { message: 'An egg dish is not veg', path: ['egg'] });

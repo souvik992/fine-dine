@@ -4,6 +4,7 @@ import { PosError } from '../core/errors.js';
 import { auditUpsert, bool, menuChanged, requireRef, upsertById, type UpsertResult } from './admin-support.js';
 import { refreshStockOut } from './stock-out-support.js';
 import { saveOrderTypeSettings } from './order-type-menu-support.js';
+import { saveChannelPrices } from './channel-prices-support.js';
 import { saveTimes } from './menu-times-support.js';
 import { saveCombo } from './combo-support.js';
 
@@ -67,6 +68,7 @@ export const upsertMenuItem = defineCommand({
       throw new PosError('VALIDATION', hasVariants ? 'A combo has one price: it cannot have options (sizes).' : 'A combo cannot have add-on groups.', { itemId: p.id });
     }
     if (p.orderTypes) saveOrderTypeSettings(ctx, p.id, p.orderTypes);
+    if (p.channelPrices) saveChannelPrices(ctx, p.id, p.channelPrices);
     menuChanged(ctx, [p.id]);
     refreshStockOut(ctx); // sizes or switched off/on: whether it is out of stock may change
     return { result: { id: p.id, created: !before } satisfies UpsertResult };

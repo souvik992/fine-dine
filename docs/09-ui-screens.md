@@ -87,6 +87,9 @@ quantity instead of adding a second line (lines already sent to the kitchen are 
   greyed out with "Not for takeaway" / "Not for delivery" and the order screen shows that order type's prices.
 - Settings › Menu › dish editor › **Takeaway & delivery (POS)**: per order type a Sold switch and Same as dine-in /
   Different price (one box, or one per option; a blank option keeps its dine-in price).
+- Settings › Menu › dish editor › **Prices by channel (online)**: each online channel switched on, Default (shows the
+  POS price or the POS price with the channel's Menu sync percentage) or Own price (per option). Same store as Menu
+  sync, so both screens agree.
 
 ### 3. Settle
 - Bill parts as tabs if split. Tender rows: Cash (with change calc), Card, UPI (shows QR), Due (customer

@@ -166,6 +166,9 @@ export const DEFAULT_SERVICEABILITY: Serviceability = {
 
 // ---------------------------------------------------------------- menu sync per channel (quickPOS ODS)
 
+/** Largest own price menu sync keeps (₹10,000), so a saved menu sync always passes its schema. */
+export const MAX_CHANNEL_PRICE_PAISE = 10_000_00;
+
 /**
  * One channel's menu: which dishes it lists (all / all except / only; menu item ids, every size of a dish together)
  * and its prices — the POS price, or the POS price changed by a percentage (to the nearest rupee) with prices set per
@@ -178,7 +181,7 @@ export const channelSyncSchema = z
     pricing: z.enum(['same', 'custom']),
     /** -50% … +100%, in basis points (1500 = +15%). */
     markupBp: z.number().int().min(-5000).max(10_000),
-    prices: z.record(z.string().min(1).max(120), z.number().int().min(0).max(10_000_00)),
+    prices: z.record(z.string().min(1).max(120), z.number().int().min(0).max(MAX_CHANNEL_PRICE_PAISE)),
   })
   .strict();
 export type ChannelSync = z.infer<typeof channelSyncSchema>;
@@ -186,6 +189,18 @@ const everything: ChannelSync = { mode: 'all', items: [], pricing: 'same', marku
 export const menuSyncSchema = z.object({ app: channelSyncSchema, website: channelSyncSchema, swiggy: channelSyncSchema, zomato: channelSyncSchema, ownly: channelSyncSchema.default(everything) }).strict();
 export type MenuSync = z.infer<typeof menuSyncSchema>;
 export const DEFAULT_MENU_SYNC: MenuSync = { app: everything, website: everything, swiggy: everything, zomato: everything, ownly: everything };
+
+/** The online item id of a dish or one of its sizes, as menu sync prices and the hub use it. */
+export const onlineItemKey = (itemId: string, variantId: string | null): string => (variantId ? `${itemId}:${variantId}` : itemId);
+
+/** A dish's own prices on a channel (per size, or for the dish), as the dish editor shows them. Empty: none. */
+export function ownChannelPrices(s: Pick<ChannelSync, 'pricing' | 'prices'>, itemId: string): Array<{ variantId: string | null; pricePaise: number }> {
+  if (s.pricing !== 'custom') return [];
+  return Object.entries(s.prices)
+    .filter(([k]) => k === itemId || k.startsWith(`${itemId}:`))
+    .map(([k, pricePaise]) => ({ variantId: k === itemId ? null : k.slice(itemId.length + 1), pricePaise }))
+    .sort((a, b) => (a.variantId ?? '').localeCompare(b.variantId ?? ''));
+}
 
 /** Does this channel list the dish? */
 export const channelLists = (s: ChannelSync, menuItemId: string): boolean => s.mode === 'all' || (s.mode === 'include' ? s.items.includes(menuItemId) : !s.items.includes(menuItemId));

@@ -1,6 +1,7 @@
-import { FOOD_TYPES, formatINR, newId, type MenuTimes } from '@dinepos/shared';
+import { FOOD_TYPES, formatINR, newId, type MenuTimes, type OutletConfig } from '@dinepos/shared';
+import { useQuery } from '@tanstack/react-query';
 import { Plus, Search, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { bpToPercentText, paiseToInput, rupeesToPaise } from '../billing/money-input.js';
 import { Modal } from '../components/Modal.js';
 import { DishPhoto } from '../components/DishPhoto.js';
@@ -12,6 +13,7 @@ import { KitchenMapping } from './KitchenMapping.js';
 import { menuTimesProblem, MenuTimesEditor, timesText } from './MenuTimesEditor.js';
 import { ComboEditor, fromComboDraft, newComboDraft, toComboDraft, type ComboDraft } from './ComboEditor.js';
 import { RecipesTab } from '../stock/RecipesTab.js';
+import { ChannelPrices, fromChannelDraft, shownChannels, toChannelDraft, type ChannelDraft } from './ChannelPrices.js';
 import { fromOrderTypeDraft, OrderTypePrices, toOrderTypeDraft, type OrderTypeDraft } from './OrderTypePrices.js';
 import { useApp } from '../app-context.js';
 import { DialogButtons, Empty, ErrorText, Field, GST_RATES, SectionHeader, Toggle, useCatalog, useSave, type AdminCatalog } from './common.js';
@@ -164,6 +166,15 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
   const [times, setTimes] = useState<MenuTimes>(item?.times ?? null);
   const [combo, setCombo] = useState<ComboDraft | null>(item?.combo ? toComboDraft(item.combo) : null);
   const [orderTypes, setOrderTypes] = useState<OrderTypeDraft>(() => toOrderTypeDraft(item?.orderTypes));
+  // prices by channel live in Menu sync (config): the draft starts once the settings are loaded
+  const { api } = useApp();
+  const config = useQuery({ queryKey: ['config'], queryFn: () => api.get<OutletConfig>('/v1/config') });
+  const [itemId] = useState(() => item?.id ?? newId());
+  const [channelDraft, setChannelDraft] = useState<ChannelDraft | null>(null);
+  useEffect(() => {
+    if (config.data && channelDraft === null) setChannelDraft(toChannelDraft(config.data['online.menuSync'], item?.id ?? null));
+  }, [config.data, channelDraft, item?.id]);
+  const channels = shownChannels(config.data?.['online.settings']);
   const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch });
   // With options (Half / Full) the cashier always picks one, so the dish price is set by them: the lowest.
   const optionPrices = combo ? [] : variants.filter((r) => r.name.trim()).map((r) => rupeesToPaise(r.price)).filter((p): p is number => p !== null);
@@ -181,8 +192,10 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
     if (comboInput && 'problem' in comboInput) return setError(comboInput.problem);
     const orderTypesInput = fromOrderTypeDraft(orderTypes, combo ? [] : variants.filter((r) => r.name.trim()));
     if ('problem' in orderTypesInput) return setError(orderTypesInput.problem);
+    const channelInput = channelDraft ? fromChannelDraft(channelDraft, combo ? [] : variants.filter((r) => r.name.trim()), channels) : null;
+    if (channelInput && 'problem' in channelInput) return setError(channelInput.problem);
     void save('UpsertMenuItem', {
-      id: item?.id ?? newId(),
+      id: itemId,
       categoryId: f.categoryId,
       name: f.name.trim(),
       shortCode: f.shortCode.trim() || null,
@@ -200,6 +213,7 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
       addonGroupIds: combo ? [] : [...groups],
       times,
       orderTypes: orderTypesInput,
+      ...(channelInput ? { channelPrices: channelInput } : {}),
       // a combo, or an ordinary dish again; dishes never made a combo send nothing (unchanged)
       ...(combo ? { combo: comboInput } : item?.combo ? { combo: null } : {}),
     }).then((ok) => ok && onClose());
@@ -328,6 +342,10 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
         )}
 
         <OrderTypePrices value={orderTypes} onChange={setOrderTypes} sizes={combo ? [] : variants.filter((r) => r.name.trim())} dineInPrice={rupeesToPaise(f.price)} />
+
+        {config.data && channelDraft ? (
+          <ChannelPrices value={channelDraft} onChange={setChannelDraft} sizes={combo ? [] : variants.filter((r) => r.name.trim())} dineInPrice={pricePaise} sync={config.data['online.menuSync']} channels={channels} itemId={itemId} />
+        ) : null}
 
         <MenuTimesEditor value={times} onChange={setTimes} what="item" />
 
