@@ -303,6 +303,39 @@ describe('online orders', () => {
     expect(h.count('order_item', "item_id = 'fee:delivery'")).toBe(0);
   });
 
+  describe('delivery by map area or by PIN code', () => {
+    const area = { name: 'Salt Lake', points: [{ lat: 22.56, lng: 88.39 }, { lat: 22.56, lng: 88.43 }, { lat: 22.6, lng: 88.43 }, { lat: 22.6, lng: 88.39 }], deliveryFee: 3_500, minOrder: 0, freeDeliveryAbove: null, etaMinutes: 30 };
+    const pins = { name: 'Central', pincodes: ['700091', '700064'], deliveryFee: 4_500, minOrder: 0, freeDeliveryAbove: null, etaMinutes: 40 };
+    const useMode = (mode: 'areas' | 'pincodes') =>
+      h.run('SetConfig', { values: { 'online.settings': { ...settings, serviceability: { ...settings.serviceability, mode, areas: [area], pincodeAreas: [pins] } } } });
+    const address = (pincode: string) => ({ line1: 'Flat 2', line2: null, landmark: null, city: 'Kolkata', pincode });
+    const deliveryFee = () => h.db.prepare("SELECT unit_price_paise FROM order_item WHERE item_id = 'fee:delivery'").pluck().get();
+
+    it('by map area: the area holding the delivery point sets the charge; a point outside every area is refused', () => {
+      useMode('areas');
+      const o = receive(hubOrder({ fulfilment: 'DELIVERY', payment: 'COD', paid: false, distanceKm: 40, location: { lat: 22.58, lng: 88.41 }, address: address('700091') }));
+      h.run('AcceptOnlineOrder', { onlineOrderId: o.id });
+      expect(deliveryFee()).toBe(3_500); // the distance (40 km, past every band) does not matter
+      const out = receive(hubOrder({ id: 'ord_out', fulfilment: 'DELIVERY', payment: 'COD', paid: false, distanceKm: 1, location: { lat: 22.7, lng: 88.41 }, total: 1 }));
+      expect(h.fail('AcceptOnlineOrder', { onlineOrderId: out.id }, 'INVALID_STATE').message).toMatch(/outside the delivery area/);
+    });
+
+    it('by PIN code: the address PIN code picks the list; another PIN code is refused', () => {
+      useMode('pincodes');
+      const o = receive(hubOrder({ fulfilment: 'DELIVERY', payment: 'COD', paid: false, distanceKm: null, location: null, address: address('700064') }));
+      h.run('AcceptOnlineOrder', { onlineOrderId: o.id });
+      expect(deliveryFee()).toBe(4_500);
+      const out = receive(hubOrder({ id: 'ord_out', fulfilment: 'DELIVERY', payment: 'COD', paid: false, distanceKm: 1, address: address('110001'), total: 1 }));
+      expect(h.fail('AcceptOnlineOrder', { onlineOrderId: out.id }, 'INVALID_STATE').message).toMatch(/outside the delivery area/);
+    });
+
+    it('settings saved before delivery modes load as distance bands, with no areas', () => {
+      const { mode: _m, areas: _a, pincodeAreas: _p, ...old } = settings.serviceability;
+      h.db.prepare("UPDATE config SET value = ? WHERE key = 'online.settings'").run(JSON.stringify({ ...settings, serviceability: old }));
+      expect(getConfig(h.db)['online.settings'].serviceability).toMatchObject({ mode: 'km', areas: [], pincodeAreas: [] });
+    });
+  });
+
   it('the published menu: one dish per size, add-on groups as options, GST on fees, round-off and the outlet’s settings', () => {
     const { body, hash } = publishedMenu(h.db, getConfig(h.db)['online.settings'], getConfig(h.db));
     const bc = body.items.filter((i) => i.id.startsWith(BC));

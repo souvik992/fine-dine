@@ -189,8 +189,14 @@ The button shows how many materials are low or need a count. Tabs:
   "Time to accept" 2–15 minutes, tinted when chosen) and Automatic.
 - Settings › Serviceability (as quickPOS): GST on charges, pickup minimum and time, packaging charge, the store's
   location (search as you type, Enter for a wider search, paste coordinates or a map link → Use this point, click the
-  map or drag the pin; the address is filled in), up to six delivery bands (km, charge, minimum, free above, time),
-  the road factor and opening hours per day (up to two times; **Copy Monday to all days** fills the week). Map pictures come from the outlet server, which saves
+  map or drag the pin; the address is filled in; the map zooms smoothly toward the mouse and has a full-screen
+  button), then **Serviceability by** (radio, default *By distance (km)*): up to six delivery bands (km, charge,
+  minimum, free above, time) and the road factor; *By map area*: up to 20 areas drawn on the map (Draw a new area →
+  click each corner → Finish area; select a row to drag its corners; Redraw), each with a name and its own charge,
+  minimum, free above and time; *By PIN code*: up to 20 lists of PIN codes with the same charges, each PIN code shown on the map
+  at its centre in its list's colour (the outlet server looks it up on OpenStreetMap once and keeps it in
+  `<data>\tiles\pincodes.json`). Draw / Add buttons and the store's coordinates sit under the map's search box. The lists not in
+  use are kept. Then opening hours per day (up to two times; **Copy Monday to all days** fills the week). Map pictures come from the outlet server, which saves
   OpenStreetMap tiles in `<data>\tiles`, so the maps work offline once seen.
 
 ## Licence (built in P2-09: Settings › Licence; `apps/desktop/src/settings/LicenceSettings.tsx`)

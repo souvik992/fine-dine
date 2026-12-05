@@ -1,7 +1,7 @@
 // What DinePOS publishes to the order hub (PUT /v1/pos/menu, contract `PublishedMenu`) and how it prices an online
 // order itself before accepting (P4-06). Pure apart from reading the menu and settings.
 import { createHash } from 'node:crypto';
-import { calculateBill, channelLists, channelPrice, isPlatformOrder, ONLINE_COMBO_GROUP, ONLINE_COMBO_OPTION, pickCombo, SALES_CHANNELS, type HubOrder, type MenuSnapshot, type MenuSync, type OnlineSettings, type OutletConfig, type SalesChannel, type Serviceability } from '@dinepos/shared';
+import { calculateBill, channelLists, deliveryChargesFor, channelPrice, isPlatformOrder, ONLINE_COMBO_GROUP, ONLINE_COMBO_OPTION, pickCombo, SALES_CHANNELS, type HubOrder, type MenuSnapshot, type MenuSync, type OnlineSettings, type OutletConfig, type SalesChannel, type Serviceability } from '@dinepos/shared';
 import { PosError } from '../core/errors.js';
 import type { Db } from '../db/connection.js';
 import { getMenu } from '../queries/menu.js';
@@ -117,14 +117,14 @@ function channelPrices(sync: MenuSync, channels: readonly SalesChannel[], id: st
 
 /**
  * Delivery and packaging charges for an order. Website / app: from this store's own settings (contract `quote`, by the
- * hub's distance). Swiggy / Zomato (P6-06): the platform's own charges as the hub sent them; there is no distance (the
+ * hub's distance, or the map area / PIN code list the address is in). Swiggy / Zomato (P6-06): the platform's own charges as the hub sent them; there is no distance (the
  * platform's rider delivers, or it already checked the address), so no band is looked up.
  */
-export function feesFor(order: Pick<HubOrder, 'channel' | 'fulfilment' | 'distanceKm' | 'deliveryFee' | 'packagingFee'>, itemsTotal: number, s: Serviceability): { deliveryFee: number; packagingFee: number; problem: string | null } {
+export function feesFor(order: Pick<HubOrder, 'channel' | 'fulfilment' | 'distanceKm' | 'deliveryFee' | 'packagingFee'> & Partial<Pick<HubOrder, 'location' | 'address'>>, itemsTotal: number, s: Serviceability): { deliveryFee: number; packagingFee: number; problem: string | null } {
   if (isPlatformOrder(order)) return { deliveryFee: order.deliveryFee, packagingFee: order.packagingFee, problem: null };
   if (order.fulfilment === 'PICKUP') return { deliveryFee: 0, packagingFee: s.packagingFee, problem: null };
-  const km = order.distanceKm;
-  const zone = km === null ? undefined : s.zones.find((z) => km <= z.upToKm);
+  // by the store's delivery mode: the distance band, the map area holding the delivery point, or the address's PIN code list
+  const zone = deliveryChargesFor(s, { distanceKm: order.distanceKm, location: order.location ?? null, pincode: order.address?.pincode ?? null });
   if (!zone) return { deliveryFee: 0, packagingFee: s.packagingFee, problem: 'The delivery address is outside the delivery area now.' };
   const free = zone.freeDeliveryAbove !== null && itemsTotal >= zone.freeDeliveryAbove;
   return { deliveryFee: free ? 0 : zone.deliveryFee, packagingFee: s.packagingFee, problem: null };

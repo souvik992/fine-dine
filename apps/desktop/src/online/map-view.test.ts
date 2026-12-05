@@ -34,6 +34,23 @@ describe('delivery map', () => {
     expect(Math.max(...v.tiles.map((t) => t.left + TILE))).toBeGreaterThanOrEqual(600);
     expect(Math.max(...v.tiles.map((t) => t.top + TILE))).toBeGreaterThanOrEqual(400);
     expect(v.tiles.every((t) => t.src.startsWith(`/v1/maps/tiles/${v.zoom}/`))).toBe(true);
+    expect(v.tiles.every((t) => t.size === TILE)).toBe(true);
+  });
+
+  it('between two zoom levels, scales the nearest level’s tiles with no gaps, and pins stay where the zoom puts them', () => {
+    for (const zoom of [12.3, 12.5, 12.7, 13.49]) {
+      const v = viewAt(store, zoom, 600, 400, [store]);
+      const z = Math.round(zoom);
+      expect(v.tiles.every((t) => t.src.startsWith(`/v1/maps/tiles/${z}/`))).toBe(true);
+      expect(v.tiles.every((t) => Math.abs(t.size - TILE * 2 ** (zoom - z)) <= 1)).toBe(true);
+      // every column's right edge is the next column's left edge (no seams)
+      const lefts = [...new Set(v.tiles.map((t) => t.left))].sort((a, b) => a - b);
+      for (let i = 1; i < lefts.length; i++) expect(v.tiles.find((t) => t.left === lefts[i - 1])!.size).toBeGreaterThanOrEqual(lefts[i]! - lefts[i - 1]!);
+      expect(Math.min(...v.tiles.map((t) => t.left))).toBeLessThanOrEqual(0);
+      expect(Math.max(...v.tiles.map((t) => t.left + t.size))).toBeGreaterThanOrEqual(600);
+      expect(Math.max(...v.tiles.map((t) => t.top + t.size))).toBeGreaterThanOrEqual(400);
+      expect(v.pins[0]).toEqual({ x: 300, y: 200 }); // centred on the store
+    }
   });
 
   it('gives directions from the store when its location is set', () => {

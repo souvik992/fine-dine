@@ -16,6 +16,10 @@ export interface MapRouteDeps {
 
 const USER_AGENT = 'DinePOS/0.1 (restaurant point of sale; delivery area map)';
 const TILE_HOST = 'https://tile.openstreetmap.org';
+/** Nominatim's usage policy: at most one request a second. PIN code look-ups wait their turn. */
+const NOMINATIM_GAP_MS = 1_100;
+/** A PIN code not found is asked again after this (a typo fixed, or OpenStreetMap updated). */
+const NOT_FOUND_MS = 86_400_000;
 /** A saved tile older than this is fetched again when possible; without internet the old one is still shown. */
 const FRESH_MS = 30 * 86_400_000;
 
@@ -46,6 +50,31 @@ export function parseNominatim(body: unknown): Array<{ name: string; lat: number
 export function mapRoutes(app: FastifyInstance, deps: MapRouteDeps): void {
   const get = deps.fetch ?? fetch;
   const now = deps.now ?? (() => new Date());
+
+  // PIN code centres (Settings › Serviceability › By PIN code shows each on the map): kept in <tiles>/pincodes.json,
+  // so they show without internet and are asked for once; one Nominatim request at a time, a second apart.
+  const pinFile = deps.dir ? path.join(deps.dir, 'pincodes.json') : null;
+  let pins: Record<string, { name: string; lat: number; lng: number }> = {};
+  if (pinFile) {
+    try {
+      pins = JSON.parse(readFileSync(pinFile, 'utf8')) as typeof pins;
+    } catch {
+      // none saved yet
+    }
+  }
+  const notFound = new Map<string, number>();
+  let queue: Promise<unknown> = Promise.resolve();
+  let lastAsk = 0;
+  const ask = <T>(job: () => Promise<T>): Promise<T> => {
+    const run = queue.then(async () => {
+      const wait = lastAsk + NOMINATIM_GAP_MS - Date.now();
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      lastAsk = Date.now();
+      return job();
+    });
+    queue = run.catch(() => undefined);
+    return run;
+  };
 
   app.get<{ Params: { z: string; x: string; y: string } }>('/v1/maps/tiles/:z/:x/:y', async (req, reply) => {
     const t = tileOf(req.params.z, req.params.x, req.params.y);
@@ -80,6 +109,37 @@ export function mapRoutes(app: FastifyInstance, deps: MapRouteDeps): void {
     if (!saved) throw new PosError('INVALID_STATE', 'This part of the map is not saved yet. It shows once this PC is on the internet.', { reason: 'map_offline' });
     void reply.header('content-type', 'image/png').header('cache-control', 'private, max-age=86400');
     return reply.send(saved);
+  });
+
+  app.get<{ Params: { pin: string } }>('/v1/maps/pincodes/:pin', async (req) => {
+    const pin = req.params.pin;
+    if (!/^[1-9]\d{5}$/.test(pin)) throw new PosError('VALIDATION', 'A PIN code is 6 digits, like 560037.');
+    if (pins[pin]) return { pincode: pin, place: pins[pin] };
+    const missed = notFound.get(pin);
+    if (missed !== undefined && now().getTime() - missed < NOT_FOUND_MS) return { pincode: pin, place: null };
+    let found: { name: string; lat: number; lng: number } | undefined;
+    try {
+      found = await ask(async () => {
+        const r = await get(`https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=in&limit=1&postalcode=${pin}`, {
+          headers: { 'user-agent': USER_AGENT, accept: 'application/json' },
+          signal: AbortSignal.timeout(8_000),
+        });
+        if (!r.ok) throw new Error(String(r.status));
+        return parseNominatim(await r.json())[0];
+      });
+    } catch {
+      throw new PosError('INVALID_STATE', 'Could not find PIN codes on the map (no internet?). They still work for orders.', { reason: 'map_offline' });
+    }
+    if (!found) {
+      notFound.set(pin, now().getTime());
+      return { pincode: pin, place: null };
+    }
+    pins[pin] = found;
+    if (pinFile) {
+      mkdirSync(path.dirname(pinFile), { recursive: true });
+      writeFileSync(pinFile, JSON.stringify(pins));
+    }
+    return { pincode: pin, place: found };
   });
 
   // the wider search (Enter, when typing found nothing): Nominatim, near the store when it is known

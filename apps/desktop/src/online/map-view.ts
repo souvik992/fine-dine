@@ -36,6 +36,8 @@ export interface MapTile {
   src: string;
   left: number;
   top: number;
+  /** Shown size in px: 256 at a whole zoom, larger or smaller between two (the nearest level's tile, scaled). */
+  size: number;
 }
 
 export interface MapView {
@@ -63,18 +65,27 @@ export function mapView(points: readonly LatLng[], width: number, height: number
   return viewAt(centre, zoom, width, height, points);
 }
 
-/** The tiles for a box centred on `centre` at `zoom`, and where `points` fall in it. */
+/**
+ * The tiles for a box centred on `centre` at `zoom`, and where `points` fall in it. `zoom` may be fractional (smooth
+ * zooming): the tiles are the nearest whole level's, scaled so they line up.
+ */
 export function viewAt(centre: LatLng, zoom: number, width: number, height: number, points: readonly LatLng[] = []): MapView {
   const c = project(centre, zoom);
   const ox = c.x - width / 2;
   const oy = c.y - height / 2;
-  const n = 2 ** zoom;
+  const z = Math.round(zoom);
+  const ts = TILE * 2 ** (zoom - z); // a level-z tile's size at this zoom
+  const n = 2 ** z;
   const tiles: MapTile[] = [];
-  for (let ty = Math.floor(oy / TILE); ty * TILE < oy + height; ty++) {
+  for (let ty = Math.floor(oy / ts); ty * ts < oy + height; ty++) {
     if (ty < 0 || ty >= n) continue;
-    for (let tx = Math.floor(ox / TILE); tx * TILE < ox + width; tx++) {
+    const top = Math.round(ty * ts - oy);
+    for (let tx = Math.floor(ox / ts); tx * ts < ox + width; tx++) {
       const wx = ((tx % n) + n) % n;
-      tiles.push({ key: `${zoom}/${tx}/${ty}`, src: `${TILE_PATH}/${zoom}/${wx}/${ty}.png`, left: Math.round(tx * TILE - ox), top: Math.round(ty * TILE - oy) });
+      const left = Math.round(tx * ts - ox);
+      // edges rounded the same way on both sides of a seam, so neighbouring tiles never leave a gap
+      const size = Math.max(Math.round((tx + 1) * ts - ox) - left, Math.round((ty + 1) * ts - oy) - top);
+      tiles.push({ key: `${z}/${tx}/${ty}`, src: `${TILE_PATH}/${z}/${wx}/${ty}.png`, left, top, size });
     }
   }
   return { zoom, tiles, pins: points.map((p) => project(p, zoom)).map((p) => ({ x: Math.round(p.x - ox), y: Math.round(p.y - oy) })) };

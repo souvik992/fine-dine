@@ -1,5 +1,5 @@
 import { formatINR, MENU_CHANNELS, MENU_CHANNEL_NAME, parseRupees, type ChannelSync, type OnlineSettings as Settings, type OnlineStatus, type OutletConfig, type SalesChannel, type Serviceability } from '@dinepos/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link2, Plus, SlidersHorizontal, Trash2, Unlink } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../api/client.js';
@@ -7,8 +7,15 @@ import { useApp } from '../app-context.js';
 import { ChannelLogo } from '../online/ChannelBadge.js';
 import { ErrorText, Field, SectionHeader, SwitchRow, useSave } from './common.js';
 import { MenuSyncDialog } from './MenuSyncDialog.js';
-import { StoreLocationMap } from './StoreLocationMap.js';
+import { MapAreasEditor, PincodeAreasEditor, type DrawingArea } from './DeliveryAreas.js';
+import { AREA_COLOURS, StoreLocationMap, type MapMarker } from './StoreLocationMap.js';
 
+/** Settings › Serviceability › Delivery: how the store decides where it delivers. */
+const DELIVERY_MODES: Array<[Serviceability['mode'], string, string]> = [
+  ['km', 'By distance (km)', 'Charges by road distance from the store, in bands.'],
+  ['areas', 'By map area', 'Draw the areas you deliver to on the map; each has its own charges.'],
+  ['pincodes', 'By PIN code', 'List the PIN codes you deliver to; each list has its own charges.'],
+];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const rupees = (paise: number) => String(paise / 100);
 const FEE_GST: Array<[number | null, string]> = [
@@ -35,6 +42,20 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
   const [linkError, setLinkError] = useState<string | null>(null);
   const [pairing, setPairing] = useState(false);
   const [syncing, setSyncing] = useState<SalesChannel | null>(null);
+  /** Delivery by map area: the area whose corners can be dragged, and a new area being drawn. */
+  const [selectedArea, setSelectedArea] = useState<number | null>(null);
+  const [drawing, setDrawing] = useState<DrawingArea | null>(null);
+  // Delivery by PIN code: each PIN code's centre on the map (the outlet server looks it up once and keeps it)
+  const pinSvc = (draft ?? config.data?.['online.settings'])?.serviceability;
+  const pinList = pinSvc?.mode === 'pincodes' ? [...new Set(pinSvc.pincodeAreas.flatMap((a) => a.pincodes))] : [];
+  const pinPlaces = useQueries({
+    queries: pinList.map((pin) => ({
+      queryKey: ['pincode-place', pin],
+      queryFn: () => api.get<{ pincode: string; place: { name: string; lat: number; lng: number } | null }>(`/v1/maps/pincodes/${pin}`),
+      staleTime: Infinity,
+      retry: false,
+    })),
+  });
   if (!config.data) return <p className="text-muted-foreground">Loading…</p>;
   const s = draft ?? config.data['online.settings'];
   const set = (patch: Partial<Settings>) => {
@@ -65,6 +86,16 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
     }
   };
 
+  const placeOf = new Map(pinList.map((pin, i) => [pin, pinPlaces[i]?.data?.place ?? null]));
+  const pinMarkers: MapMarker[] =
+    svc.mode === 'pincodes'
+      ? svc.pincodeAreas.flatMap((a, i) => a.pincodes.flatMap((pin) => {
+          const at = placeOf.get(pin);
+          return at ? [{ lat: at.lat, lng: at.lng, label: pin, colour: AREA_COLOURS[i % AREA_COLOURS.length]! }] : [];
+        }))
+      : [];
+  const notOnMap = pinList.filter((pin, i) => pinPlaces[i]?.isSuccess && !pinPlaces[i]?.data?.place);
+  const findingPins = pinPlaces.some((q) => q.isLoading);
   const st = status.data;
   const orders = part === 'orders';
   return (
@@ -212,30 +243,74 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
         </div>
 
         <h3 className="mb-2 mt-8 font-semibold">Delivery</h3>
-        <div className="grid grid-cols-3 gap-3">
-          <Field label="Store latitude">
-            <input className="input" inputMode="decimal" value={svc.location?.lat ?? ''} onChange={(e) => setSvc({ location: { lat: Number(e.target.value), lng: svc.location?.lng ?? 0, label: svc.location?.label ?? '' } })} placeholder="22.5726" aria-label="Latitude" />
-          </Field>
-          <Field label="Store longitude">
-            <input className="input" inputMode="decimal" value={svc.location?.lng ?? ''} onChange={(e) => setSvc({ location: { lat: svc.location?.lat ?? 0, lng: Number(e.target.value), label: svc.location?.label ?? '' } })} placeholder="88.3639" aria-label="Longitude" />
-          </Field>
-          <Field label="Selected address">
-            <input
-              className="input bg-secondary"
-              readOnly
-              value={svc.location?.label ?? ''}
-              placeholder="Search the area below or click the map"
-              title={svc.location?.label || undefined}
-              aria-label="Selected address"
-            />
-          </Field>
+        <div className="mb-1 flex flex-wrap gap-x-6 gap-y-2" role="radiogroup" aria-label="Serviceability by">
+          {DELIVERY_MODES.map(([m, label]) => (
+            <label key={m} className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+              <input
+                type="radio"
+                name="delivery-mode"
+                className="h-4 w-4 accent-primary"
+                checked={svc.mode === m}
+                onChange={() => {
+                  setDrawing(null);
+                  setSelectedArea(null);
+                  setSvc({ mode: m });
+                }}
+              />
+              {label}
+            </label>
+          ))}
         </div>
+        <p className="text-xs text-muted-foreground">{DELIVERY_MODES.find(([m]) => m === svc.mode)?.[2]}</p>
         <StoreLocationMap
           location={svc.location}
-          bandsKm={svc.zones.map((z) => z.upToKm)}
+          bandsKm={svc.mode === 'km' ? svc.zones.map((z) => z.upToKm) : []}
           roadFactor={svc.roadFactor}
           onPick={(p, address) => setSvc({ location: { lat: p.lat, lng: p.lng, label: address } })}
+          areas={svc.mode === 'areas' ? svc.areas : []}
+          selectedArea={svc.mode === 'areas' ? selectedArea : null}
+          onMoveCorner={(i, c, p) => setSvc({ areas: svc.areas.map((a, j) => (j === i ? { ...a, points: a.points.map((q, k) => (k === c ? p : q)) } : a)) })}
+          drawing={svc.mode === 'areas' ? (drawing?.points ?? null) : null}
+          onAddCorner={(p) => setDrawing((d) => (d && d.points.length < 60 ? { ...d, points: [...d.points, p] } : d))}
+          markers={pinMarkers}
+          fit={pinMarkers.length ? { key: pinMarkers.map((m) => m.label).sort().join(','), points: pinMarkers } : null}
+          belowSearch={
+            <div className="mb-3">
+              <div className="grid grid-cols-3 gap-3">
+                <Field label="Store latitude">
+                  <input className="input" inputMode="decimal" value={svc.location?.lat ?? ''} onChange={(e) => setSvc({ location: { lat: Number(e.target.value), lng: svc.location?.lng ?? 0, label: svc.location?.label ?? '' } })} placeholder="22.5726" aria-label="Latitude" />
+                </Field>
+                <Field label="Store longitude">
+                  <input className="input" inputMode="decimal" value={svc.location?.lng ?? ''} onChange={(e) => setSvc({ location: { lat: svc.location?.lat ?? 0, lng: Number(e.target.value), label: svc.location?.label ?? '' } })} placeholder="88.3639" aria-label="Longitude" />
+                </Field>
+                <Field label="Selected address">
+                  <input
+                    className="input bg-secondary"
+                    readOnly
+                    value={svc.location?.label ?? ''}
+                    placeholder="Search the area above or click the map"
+                    title={svc.location?.label || undefined}
+                    aria-label="Selected address"
+                  />
+                </Field>
+              </div>
+              {svc.mode === 'areas' ? (
+                <div className="mt-3">
+                  <MapAreasEditor part="controls" areas={svc.areas} onChange={(areas) => setSvc({ areas })} selected={selectedArea} onSelect={setSelectedArea} drawing={drawing} onDrawing={setDrawing} money={money} />
+                </div>
+              ) : svc.mode === 'pincodes' ? (
+                <div className="mt-3">
+                  <PincodeAreasEditor part="controls" areas={svc.pincodeAreas} onChange={(pincodeAreas) => setSvc({ pincodeAreas })} money={money} notOnMap={notOnMap} finding={findingPins} />
+                  <PincodeAreasEditor part="table" areas={svc.pincodeAreas} onChange={(pincodeAreas) => setSvc({ pincodeAreas })} money={money} />
+                </div>
+              ) : null}
+            </div>
+          }
         />
+        {svc.mode === 'areas' ? (
+          <MapAreasEditor part="table" areas={svc.areas} onChange={(areas) => setSvc({ areas })} selected={selectedArea} onSelect={setSelectedArea} drawing={drawing} onDrawing={setDrawing} money={money} />
+        ) : svc.mode === 'pincodes' ? null : (
+        <>
         <table className="mt-3 w-full text-sm" aria-label="Delivery bands">
           {/* each heading sits centred over its box (the boxes centre their numbers), with the same gap as the boxes */}
           <thead className="text-center text-muted-foreground [&_th]:pl-0 [&_th]:pr-2">
@@ -296,6 +371,8 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
             />
           </Field>
         </div>
+        </>
+        )}
 
         <div className="mb-2 mt-8 flex items-center gap-3">
           <h3 className="font-semibold">Opening hours (online)</h3>

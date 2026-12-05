@@ -108,6 +108,22 @@ const paise = z.number().int().min(0).max(10_000_00);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time like 10:00');
 const slots = z.array(z.object({ open: time, close: time }).strict()).max(2);
 
+const areaCharges = { deliveryFee: paise, minOrder: paise, freeDeliveryAbove: paise.nullable(), etaMinutes: z.number().int().min(5).max(240) };
+const areaName = z.string().trim().min(1, 'give the area a name').max(60);
+const indiaPoint = z.object({ lat: z.number().min(6).max(38), lng: z.number().min(68).max(98) }).strict();
+/** A delivery area drawn on the map: its corners in order; the last joins back to the first. */
+export const mapAreaSchema = z.object({ name: areaName, points: z.array(indiaPoint).min(3).max(60), ...areaCharges }).strict();
+export type MapArea = z.infer<typeof mapAreaSchema>;
+/** A delivery area as postal PIN codes. */
+export const pincodeAreaSchema = z
+  .object({ name: areaName, pincodes: z.array(z.string().regex(/^[1-9]\d{5}$/, 'PIN codes are 6 digits, like 560037')).min(1).max(300), ...areaCharges })
+  .strict()
+  .refine((a) => new Set(a.pincodes).size === a.pincodes.length, { message: 'a PIN code is listed twice', path: ['pincodes'] });
+export type PincodeArea = z.infer<typeof pincodeAreaSchema>;
+/** How the store decides where it delivers: road distance bands, areas drawn on the map, or PIN codes. */
+export const DELIVERY_MODES = ['km', 'areas', 'pincodes'] as const;
+export type DeliveryMode = (typeof DELIVERY_MODES)[number];
+
 /** Where the store delivers, what it charges and when it is open (contract `ServiceabilityConfig`; the hub checks it too). */
 export const serviceabilitySchema = z
   .object({
@@ -123,6 +139,12 @@ export const serviceabilitySchema = z
     pickup: z.object({ minOrder: paise, etaMinutes: z.number().int().min(5).max(240) }).strict(),
     hours: z.object({ 0: slots, 1: slots, 2: slots, 3: slots, 4: slots, 5: slots, 6: slots }).strict(),
     roadFactor: z.number().min(1).max(2).default(1.3),
+    /** Which list decides delivery; settings saved before modes existed are distance bands. The other lists are kept. */
+    mode: z.enum(DELIVERY_MODES).default('km'),
+    /** By map area: the first area (in this order) holding the delivery point applies. */
+    areas: z.array(mapAreaSchema).max(20).default([]),
+    /** By PIN code: the first list holding the address's PIN code applies. */
+    pincodeAreas: z.array(pincodeAreaSchema).max(20).default([]),
   })
   .strict()
   .refine((s) => s.zones.every((z, i) => i === 0 || z.upToKm > s.zones[i - 1]!.upToKm), { message: 'distance bands must go up', path: ['zones'] });
@@ -137,6 +159,9 @@ export const DEFAULT_SERVICEABILITY: Serviceability = {
   pickup: { minOrder: 0, etaMinutes: 25 },
   hours: everyDay('12:00', '23:00'),
   roadFactor: 1.3,
+  mode: 'km',
+  areas: [],
+  pincodeAreas: [],
 };
 
 // ---------------------------------------------------------------- menu sync per channel (quickPOS ODS)

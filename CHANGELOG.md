@@ -2,6 +2,7 @@
 
 One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 
+- 2026-12-05 Serviceability by distance, map area or PIN code: Settings › Serviceability › Delivery has a mode radio (km bands by default); map areas are drawn on the map with their own charges, PIN code lists likewise; accepting an online order and the hub's quote use the mode in force. The store map zooms smoothly toward the mouse and has a full-screen button
 - 2026-12-03 0.1.22 Desktop saves the linked licence account, tracks Free licence requests, and refreshes approved plan changes. Licence settings explain account mismatches and support older outlet servers. Server controls now appear under This terminal, and online orders show the official Ownly icon.
 
 - 2026-12-02 0.1.21 Desktop no longer sticks on "Connecting…": queries run whatever the browser's online flag says (networkMode always), the request timeout also covers the reply body, and after 15 s the screen offers Try again / Server settings

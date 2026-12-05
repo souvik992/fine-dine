@@ -134,8 +134,10 @@ Decided 2026-11-02 with the product owner:
   what the customer paid; the rule is `channelPrice` in `packages/shared/src/online.ts`, the same as the hub's. The
   owner's CA should confirm this. Modifier (add-on) prices stay the menu's.
 - Delivery and packaging charges are bill lines taxed at the outlet's setting (Settings › Online orders › GST on
-  charges); with no rate set, no charges can be added (the hub then refuses them too). Delivery charge by distance band
-  (free above the band's amount), from the outlet's own settings.
+  charges); with no rate set, no charges can be added (the hub then refuses them too). Delivery charge from the
+  outlet's own settings, by its delivery mode: the distance band, the first drawn map area holding the delivery point,
+  or the first PIN code list holding the address's PIN code (free above that band's / area's amount). An order outside
+  them is not accepted ("outside the delivery area"); the hub applies the same rules when quoting.
 - Swiggy / Zomato (P6-06; product owner 2026-11-07): the same DinePOS bill at DinePOS prices. Packaging and delivery
   charges are the platform's own as the hub sends them (no distance band: the platform's rider delivers, or it already
   checked the address), taxed at the outlet's charge rate. The platform pays the outlet later, so the bill is settled
