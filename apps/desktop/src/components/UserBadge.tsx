@@ -14,7 +14,7 @@ export function UserBadge() {
         <span className="block font-semibold">{session.user.name}</span>
         <span className="text-muted-foreground">{session.user.roleName}</span>
       </span>
-      <button className="btn h-10 w-10 px-0" onClick={() => void lock().catch(() => undefined)} aria-label="Lock" title="Lock the screen">
+      <button className="btn h-10 w-10 px-0" onClick={() => void lock().catch(() => undefined)} aria-label="Lock" title="Lock the screen (Ctrl+L)" data-shortcut="Ctrl+L">
         <Lock className="h-4 w-4" />
       </button>
       <button className="btn h-10 w-10 px-0" onClick={signOut} aria-label="Sign out" title="Sign out">

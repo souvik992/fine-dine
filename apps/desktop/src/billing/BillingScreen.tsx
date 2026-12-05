@@ -336,27 +336,27 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
         {order.state === 'open' || order.state === 'billed' ? (
           <div className={`flex flex-wrap gap-1 lg:ml-4 ${compact ? 'icon-only ml-auto [&_.btn]:h-10 max-[399px]:[&_.btn]:w-9' : ''}`} aria-label="Table actions">
             {!counter && can('table.move', true) ? (
-              <button className="btn h-9" onClick={() => setTableAction('move')}>
+              <button className="btn h-9" onClick={() => setTableAction('move')} data-shortcut="F2" title="Move to another table (F2)">
                 <MoveRight className="h-4 w-4" /> Move
               </button>
             ) : null}
             {!counter && can('table.merge', true) ? (
-              <button className="btn h-9" onClick={() => setTableAction('merge')}>
+              <button className="btn h-9" onClick={() => setTableAction('merge')} data-shortcut="F3" title="Merge tables (F3)">
                 <Merge className="h-4 w-4" /> Merge
               </button>
             ) : null}
             {order.state === 'billed' && can('bill.split', true) && order.bills.every((b) => b.state !== 'settled' && b.paidPaise === 0) ? (
-              <button className="btn h-9" onClick={() => setSplitting(true)}>
+              <button className="btn h-9" onClick={() => setSplitting(true)} data-shortcut="F4" title="Split the bill (F4)">
                 <Split className="h-4 w-4" /> Split bill
               </button>
             ) : null}
             {!counter && can('item.transfer', true) ? (
-              <button className="btn h-9" onClick={() => setTableAction('items')} disabled={order.items.every((i) => i.status === 'cancelled')}>
+              <button className="btn h-9" onClick={() => setTableAction('items')} data-shortcut="F5" title="Move items to another table (F5)" disabled={order.items.every((i) => i.status === 'cancelled')}>
                 <ArrowRightLeft className="h-4 w-4" /> Move items
               </button>
             ) : null}
             {order.state === 'open' && (order.table || counter) && order.bills.length === 0 && order.items.every((i) => i.status !== 'fired') && can('order.create', true) ? (
-              <button className="btn h-9" onClick={() => setReleasing(true)} title={counter ? 'Nothing to bill: cancel this order' : 'Nothing to bill: free the table'}>
+              <button className="btn h-9" onClick={() => setReleasing(true)} data-shortcut="F6" title={counter ? 'Nothing to bill: cancel this order (F6)' : 'Nothing to bill: free the table (F6)'}>
                 {counter ? <Ban className="h-4 w-4" /> : <DoorOpen className="h-4 w-4" />} {counter ? 'Cancel order' : 'Release'}
               </button>
             ) : null}
@@ -469,7 +469,7 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
           />
           <div className={`grid w-full grid-cols-3 gap-2 border-t border-border bg-card p-3 ${compact ? '' : 'border-l'}`}>
             {/* Settings › Kitchen › "Kitchen display (KDS)": on, new items go to the screens; off (default), Order prints the KOT */}
-            <button className="action-btn action-order" onClick={fire} data-testid="send-kitchen" title={kdsOn ? 'Send the new items to the kitchen' : 'Place the order'}>
+            <button className="action-btn action-order" onClick={fire} data-testid="send-kitchen" title={kdsOn ? 'Send the new items to the kitchen (F8)' : 'Place the order (F8)'}>
               <span className="flex items-center gap-1.5">
                 {kdsOn ? <Flame className="h-5 w-5" /> : <HandPlatter className="h-5 w-5" />} {kdsOn ? 'Kitchen' : 'Order'}
               </span>
@@ -479,12 +479,12 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
                 </span>
               ) : null}
             </button>
-            <button className="action-btn action-bill" onClick={openBill} title={printedBill ? 'Print the bill again' : 'Print the bill'}>
+            <button className="action-btn action-bill" onClick={openBill} title={printedBill ? 'Print the bill again (F9)' : 'Print the bill (F9)'}>
               <span className="flex items-center gap-1.5">
                 <Printer className="h-5 w-5" /> Bill
               </span>
             </button>
-            <button className="action-btn action-settle" onClick={openSettle} title="Take the payment">
+            <button className="action-btn action-settle" onClick={openSettle} title="Take the payment (F10)">
               <span className="flex items-center gap-1.5">
                 <CreditCard className="h-5 w-5" /> Pay
               </span>

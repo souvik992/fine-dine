@@ -25,7 +25,7 @@ export function OnlineButton({ onClick }: { onClick: () => void }) {
     return () => clearTimeout(t);
   }, [list]);
   return (
-    <button className="btn relative h-10" onClick={onClick} title={`Orders from the website and app · ${waiting} waiting to be accepted`}>
+    <button className="btn relative h-10" onClick={onClick} title={`Orders from the website and app · ${waiting} waiting to be accepted (F4)`} data-shortcut="F4">
       <Globe className="h-4 w-4" /> Online Orders
       {waiting ? (
         <span className="rounded-full bg-primary px-1.5 text-xs font-bold tabular-nums text-primary-foreground" aria-label={`${waiting} not accepted`} data-online-waiting>

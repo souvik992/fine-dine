@@ -109,13 +109,13 @@ export function FloorScreen({
   // phones: the table search opens from an icon, the less used tools from More
   const [searchOpen, setSearchOpen] = useState(false);
   const [more, setMore] = useState(false);
-  const layoutFits = width - 40 >= 0.9 * canvasSize(tables.map((t) => ({ id: t.id, layoutX: t.layoutX ?? null, layoutY: t.layoutY ?? null }))).w;
-  const showLayout = layout && view === 'layout' && layoutFits;
-  const room = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
   const size = canvasSize(tables.map((t) => ({ id: t.id, layoutX: t.layoutX ?? null, layoutY: t.layoutY ?? null })));
   // the floor starts at its top-most table: no empty band between the table summary and the first row
   const topY = tables.length ? Math.min(...tables.map((t) => t.layoutY ?? 0)) : 0;
+  const layoutFits = width - 40 >= 0.9 * size.w;
+  const showLayout = layout && view === 'layout' && layoutFits;
+  const room = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
   useEffect(() => {
     const el = room.current;
     if (!el) return;
@@ -206,28 +206,28 @@ export function FloorScreen({
         </button>
       ))}
       {can('bill.settle') ? (
-        <button className="btn h-10" onClick={() => setPanel('bills')} title="Today's bills: reprint or void">
+        <button className="btn h-10" onClick={() => setPanel('bills')} title="Today's bills: reprint or void (F6)" data-shortcut="F6">
           <ReceiptText className="h-4 w-4" /> Bills
         </button>
       ) : null}
       {can('cash.move', true) || can('drawer.open', true) ? (
-        <button className="btn h-10" onClick={() => setPanel('cash')} title="Pay in, pay out, open drawer">
+        <button className="btn h-10" onClick={() => setPanel('cash')} title="Pay in, pay out, open drawer (F7)" data-shortcut="F7">
           <Banknote className="h-4 w-4" /> Cash
         </button>
       ) : null}
       {can('menu.stock', true) ? (
-        <button className="btn h-10" onClick={() => setPanel('menu')} title="Switch dishes off or on for the POS and each online channel">
+        <button className="btn h-10" onClick={() => setPanel('menu')} title="Switch dishes off or on for the POS and each online channel (Ctrl+M)" data-shortcut="Ctrl+M">
           <ToggleRight className="h-4 w-4" /> Menu on/off
         </button>
       ) : null}
       {can('stock.manage') ? <StockButton onClick={onStock} /> : null}
       {can('reports.view') ? (
-        <button className="btn h-10" onClick={onReports} title="Sales, GST, cash and leakage reports">
+        <button className="btn h-10" onClick={onReports} title="Sales, GST, cash and leakage reports (Ctrl+E)" data-shortcut="Ctrl+E">
           <ChartColumn className="h-4 w-4" /> Reports
         </button>
       ) : null}
       {can('dayend', true) ? (
-        <button className="btn h-10" onClick={() => setClosingDay(true)} disabled={!data} title="Close the business day and print the Z-report">
+        <button className="btn h-10" onClick={() => setClosingDay(true)} disabled={!data} title="Close the business day and print the Z-report (Ctrl+D)" data-shortcut="Ctrl+D">
           <MoonStar className="h-4 w-4" /> Day end
         </button>
       ) : null}
@@ -256,7 +256,7 @@ export function FloorScreen({
                 <div className="[&_.text-muted-foreground]:text-primary-foreground/80">
                   <UserBadge />
                 </div>
-                <button className="btn h-10 w-10 px-0" onClick={onSettings} aria-label="Settings" title="Settings">
+                <button className="btn h-10 w-10 px-0" onClick={onSettings} aria-label="Settings" title="Settings (Ctrl+,)" data-shortcut="Ctrl+,">
                   <Settings className="h-5 w-5" />
                 </button>
               </>
@@ -308,6 +308,7 @@ export function FloorScreen({
                   className={`input h-10 rounded-full border-foreground/12 bg-card pl-10 font-medium shadow-sm placeholder:font-normal placeholder:text-muted-foreground/70 hover:border-foreground/25 focus:border-ring focus:ring-4 focus:ring-ring/12 aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/15 ${search ? 'pr-9' : 'pr-4'} ${compact ? 'w-full' : 'w-40'}`}
                   placeholder="Table, e.g. T7"
                   aria-label="Find table"
+                  data-shortcut="Ctrl+F"
                   aria-invalid={searchError ? true : undefined}
                   autoFocus={compact}
                   value={search}
@@ -374,10 +375,10 @@ export function FloorScreen({
             )}
             {can('order.create') ? (
               <div className="ml-auto flex gap-2">
-                <button className="btn btn-outline h-10 rounded-xl px-3 sm:px-4" onClick={() => setStarting('takeaway')} title="Start a takeaway order" data-testid="new-takeaway">
+                <button className="btn btn-outline h-10 rounded-xl px-3 sm:px-4" onClick={() => setStarting('takeaway')} title="Start a takeaway order (F2)" data-shortcut="F2" data-testid="new-takeaway">
                   <ShoppingBag className="h-4 w-4 max-[359px]:hidden" /> Takeaway
                 </button>
-                <button className="btn btn-primary h-10 rounded-xl px-3 shadow-sm sm:px-4" onClick={() => setStarting('delivery')} title="Start a delivery order" data-testid="new-delivery">
+                <button className="btn btn-primary h-10 rounded-xl px-3 shadow-sm sm:px-4" onClick={() => setStarting('delivery')} title="Start a delivery order (F3)" data-shortcut="F3" data-testid="new-delivery">
                   <TruckElectric className="h-4 w-4 max-[359px]:hidden" /> Delivery
                 </button>
               </div>
@@ -408,7 +409,7 @@ export function FloorScreen({
               <p className="mt-16 text-center text-muted-foreground">No tables in this area yet. Add them in Settings.</p>
             ) : (
           <>
-            <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Table summary">
+            <div className="mb-3 flex flex-wrap items-center gap-2 sm:mb-4 short:mb-2" aria-label="Table summary">
               {Object.entries(counts).map(([state, n]) => (
                 <span key={state} className="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground/80 shadow-sm">
                   <span className={`h-2.5 w-2.5 rounded-full border ${stateMeta(state as TableState, kitchenScreens).className}`} aria-hidden />

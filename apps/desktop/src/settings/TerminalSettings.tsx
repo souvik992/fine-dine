@@ -7,6 +7,7 @@ import { IDLE_MAX, IDLE_MIN, saveIdleLock, useIdleLockSetting } from '../auth/id
 import { serverBridge, useMainComputer } from '../desktop-bridge.js';
 import { ServerPanel } from '../server/ServerPanel.js';
 import { SwitchRow } from './common.js';
+import { saveTouchChoice, useTouchChoice, useTouchKeyboard, type TouchChoice } from '../keyboard/touch-setting.js';
 import { FindServers } from './FindServers.js';
 
 interface Health {
@@ -32,6 +33,7 @@ export function TerminalSettings({ onSaved }: { onSaved: () => void }) {
         </p>
         <ServerConnection onSaved={onSaved} mainComputer={mainComputer} />
         <ScreenTimeout />
+        <TouchKeyboardChoice />
       </div>
       {bridge ? <ServerPanel bridge={bridge} embedded /> : null}
     </div>
@@ -166,6 +168,37 @@ function ScreenTimeout() {
           <p className={`mt-1 text-xs ${valid ? 'text-muted-foreground' : 'font-semibold text-danger'}`}>{valid ? 'Saved on this terminal.' : `Enter ${IDLE_MIN} to ${IDLE_MAX} minutes.`}</p>
         </div>
       ) : null}
+    </section>
+  );
+}
+
+/** The on-screen keyboard on this terminal: as the outlet says (Settings › Outlet & bills), or on/off here only. */
+function TouchKeyboardChoice() {
+  const choice = useTouchChoice();
+  const on = useTouchKeyboard();
+  const options: Array<[TouchChoice, string]> = [
+    ['outlet', 'As the outlet'],
+    ['on', 'On'],
+    ['off', 'Off'],
+  ];
+  return (
+    <section className="mt-6 rounded-xl border border-border bg-card px-5 py-3" aria-label="On-screen keyboard">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">On-screen keyboard</p>
+          <p className="text-sm text-muted-foreground">
+            {on ? 'On here: number pad and keyboard on screen for touch.' : 'Off here: boxes are typed with a keyboard.'}
+          </p>
+        </div>
+        <span className="seg" role="radiogroup" aria-label="On-screen keyboard on this terminal">
+          {options.map(([v, label]) => (
+            <button key={v} type="button" role="radio" aria-checked={choice === v} className="seg-item px-3" onClick={() => saveTouchChoice(v)}>
+              {label}
+            </button>
+          ))}
+        </span>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">Saved on this terminal.</p>
     </section>
   );
 }

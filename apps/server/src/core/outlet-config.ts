@@ -26,6 +26,7 @@ export const CONFIG_DEFAULTS: OutletConfig = {
   'kds.amberMin': 10,
   'kds.redMin': 20,
   'kds.enabled': false,
+  'pos.touchKeyboard': false,
   'kds.printPaper': true,
   'reservation.holdMin': 30,
   'online.settings': DEFAULT_ONLINE_SETTINGS,

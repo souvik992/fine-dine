@@ -143,3 +143,14 @@ version; otherwise show `ConflictBanner` with what changed and who did it.
 - Tests: `npm run test` (unit, from the repo root). `npm run test:e2e -w @dinepos/desktop` builds the app and drives
   the real Electron window against a real server process (needs a desktop session; not run in CI).
 - VS Code terminals set `ELECTRON_RUN_AS_NODE=1`; the scripts remove it.
+
+## Keyboard layer (src/keyboard/)
+
+- **Shortcuts:** a button takes a fixed key with `data-shortcut="F2"` (pressed by `Shortcuts.tsx`); the order screen handles
+  F8–F10 itself. Only visible buttons answer, and with a dialog open only the dialog's. The list (`SHORTCUTS`, keep it in step)
+  opens from Settings › Outlet & bills › Keyboard shortcuts and with **F1** anywhere.
+- **On-screen keyboard (touch POS machines):** `pos.touchKeyboard` (Settings › Outlet & bills › Touch POS machine) for the
+  outlet; Settings › This terminal can follow it or say On/Off for that machine (localStorage). Number boxes (inputMode
+  numeric/decimal/tel, type number/tel) open a number pad beside the box (beside the dialog when in one); other boxes open a
+  full keyboard docked to the bottom (top when the box is low). Windows' own touch keyboard is kept away (inputmode none while
+  open). A part with its own keypad opts out with `data-no-touch-keyboard` (Settle).

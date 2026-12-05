@@ -187,3 +187,8 @@ thead th {
 .update-pop { animation: update-pop-in 260ms cubic-bezier(.22, .8, .24, 1) both; }
 .update-indeterminate { animation: update-indeterminate 1.3s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .update-pop { animation: none; } .update-indeterminate { animation-duration: 3s; } }
+
+/* The on-screen keyboard rises in. */
+@keyframes touch-kb-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.touch-kb-in { animation: touch-kb-in 160ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { .touch-kb-in { animation: none; } }

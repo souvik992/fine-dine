@@ -140,6 +140,8 @@ export const configSchemas = {
   'kds.redMin': z.number().int().min(2).max(240),
   /** The outlet uses kitchen screens: the order screen says "Kitchen" (else "Print KOT"). Stations still say which have a screen. */
   'kds.enabled': z.boolean(),
+  /** Touch POS machines: an on-screen number pad and keyboard for every box (Settings › Outlet & bills). This terminal can override it. */
+  'pos.touchKeyboard': z.boolean(),
   /** With kitchen screens on: also print paper KOTs at stations that have a screen (stations without one always print). */
   'kds.printPaper': z.boolean(),
   /** P4-04: a booking holds its tables from this many minutes before its time… */

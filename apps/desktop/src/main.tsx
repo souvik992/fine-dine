@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
 import { AppProvider } from './app-provider.js';
+import { KeyboardLayer } from './keyboard/KeyboardLayer.js';
 import './styles.css';
 
 const queryClient = new QueryClient({
@@ -26,6 +27,7 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <AppProvider>
         <App />
+        <KeyboardLayer />
       </AppProvider>
     </QueryClientProvider>
   </StrictMode>,

@@ -50,7 +50,7 @@ export function StartDayScreen({ day }: { day: DayStatus }) {
 
   return (
     <div className="flex h-full items-center justify-center overflow-auto bg-background px-4 py-8">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-lg" data-testid="start-day">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-lg" data-testid="start-day" data-touch-anchor>
         <div className="mb-4 flex items-center gap-3">
           <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent text-primary">
             <Sunrise className="h-6 w-6" />

@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../app-context.js';
 import { useDesktopInfo } from '../desktop-bridge.js';
 import { bpToPercentText, percentToBp } from '../billing/money-input.js';
-import { ErrorText, Field, SectionHeader, useCatalog, useSave } from './common.js';
+import { ErrorText, Field, SectionHeader, SwitchRow, useCatalog, useSave } from './common.js';
+import { Keyboard } from 'lucide-react';
+import { ShortcutsDialog } from '../keyboard/Shortcuts.js';
 
 interface Form {
   name: string;
@@ -55,6 +57,7 @@ export function OutletSettings() {
   const { save, busy, error, setError } = useSave();
   const [form, setForm] = useState<Form | null>(null);
   const [saved, setSaved] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
 
   useEffect(() => {
     if (config.data && !form) setForm(toForm(config.data));
@@ -134,15 +137,15 @@ export function OutletSettings() {
         <Field label="Phone">
           <input className="input" value={form.phone} maxLength={32} onChange={(e) => set({ phone: e.target.value })} />
         </Field>
-        <Field label="Address" hint="Up to 4 lines, as printed.">
-          <textarea className="input h-24 py-2" value={form.address} onChange={(e) => set({ address: e.target.value })} />
+        <Field label="GSTIN" hint="Checked before saving (typos are caught).">
+          <input className="input uppercase" value={form.gstin} maxLength={15} onChange={(e) => set({ gstin: e.target.value })} />
         </Field>
-        <div className="space-y-4">
-          <Field label="GSTIN" hint="Checked before saving (typos are caught).">
-            <input className="input uppercase" value={form.gstin} maxLength={15} onChange={(e) => set({ gstin: e.target.value })} />
-          </Field>
-          <Field label="FSSAI licence number">
-            <input className="input" value={form.fssai} maxLength={14} inputMode="numeric" onChange={(e) => set({ fssai: e.target.value })} />
+        <Field label="FSSAI licence number" hint="14 digits, as on the licence.">
+          <input className="input" value={form.fssai} maxLength={14} inputMode="numeric" onChange={(e) => set({ fssai: e.target.value })} />
+        </Field>
+        <div className="col-span-2">
+          <Field label="Address" hint="Up to 4 lines, as printed.">
+            <textarea className="input h-24 py-2" value={form.address} onChange={(e) => set({ address: e.target.value })} />
           </Field>
         </div>
       </fieldset>
@@ -220,6 +223,30 @@ export function OutletSettings() {
           </select>
         </Field>
       </fieldset>
+
+      <fieldset className="mt-5 rounded-xl border border-border bg-card px-5 py-1">
+        <legend className="px-1 text-sm font-bold">Touch POS machine</legend>
+        <SwitchRow
+          checked={config.data['pos.touchKeyboard']}
+          onChange={(on) => void save('SetConfig', { values: { 'pos.touchKeyboard': on } })}
+          label="On-screen keyboard"
+          hint={
+            config.data['pos.touchKeyboard']
+              ? 'On for every terminal: tapping a number box opens a number pad, any other box a full keyboard. A terminal with a real keyboard can turn it off in Settings › This terminal.'
+              : 'Off: boxes are typed with a keyboard. Turn on for touch POS machines without a keyboard.'
+          }
+        />
+        <div className="flex items-center gap-3 border-t border-border py-3">
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">Keyboard shortcuts</p>
+            <p className="text-sm text-muted-foreground">Keys for the main buttons, e.g. F2 Takeaway, F7 Cash, F10 Pay. F1 shows the list on any screen.</p>
+          </div>
+          <button type="button" className="btn h-10 shrink-0" onClick={() => setShortcuts(true)}>
+            <Keyboard className="h-4 w-4" /> Show shortcuts
+          </button>
+        </div>
+      </fieldset>
+      {shortcuts ? <ShortcutsDialog onClose={() => setShortcuts(false)} /> : null}
 
       <ErrorText error={error} />
       <div className="mt-5 flex items-center gap-3">

@@ -111,6 +111,7 @@ export function SettleDialog({
     <Modal title={title ?? `Pay ${billNo}`} onClose={onClose} wide>
       <form
         className="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]"
+        data-no-touch-keyboard // its own keypad (right) types the amounts; the on-screen keyboard stays away
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
