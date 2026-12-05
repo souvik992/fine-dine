@@ -325,6 +325,12 @@ closed; audited as `<entity>.create|update` with before/after. Rules:
   Saved into `online.menuSync[channel].prices` by online item id (`<itemId>` or `<itemId>:<variantId>`) in the same
   transaction; a channel priced "same" becomes `custom` with `markupBp` 0 so other dishes keep the POS price. Audited
   as `config.set` on `online.menuSync` (with the item id); emits `config.changed`.
+- Pickup and delivery on the website and app (2026-12-06): `online.menuSync.website|app.fulfilment` (optional)
+  `{ pickupOff, deliveryOff: onlineItemId[], pricing: same|custom, pickupPrices, deliveryPrices: { onlineItemId: paise } }`.
+  Published per item as `notFor: { website?|app?: ('PICKUP'|'DELIVERY')[] }` and `fulfilmentPrices: { website?|app?:
+  { PICKUP?, DELIVERY? } }` (contract additions; the hub must check `notFor` and price with `fulfilmentPrices` first).
+  Accepting a website / app order prices each line with `fulfilmentPrice` for the order's fulfilment (own price there,
+  else the channel price).
 
 ## Order snapshot shape (abridged)
 ```ts

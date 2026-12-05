@@ -1,7 +1,7 @@
 // What DinePOS publishes to the order hub (PUT /v1/pos/menu, contract `PublishedMenu`) and how it prices an online
 // order itself before accepting (P4-06). Pure apart from reading the menu and settings.
 import { createHash } from 'node:crypto';
-import { calculateBill, channelLists, deliveryChargesFor, channelPrice, isPlatformOrder, ONLINE_COMBO_GROUP, ONLINE_COMBO_OPTION, pickCombo, SALES_CHANNELS, type HubOrder, type MenuSnapshot, type MenuSync, type OnlineSettings, type OutletConfig, type SalesChannel, type Serviceability } from '@dinepos/shared';
+import { calculateBill, channelLists, deliveryChargesFor, channelPrice, FULFILMENT_CHANNELS, FULFILMENTS, fulfilmentOffered, fulfilmentPrice, ownFulfilmentPrice, type FulfilmentChannel, type FulfilmentMode, isPlatformOrder, ONLINE_COMBO_GROUP, ONLINE_COMBO_OPTION, pickCombo, SALES_CHANNELS, type HubOrder, type MenuSnapshot, type MenuSync, type OnlineSettings, type OutletConfig, type SalesChannel, type Serviceability } from '@dinepos/shared';
 import { PosError } from '../core/errors.js';
 import type { Db } from '../db/connection.js';
 import { getMenu } from '../queries/menu.js';
@@ -37,6 +37,10 @@ export interface PublishedMenuBody {
     soldOutOn?: SalesChannel[];
     /** Menu sync: a channel's own price for it when that channel does not sell at the POS price (contract `MenuItem.prices`). */
     prices?: Partial<Record<SalesChannel, number>>;
+    /** Website and app: ways of ordering it is not offered for there (contract `MenuItem.notFor`). Absent: both. */
+    notFor?: Partial<Record<FulfilmentChannel, FulfilmentMode[]>>;
+    /** Website and app: its own pickup / delivery price there (contract `MenuItem.fulfilmentPrices`); else `prices`. */
+    fulfilmentPrices?: Partial<Record<FulfilmentChannel, Partial<Record<FulfilmentMode, number>>>>;
   }>;
   modifierGroups: Array<{ id: string; name: string; minSelect: number; maxSelect: number; modifiers: Array<{ id: string; name: string; price: number }> }>;
   roundToRupee: boolean;
@@ -70,7 +74,8 @@ export function publishedMenu(db: Db, settings: OnlineSettings, cfg: OutletConfi
     const sized = i.variants.length === 0 ? [{ id: i.id, name: i.name, price: i.pricePaise }] : i.variants.map((v) => ({ id: onlineItemId(i.id, v.id), name: `${i.name} (${v.name})`, price: v.pricePaise }));
     for (const s of sized) {
       const prices = channelPrices(sync, channels, s.id, s.price);
-      items.push({ ...base, ...s, ...(prices ? { prices } : {}) });
+      const ways = fulfilmentOf(sync, channels, s.id);
+      items.push({ ...base, ...s, ...(prices ? { prices } : {}), ...ways });
     }
   }
   const body: PublishedMenuBody = {
@@ -108,6 +113,23 @@ export function publishedMenu(db: Db, settings: OnlineSettings, cfg: OutletConfi
 }
 
 /** The channels that sell this dish (or size) at their own price, and that price; undefined when all use the POS price. */
+/** Website and app: pickup / delivery not offered, and own pickup / delivery prices (menu sync `fulfilment`). */
+function fulfilmentOf(sync: MenuSync, channels: readonly SalesChannel[], id: string): Pick<PublishedMenuBody['items'][number], 'notFor' | 'fulfilmentPrices'> {
+  const notFor: Partial<Record<FulfilmentChannel, FulfilmentMode[]>> = {};
+  const fulfilmentPrices: Partial<Record<FulfilmentChannel, Partial<Record<FulfilmentMode, number>>>> = {};
+  for (const c of FULFILMENT_CHANNELS) {
+    if (!channels.includes(c)) continue;
+    const off = FULFILMENTS.filter((m) => !fulfilmentOffered(sync[c], id, m));
+    if (off.length) notFor[c] = off;
+    const own = Object.fromEntries(FULFILMENTS.flatMap((m) => {
+      const p = ownFulfilmentPrice(sync[c], id, m);
+      return p === undefined ? [] : [[m, p]];
+    }));
+    if (Object.keys(own).length) fulfilmentPrices[c] = own;
+  }
+  return { ...(Object.keys(notFor).length ? { notFor } : {}), ...(Object.keys(fulfilmentPrices).length ? { fulfilmentPrices } : {}) };
+}
+
 function channelPrices(sync: MenuSync, channels: readonly SalesChannel[], id: string, posPrice: number): Partial<Record<SalesChannel, number>> | undefined {
   const out: Partial<Record<SalesChannel, number>> = {};
   for (const c of channels) {
@@ -172,8 +194,11 @@ export function priceOnlineOrder(db: Db, order: HubOrder, settings: OnlineSettin
       if (!a) throw new PosError('INVALID_STATE', `The option ${m.name} for ${l.name} is no longer on the menu.`, { addonId: m.id });
       return { addonId: a.id, name: a.name, qty: 1, pricePaise: a.pricePaise };
     });
-    // the channel's price (menu sync), as the customer was charged: the bill matches what they pay
-    const unitPricePaise = channelPrice(l.itemId, variant?.pricePaise ?? item.pricePaise, cfg['online.menuSync'][order.channel]);
+    // the channel's price (menu sync), as the customer was charged: the bill matches what they pay. Website and app:
+    // the pickup / delivery price when the dish has its own there
+    const sync = cfg['online.menuSync'][order.channel];
+    const pos = variant?.pricePaise ?? item.pricePaise;
+    const unitPricePaise = order.channel === 'website' || order.channel === 'app' ? fulfilmentPrice(l.itemId, pos, sync, order.fulfilment) : channelPrice(l.itemId, pos, sync);
     lines.push({ itemId, variantId, name: variant ? `${item.name} (${variant.name})` : item.name, qty: l.qtyMilli / 1000, unitPricePaise: unitPricePaise + comboExtra, taxRateBp: item.taxRateBp, addons, note: l.note, combo });
   }
   const itemsCalc = calculateBill(

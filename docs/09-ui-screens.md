@@ -204,7 +204,8 @@ The button shows how many materials are low or need a count. Tabs:
   menu and the hub's activity; Ownly's **Setup**: restaurant ID, the keys from Ownly, Republish menu and the addresses
   to give Ownly),
   each with **Menu sync** (as quickPOS: all dishes / all except / only; prices same as the POS, or a percentage with
-  prices per dish or size; Save, and Save and sync now), pickup/delivery, pay online / cash, and **When an order is
+  prices per dish or size; Website and App also: Pickup / Delivery ticks per dish or size and same or different
+  pickup and delivery prices; Save, and Save and sync now), pickup/delivery, pay online / cash, and **When an order is
   accepted, print** the bill and / or the KOT (what is not printed shows **Print bill** / **Print KOT** on the order
   card, `PrintOnlineOrder`). Laid out as quickPOS's settings (product owner 2026-11-29): white rounded section cards
   (Online orders, Channels, Order types, Payments, Accepting orders, When an order is accepted, print), each row a

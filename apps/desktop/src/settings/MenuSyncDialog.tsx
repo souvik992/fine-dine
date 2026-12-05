@@ -1,4 +1,4 @@
-import { channelPrice, formatINR, MENU_CHANNEL_NAME, parseRupees, type ChannelSync, type MenuSnapshot, type MenuSync, type OutletConfig, type SalesChannel } from '@dinepos/shared';
+import { channelPrice, formatINR, fulfilmentPrice, MENU_CHANNEL_NAME, parseRupees, type ChannelSync, type FulfilmentMode, type MenuSnapshot, type MenuSync, type OutletConfig, type SalesChannel } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -27,6 +27,20 @@ interface Row {
 
 const rupeesText = (paise: number) => String(paise / 100);
 
+/** The form: listing, prices, and (website, app) pickup / delivery by online item id. */
+interface Draft {
+  mode: ChannelSync['mode'];
+  chosen: Set<string>;
+  pricing: ChannelSync['pricing'];
+  markup: string;
+  own: Record<string, string>;
+  pickupOff: Set<string>;
+  deliveryOff: Set<string>;
+  wayPricing: 'same' | 'custom';
+  pickupOwn: Record<string, string>;
+  deliveryOwn: Record<string, string>;
+}
+
 /**
  * Settings › Online orders › a channel's Menu sync (quickPOS ODS): which dishes the channel lists (all / all except /
  * only) and its prices (the POS price, or a percentage with prices per dish or size). Online bills for the channel use
@@ -38,7 +52,9 @@ export function MenuSyncDialog({ channel, hubConnected, onClose }: { channel: Sa
   const config = useQuery({ queryKey: ['config'], queryFn: () => api.get<OutletConfig>('/v1/config') });
   const menu = useQuery({ queryKey: ['menu'], queryFn: () => api.get<MenuSnapshot>('/v1/menu') });
   const start = config.data?.['online.menuSync'][channel];
-  const [draft, setDraft] = useState<{ mode: ChannelSync['mode']; chosen: Set<string>; pricing: ChannelSync['pricing']; markup: string; own: Record<string, string> } | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  // website and app guests choose pickup or delivery; Swiggy, Zomato and Ownly always deliver
+  const ways = channel === 'website' || channel === 'app';
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState<'save' | 'sync' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,9 +70,14 @@ export function MenuSyncDialog({ channel, hubConnected, onClose }: { channel: Sa
           pricing: start.pricing,
           markup: start.markupBp ? String(start.markupBp / 100) : '',
           own: Object.fromEntries(Object.entries(start.prices).map(([id, p]) => [id, rupeesText(p)])),
+          pickupOff: new Set(start.fulfilment?.pickupOff ?? []),
+          deliveryOff: new Set(start.fulfilment?.deliveryOff ?? []),
+          wayPricing: start.fulfilment?.pricing ?? 'same',
+          pickupOwn: Object.fromEntries(Object.entries(start.fulfilment?.pickupPrices ?? {}).map(([id, p]) => [id, rupeesText(p)])),
+          deliveryOwn: Object.fromEntries(Object.entries(start.fulfilment?.deliveryPrices ?? {}).map(([id, p]) => [id, rupeesText(p)])),
         }
       : null);
-  const set = (patch: Partial<NonNullable<typeof d>>) => d && setDraft({ ...d, ...patch });
+  const set = (patch: Partial<Draft>) => d && setDraft({ ...d, ...patch });
 
   const rows = useMemo<Row[]>(() => {
     const m = menu.data;
@@ -90,29 +111,51 @@ export function MenuSyncDialog({ channel, hubConnected, onClose }: { channel: Sa
   const needle = q.trim().toLowerCase();
   const shown = rows.filter((r) => !needle || r.name.toLowerCase().includes(needle) || r.category.toLowerCase().includes(needle));
   const dishes = new Set(rows.map((r) => r.itemId));
+  const sizes = new Set(rows.map((r) => r.onlineId));
+  const flipWay = (mode: FulfilmentMode, id: string) => {
+    const key = mode === 'PICKUP' ? 'pickupOff' : 'deliveryOff';
+    const n = new Set(d[key]);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    set({ [key]: n });
+  };
   const count = [...dishes].filter(listed).length;
 
   /** The channel's settings from the form; throws a message for the person when something is not a number. */
   const build = (): ChannelSync => {
     const pct = d.markup.trim() ? Number(d.markup) : 0; // a percentage, e.g. 15 or 12.5 (not money)
     if (!Number.isFinite(pct) || pct < -50 || pct > 100) throw new Error('Enter the price change as a percentage between -50 and 100, like 15.');
-    const prices: Record<string, number> = {};
-    for (const [id, v] of Object.entries(d.own)) {
-      if (!v.trim()) continue;
-      let p: number;
-      try {
-        p = parseRupees(v);
-      } catch {
-        throw new Error(`The price for ${rows.find((r) => r.onlineId === id)?.name ?? 'a dish'} is not an amount in rupees.`);
+    const parsed = (own: Record<string, string>, what: string) => {
+      const out: Record<string, number> = {};
+      for (const [id, v] of Object.entries(own)) {
+        if (!v.trim() || !sizes.has(id)) continue;
+        try {
+          out[id] = parseRupees(v);
+        } catch {
+          throw new Error(`The ${what}price for ${rows.find((r) => r.onlineId === id)?.name ?? 'a dish'} is not an amount in rupees.`);
+        }
+        if (out[id] > 10_000_00) throw new Error(`The ${what}price for ${rows.find((r) => r.onlineId === id)?.name ?? 'a dish'} is over ₹10,000.`);
       }
-      prices[id] = p;
-    }
+      return out;
+    };
+    const prices = parsed(d.own, '');
     return {
       mode: d.mode,
       items: d.mode === 'all' ? [] : [...d.chosen].filter((id) => dishes.has(id)),
       pricing: d.pricing,
       markupBp: d.pricing === 'custom' ? Math.round(pct * 100) : 0,
       prices: d.pricing === 'custom' ? prices : {},
+      ...(ways
+        ? {
+            fulfilment: {
+              pickupOff: [...d.pickupOff].filter((id) => sizes.has(id)),
+              deliveryOff: [...d.deliveryOff].filter((id) => sizes.has(id)),
+              pricing: d.wayPricing,
+              pickupPrices: d.wayPricing === 'custom' ? parsed(d.pickupOwn, 'pickup ') : {},
+              deliveryPrices: d.wayPricing === 'custom' ? parsed(d.deliveryOwn, 'delivery ') : {},
+            },
+          }
+        : {}),
     };
   };
   const preview: ChannelSync | null = (() => {
@@ -197,6 +240,25 @@ export function MenuSyncDialog({ channel, hubConnected, onClose }: { channel: Sa
         ) : null}
       </div>
 
+      {ways ? (
+        <div className="mb-3 rounded-xl border border-border p-3">
+          <p className="mb-2 text-sm font-semibold">Pickup &amp; delivery on {NAME[channel]}</p>
+          <div className="flex flex-wrap items-center gap-4 text-sm" role="radiogroup" aria-label="Pickup and delivery prices">
+            <label className="flex items-center gap-2">
+              <input type="radio" name="wayPricing" disabled={readOnly} checked={d.wayPricing === 'same'} onChange={() => set({ wayPricing: 'same' })} />
+              Same price for pickup and delivery
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="radio" name="wayPricing" disabled={readOnly} checked={d.wayPricing === 'custom'} onChange={() => set({ wayPricing: 'custom' })} />
+              Different pickup and delivery prices
+            </label>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Switch a dish off for pickup or delivery below. {d.wayPricing === 'custom' ? 'A blank pickup or delivery price uses the price above.' : ''} The order hub must be updated to use these (website and app check the way the guest orders).
+          </p>
+        </div>
+      ) : null}
+
       <div className="relative mb-2">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input className="input w-full pl-9" placeholder="Search dishes or categories" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search dishes" />
@@ -217,6 +279,35 @@ export function MenuSyncDialog({ channel, hubConnected, onClose }: { channel: Sa
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{r.name}</span>
                 <span className="block truncate text-xs text-muted-foreground">{r.category}</span>
+                {ways ? (
+                  <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                    {(['PICKUP', 'DELIVERY'] as const).map((mode) => {
+                      const label = mode === 'PICKUP' ? 'Pickup' : 'Delivery';
+                      const offered = !(mode === 'PICKUP' ? d.pickupOff : d.deliveryOff).has(r.onlineId);
+                      const ownKey = mode === 'PICKUP' ? 'pickupOwn' : 'deliveryOwn';
+                      const shownPrice = preview ? fulfilmentPrice(r.onlineId, r.pricePaise, preview, mode) : null;
+                      return (
+                        <span key={mode} className="flex items-center gap-1.5">
+                          <label className={`flex items-center gap-1 font-semibold ${offered ? '' : 'text-muted-foreground line-through'}`}>
+                            <input type="checkbox" className="h-3.5 w-3.5" disabled={readOnly || !on} checked={offered} onChange={() => flipWay(mode, r.onlineId)} aria-label={`${label} for ${r.name}`} />
+                            {label}
+                          </label>
+                          {d.wayPricing === 'custom' && offered ? (
+                            <input
+                              className="input h-7 w-20 px-2 text-xs"
+                              inputMode="decimal"
+                              disabled={readOnly || !on}
+                              placeholder={shownPrice !== null ? String(channelPrice(r.onlineId, r.pricePaise, preview!) / 100) : '₹'}
+                              value={d[ownKey][r.onlineId] ?? ''}
+                              onChange={(e) => set({ [ownKey]: { ...d[ownKey], [r.onlineId]: e.target.value } })}
+                              aria-label={`${r.name} ${label.toLowerCase()} price on ${NAME[channel]}`}
+                            />
+                          ) : null}
+                        </span>
+                      );
+                    })}
+                  </span>
+                ) : null}
               </span>
               <span className="shrink-0 text-right text-sm tabular-nums">
                 {formatINR(r.pricePaise)}

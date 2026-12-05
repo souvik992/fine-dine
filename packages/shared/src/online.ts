@@ -166,8 +166,28 @@ export const DEFAULT_SERVICEABILITY: Serviceability = {
 
 // ---------------------------------------------------------------- menu sync per channel (quickPOS ODS)
 
+/** How a guest gets the order on the website or app: the hub's `Fulfilment`. */
+export const FULFILMENTS = ['PICKUP', 'DELIVERY'] as const;
+export type FulfilmentMode = (typeof FULFILMENTS)[number];
+/** The channels whose guests choose pickup or delivery (Swiggy, Zomato and Ownly always deliver). */
+export const FULFILMENT_CHANNELS = ['website', 'app'] as const;
+export type FulfilmentChannel = (typeof FULFILMENT_CHANNELS)[number];
+
 /** Largest own price menu sync keeps (₹10,000), so a saved menu sync always passes its schema. */
 export const MAX_CHANNEL_PRICE_PAISE = 10_000_00;
+
+const onlineIdSchema = z.string().min(1).max(120);
+const ownPricesSchema = z.record(onlineIdSchema, z.number().int().min(0).max(MAX_CHANNEL_PRICE_PAISE));
+export const fulfilmentSyncSchema = z
+  .object({
+    pickupOff: z.array(onlineIdSchema).max(4000),
+    deliveryOff: z.array(onlineIdSchema).max(4000),
+    pricing: z.enum(['same', 'custom']),
+    pickupPrices: ownPricesSchema,
+    deliveryPrices: ownPricesSchema,
+  })
+  .strict();
+export type FulfilmentSync = z.infer<typeof fulfilmentSyncSchema>;
 
 /**
  * One channel's menu: which dishes it lists (all / all except / only; menu item ids, every size of a dish together)
@@ -182,6 +202,12 @@ export const channelSyncSchema = z
     /** -50% … +100%, in basis points (1500 = +15%). */
     markupBp: z.number().int().min(-5000).max(10_000),
     prices: z.record(z.string().min(1).max(120), z.number().int().min(0).max(MAX_CHANNEL_PRICE_PAISE)),
+    /**
+     * Website and app: pickup and delivery per dish or size (online item ids). Off lists switch it off for that way of
+     * ordering; with pricing `custom`, own pickup / delivery prices (a missing one: the channel price). Absent: both
+     * offered at the channel price.
+     */
+    fulfilment: fulfilmentSyncSchema.optional(),
   })
   .strict();
 export type ChannelSync = z.infer<typeof channelSyncSchema>;
@@ -201,6 +227,21 @@ export function ownChannelPrices(s: Pick<ChannelSync, 'pricing' | 'prices'>, ite
     .map(([k, pricePaise]) => ({ variantId: k === itemId ? null : k.slice(itemId.length + 1), pricePaise }))
     .sort((a, b) => (a.variantId ?? '').localeCompare(b.variantId ?? ''));
 }
+
+/** Is the dish or size offered for pickup / delivery on this channel (website and app; others always)? */
+export const fulfilmentOffered = (s: Pick<ChannelSync, 'fulfilment'>, onlineId: string, mode: FulfilmentMode): boolean =>
+  !(mode === 'PICKUP' ? s.fulfilment?.pickupOff : s.fulfilment?.deliveryOff)?.includes(onlineId);
+
+/** Its own pickup / delivery price on this channel, if it has one (pricing `custom`). */
+export function ownFulfilmentPrice(s: Pick<ChannelSync, 'fulfilment'>, onlineId: string, mode: FulfilmentMode): number | undefined {
+  const f = s.fulfilment;
+  if (!f || f.pricing !== 'custom') return undefined;
+  return (mode === 'PICKUP' ? f.pickupPrices : f.deliveryPrices)[onlineId];
+}
+
+/** The price a guest pays for pickup or delivery: its own price there, else the channel price (channelPrice). */
+export const fulfilmentPrice = (onlineId: string, posPricePaise: number, s: Pick<ChannelSync, 'pricing' | 'markupBp' | 'prices' | 'fulfilment'>, mode: FulfilmentMode): number =>
+  ownFulfilmentPrice(s, onlineId, mode) ?? channelPrice(onlineId, posPricePaise, s);
 
 /** Does this channel list the dish? */
 export const channelLists = (s: ChannelSync, menuItemId: string): boolean => s.mode === 'all' || (s.mode === 'include' ? s.items.includes(menuItemId) : !s.items.includes(menuItemId));

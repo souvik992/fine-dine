@@ -2,6 +2,7 @@
 
 One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 
+- 2026-12-06 Pickup and delivery on the website and app: Menu sync for Website and App has Pickup / Delivery ticks per dish or size and same or different pickup and delivery prices; published to the hub as notFor and fulfilmentPrices, and accepted orders are billed at the price for the way the guest ordered
 - 2026-12-06 Prices by channel in the dish editor: Website, App, Swiggy, Zomato and Ownly each show their default price for the dish or take its own (per option), saved into Menu sync so online bills and the hub use them
 - 2026-12-06 Takeaway and delivery per dish at the POS: Settings › Menu › dish › Takeaway & delivery (sold or not; same price as dine-in or its own, per option) and Takeaway / Delivery columns in Menu on/off; takeaway and delivery orders use those prices and grey out dishes not sold for them (migration 0031)
 - 2026-12-06 Out of stock: Stock › Materials › Turn dishes off when stock runs out (`stock.autoSoldOut`, off by default) turns a dish off on every channel (POS, captain, website, app, Swiggy, Zomato) when a material in its recipe reaches zero and back on when stock is added; "Out of stock" tag on tiles and in Menu on/off (migration 0030)
