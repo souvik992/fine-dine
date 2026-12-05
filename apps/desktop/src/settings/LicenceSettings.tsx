@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Gift, KeyRound, LogIn, RefreshCw, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../app-context.js';
+import { loadAccountEmail } from '../auth/account-email.js';
 import { ErrorText, SectionHeader, useSave } from './common.js';
 
 const STATE_TEXT: Record<LicenceInfo['state'], string> = {
@@ -40,7 +41,7 @@ function AccountActivation({ licence }: { licence: LicenceInfo }) {
   });
   const olderServer = accountQuery.data === null;
   const account = olderServer ? UNLINKED_ACCOUNT : accountQuery.data;
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(loadAccountEmail);
   const [password, setPassword] = useState('');
   const [confirmAction, setConfirmAction] = useState<'signin' | 'free' | null>(null);
   const [busy, setBusy] = useState<AccountAction | null>(null);

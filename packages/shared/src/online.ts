@@ -258,6 +258,93 @@ export interface OnlineStatus {
   ownly?: { enabled: boolean; menuPublished: boolean; menuPending: boolean; ordering: boolean | null };
 }
 
+// ---------------------------------------------------------------- Swiggy / Zomato set-up from the POS
+
+/** The platforms the hub reaches through UrbanPiper (Ownly has its own link on the hub). */
+export const URBANPIPER_PLATFORMS = ['swiggy', 'zomato'] as const;
+export type UrbanPiperPlatform = (typeof URBANPIPER_PLATFORMS)[number];
+
+/**
+ * `GET /v1/online/platforms`: the outlet at Swiggy / Zomato as the hub keeps it (posinext-cloud `GET /v1/pos/urbanpiper`).
+ * `available` false: the hub has no UrbanPiper account yet (only the POS provider can add it).
+ */
+export interface PlatformLinkView {
+  available: boolean;
+  set: boolean;
+  city: string;
+  address: string;
+  phone: string;
+  platforms: UrbanPiperPlatform[];
+  enabled: boolean;
+  swiggyId: string;
+  zomatoId: string;
+  packMode: 'none' | 'per_item' | 'percent';
+  /** As typed: rupees per item, or a percentage. */
+  packValue: string;
+  menuSent: boolean;
+  /** Calls to UrbanPiper still waiting to go. */
+  pending: number;
+  /** The newest activity first (sent, received, refused). `at`: ms since epoch. */
+  log: Array<{ at: number; dir: 'in' | 'out'; kind: string; ok: boolean; text: string }>;
+}
+
+const platformId = z.string().trim().max(40).regex(/^[A-Za-z0-9_-]*$/, 'letters and digits only');
+/** `POST /v1/online/platforms` (admin): the outlet's own details; the hub checks them again. */
+export const platformLinkInputSchema = z
+  .object({
+    city: z.string().trim().min(1, 'Enter the city').max(60),
+    address: z.string().trim().max(300),
+    phone: z.string().trim().max(15),
+    platforms: z.array(z.enum(URBANPIPER_PLATFORMS)).min(1, 'Choose Swiggy, Zomato or both').max(2),
+    swiggyId: platformId,
+    zomatoId: platformId,
+    enabled: z.boolean(),
+    packMode: z.enum(['none', 'per_item', 'percent']),
+    packValue: z.string().trim().max(8),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.platforms.includes('swiggy') && !v.swiggyId) ctx.addIssue({ code: 'custom', path: ['swiggyId'], message: 'Enter your Swiggy restaurant ID' });
+    if (v.platforms.includes('zomato') && !v.zomatoId) ctx.addIssue({ code: 'custom', path: ['zomatoId'], message: 'Enter your Zomato restaurant ID (Res ID)' });
+  });
+export type PlatformLinkInput = z.infer<typeof platformLinkInputSchema>;
+
+/**
+ * `GET /v1/online/ownly`: the outlet's Ownly link as the hub keeps it (posinext-cloud `GET /v1/pos/ownly`). Never the
+ * keys. `ready` false: the hub is not set up for Ownly yet (only the POS provider can do that).
+ */
+export interface OwnlyLinkView {
+  ready: boolean;
+  linked: boolean;
+  restaurantId: string;
+  enabled: boolean;
+  menuPublished: boolean;
+  menuPending: boolean;
+  /** Ownly's own on/off for the restaurant, when known. */
+  ordering: boolean | null;
+  lastError: string | null;
+  pendingUpdates: number;
+  failedUpdates: number;
+  /** The addresses to give Ownly for orders, order status and rider updates. */
+  webhooks: { order: string; status: string; rider: string } | null;
+}
+
+/** `POST /v1/online/ownly` (admin): the keys from Ownly. Keys left empty keep the saved ones (all are needed the first time). */
+export const ownlyLinkInputSchema = z
+  .object({
+    restaurantId: z.string().trim().min(1, 'Enter the Ownly restaurant ID').max(100),
+    apiKey: z.string().trim().max(512),
+    inventoryAuth: z
+      .string()
+      .trim()
+      .max(1024)
+      .regex(/^(|Basic [A-Za-z0-9+/]+=*)$/i, 'The inventory authorization starts with "Basic " (as Ownly gave it)'),
+    webhookKey: z.string().trim().max(512),
+    enabled: z.boolean(),
+  })
+  .strict();
+export type OwnlyLinkInput = z.infer<typeof ownlyLinkInputSchema>;
+
 /** An online order as the terminals show it. */
 export interface OnlineOrderView {
   id: string;

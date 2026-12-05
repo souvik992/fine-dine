@@ -127,6 +127,13 @@ Built in P2-09 (product owner's decisions 2026-11-03: **no key → billing canno
   saved credential to install an approved Free plan or a replacement key. Free requests use password confirmation,
   and the ticket stays visible until the Free key is installed. Pasting a key still works offline. Keys with the
   feature `trial` (cloud trials and browser demos) show as a free trial and warn only in their last 2 days.
+- **Trial at first-run setup (2026-12-05):** the setup screen asks first for the DinePOS account (email, password), then
+  slides to the outlet step (restaurant name, owner name, PIN). Finishing runs `SetupOutlet`, opens the owner's session
+  and calls `POST /v1/licence/activate` (`mode: "trial"`) with it before signing in, so the 30-day trial starts by
+  itself. Skipped in development runs or when a valid key is already installed. If the trial is refused or the cloud
+  is unreachable, the outlet stays set up and the account step comes back with the reason: try again, or continue and
+  activate later in Settings › Licence. The email is remembered on that terminal (local storage, to fill in
+  Settings › Licence); the password is never stored.
 
 ## Backups
 - SQLite online backup API (`db.backup()` in better-sqlite3) every 15 min to `backups/`; retain 7 days

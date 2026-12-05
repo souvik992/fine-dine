@@ -1,6 +1,6 @@
-import { formatINR, MENU_CHANNELS, MENU_CHANNEL_NAME, parseRupees, type ChannelSync, type OnlineSettings as Settings, type OnlineStatus, type OutletConfig, type SalesChannel, type Serviceability } from '@dinepos/shared';
+import { formatINR, MENU_CHANNELS, type OwnlyLinkView, type PlatformLinkView, type UrbanPiperPlatform, MENU_CHANNEL_NAME, parseRupees, type ChannelSync, type OnlineSettings as Settings, type OnlineStatus, type OutletConfig, type SalesChannel, type Serviceability } from '@dinepos/shared';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link2, Plus, SlidersHorizontal, Trash2, Unlink } from 'lucide-react';
+import { CheckCircle2, Link2, Plus, Settings2, SlidersHorizontal, Trash2, Unlink } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../api/client.js';
 import { useApp } from '../app-context.js';
@@ -8,6 +8,8 @@ import { ChannelLogo } from '../online/ChannelBadge.js';
 import { ErrorText, Field, SectionHeader, SwitchRow, useSave } from './common.js';
 import { MenuSyncDialog } from './MenuSyncDialog.js';
 import { MapAreasEditor, PincodeAreasEditor, type DrawingArea } from './DeliveryAreas.js';
+import { OWNLY_QUERY, ownlySetUp, OwnlySetupDialog } from './OwnlySetupDialog.js';
+import { PLATFORM_QUERY, platformSetUp, PlatformSetupDialog } from './PlatformSetupDialog.js';
 import { AREA_COLOURS, StoreLocationMap, type MapMarker } from './StoreLocationMap.js';
 
 /** Settings › Serviceability › Delivery: how the store decides where it delivers. */
@@ -56,6 +58,10 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
       retry: false,
     })),
   });
+  const [settingUp, setSettingUp] = useState<UrbanPiperPlatform | 'ownly' | null>(null);
+  // Swiggy / Zomato set-up at the hub (P6-07), for the Setup buttons' tick; only once connected
+  const platforms = useQuery({ queryKey: PLATFORM_QUERY, queryFn: () => api.get<PlatformLinkView>('/v1/online/platforms'), enabled: status.data?.paired === true, retry: false });
+  const ownlyLink = useQuery({ queryKey: OWNLY_QUERY, queryFn: () => api.get<OwnlyLinkView>('/v1/online/ownly'), enabled: status.data?.paired === true, retry: false });
   if (!config.data) return <p className="text-muted-foreground">Loading…</p>;
   const s = draft ?? config.data['online.settings'];
   const set = (patch: Partial<Settings>) => {
@@ -169,9 +175,21 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
         </SettingsCard>
 
         <SettingsCard title="Channels">
-          {/* P6-06: Swiggy / Zomato through UrbanPiper on the order hub (the hub admin links the outlet there) */}
+          {/* P6-06: Swiggy / Zomato through UrbanPiper on the order hub; P6-07: Setup links the outlet there */}
           {MENU_CHANNELS.filter((c) => c !== 'pos').map((c) => (
             <SwitchRow key={c} checked={s.channels[c]} onChange={(v) => set({ channels: { ...s.channels, [c]: v } })} label={CHANNEL_NAME[c]} hint={c === 'ownly' && st?.ownly && s.enabled ? ownlyStatus(st.ownly) : CHANNEL_HINT[c]} icon={<ChannelLogo channel={c} px={36} />}>
+              {c === 'swiggy' || c === 'zomato' || c === 'ownly' ? (
+                <button
+                  type="button"
+                  className="btn h-8 px-2 text-xs"
+                  disabled={!st?.paired}
+                  onClick={() => setSettingUp(c)}
+                  title={!st?.paired ? 'Connect to the order hub first (above)' : c === 'ownly' ? 'Link your Ownly restaurant: restaurant ID and the keys from Ownly' : `Link your ${CHANNEL_NAME[c]} outlet: restaurant ID, store details, send the menu`}
+                  aria-label={`Setup ${CHANNEL_NAME[c]}`}
+                >
+                  {(c === 'ownly' ? ownlySetUp(ownlyLink.data) : platformSetUp(platforms.data, c)) ? <CheckCircle2 className="h-3.5 w-3.5 text-ok" /> : <Settings2 className="h-3.5 w-3.5" />} Setup
+                </button>
+              ) : null}
               <button type="button" className="btn h-8 px-2 text-xs" onClick={() => setSyncing(c)} title="Menu sync: which dishes this channel lists, and its prices" aria-label={`Menu sync for ${CHANNEL_NAME[c]}`}>
                 <SlidersHorizontal className="h-3.5 w-3.5" /> Menu sync{syncNote(config.data['online.menuSync'][c])}
               </button>
@@ -439,6 +457,7 @@ export function OnlineSettings({ part = 'orders' }: { part?: 'orders' | 'service
           {saved ? <span className="text-sm font-semibold text-ok">Saved: the hub gets the changes within seconds.</span> : null}
         </div>
       </form>
+      {settingUp === 'ownly' ? <OwnlySetupDialog onClose={() => setSettingUp(null)} /> : settingUp ? <PlatformSetupDialog platform={settingUp} onClose={() => setSettingUp(null)} /> : null}
       {syncing ? <MenuSyncDialog channel={syncing} hubConnected={st?.connection === 'connected'} onClose={() => setSyncing(null)} /> : null}
     </div>
   );
@@ -454,9 +473,9 @@ function ownlyStatus(status: NonNullable<OnlineStatus['ownly']>): string {
 const CHANNEL_HINT: Record<SalesChannel, string> = {
   website: 'Your own ordering website.',
   app: 'Your own ordering app.',
-  swiggy: 'Through the order hub’s Swiggy link.',
-  zomato: 'Through the order hub’s Zomato link.',
-  ownly: 'Link this restaurant in PosiNext Cloud to receive Ownly delivery orders.',
+  swiggy: 'Through the order hub. Setup links your Swiggy outlet.',
+  zomato: 'Through the order hub. Setup links your Zomato outlet.',
+  ownly: 'Through the order hub. Setup links your Ownly restaurant.',
 };
 /** The hub's reject-after choices (2–15 minutes, as onlineSettingsSchema allows). */
 const ACCEPT_MINUTES = [2, 3, 5, 7, 10, 15];

@@ -4,6 +4,8 @@ One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 
 - 2026-12-05 Menu on/off switches: slimmer green switches, even columns, the All column set apart, "Sold out" tag; the tray icon is the DinePOS logo with the server status as a corner dot
 - 2026-12-05 Serviceability by distance, map area or PIN code: Settings › Serviceability › Delivery has a mode radio (km bands by default); map areas are drawn on the map with their own charges, PIN code lists likewise; accepting an online order and the hub's quote use the mode in force. The store map zooms smoothly toward the mouse and has a full-screen button
+- 2026-12-05 P7-03 First-run setup in two sliding steps: DinePOS account (email, password) first, then the outlet and owner; finishing starts the 30-day free trial by itself and remembers the account email
+- 2026-12-04 P6-07 Swiggy, Zomato and Ownly set up by the owner in Settings › Online orders › Channels › Setup (restaurant ID, store details, Send store details, Send menu, activity) through the hub's new `/v1/pos/urbanpiper`
 - 2026-12-03 0.1.22 Desktop saves the linked licence account, tracks Free licence requests, and refreshes approved plan changes. Licence settings explain account mismatches and support older outlet servers. Server controls now appear under This terminal, and online orders show the official Ownly icon.
 
 - 2026-12-02 0.1.21 Desktop no longer sticks on "Connecting…": queries run whatever the browser's online flag says (networkMode always), the request timeout also covers the reply body, and after 15 s the screen offers Try again / Server settings

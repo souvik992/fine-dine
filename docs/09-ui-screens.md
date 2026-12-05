@@ -179,7 +179,10 @@ The button shows how many materials are low or need a count. Tabs:
   Silence, and a falling alarm when an order goes late and every minute after, until it is marked Ready.
 - The customer's note for the whole order prints on the KOT ("NOTE: ..." after the dishes).
 - Settings › Online orders: the hub link (paste the connection link / Disconnect, live status), take online orders,
-  accepting by hand or automatically, the hub's reject-after minutes, kitchen time, website/app/Swiggy/Zomato (P6-06),
+  accepting by hand or automatically, the hub's reject-after minutes, kitchen time, website/app/Swiggy/Zomato (P6-06;
+  Swiggy and Zomato also have **Setup**, P6-07: a popup with the restaurant ID, store details, Send store details, Send
+  menu and the hub's activity; Ownly's **Setup**: restaurant ID, the keys from Ownly, Republish menu and the addresses
+  to give Ownly),
   each with **Menu sync** (as quickPOS: all dishes / all except / only; prices same as the POS, or a percentage with
   prices per dish or size; Save, and Save and sync now), pickup/delivery, pay online / cash, and **When an order is
   accepted, print** the bill and / or the KOT (what is not printed shows **Print bill** / **Print KOT** on the order

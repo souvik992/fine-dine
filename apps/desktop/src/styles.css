@@ -173,3 +173,10 @@ thead th {
 
 /* Headings: the same sans as the body, heavier and slightly tighter, for a clean product look. */
 .font-display { font-weight: 750; letter-spacing: -.022em; }
+
+/* First-run setup: each step slides in from the side it comes from (no motion when the system asks for less). */
+@keyframes setup-slide-from-right { from { transform: translateX(100%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes setup-slide-from-left { from { transform: translateX(-100%); opacity: 0; } to { transform: none; opacity: 1; } }
+.setup-slide-next { animation: setup-slide-from-right 380ms cubic-bezier(.22, .8, .24, 1) both; }
+.setup-slide-back { animation: setup-slide-from-left 380ms cubic-bezier(.22, .8, .24, 1) both; }
+@media (prefers-reduced-motion: reduce) { .setup-slide-next, .setup-slide-back { animation: none; } }
