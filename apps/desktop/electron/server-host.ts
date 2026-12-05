@@ -62,6 +62,41 @@ function dot(rgb: [number, number, number]): Electron.NativeImage {
   return nativeImage.createFromBuffer(png);
 }
 
+/** The DinePOS logo shipped for the tray (resources/tray-icon.png; build/icon.png when run from source), or null. */
+function trayLogo(): Electron.NativeImage | null {
+  const file = app.isPackaged ? path.join(process.resourcesPath, 'tray-icon.png') : path.join(app.getAppPath(), 'build', 'icon.png');
+  const img = nativeImage.createFromPath(file);
+  return img.isEmpty() ? null : img.resize({ width: 32, height: 32, quality: 'best' });
+}
+
+/**
+ * The tray icon: the DinePOS logo with the server's state as a small dot at its bottom right (green running, amber
+ * starting, red stopped) in a white ring. Without the logo file, just the dot.
+ */
+export function trayIcon(logo: Electron.NativeImage | null, rgb: [number, number, number]): Electron.NativeImage {
+  if (!logo) return dot(rgb);
+  const { width: w, height: h } = logo.getSize();
+  const px = Buffer.from(logo.toBitmap()); // BGRA, premultiplied
+  const cx = w - 7.5;
+  const cy = h - 7.5;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      if (d > 7.5) continue;
+      const [r, g, b] = d <= 5.5 ? rgb : [255, 255, 255];
+      const edge = d > 6.5 ? 7.5 - d : 1; // soft outer edge
+      const i = (y * w + x) * 4;
+      const a = px[i + 3]! / 255;
+      const keep = 1 - edge;
+      px[i] = Math.round(b * edge + px[i]! * keep);
+      px[i + 1] = Math.round(g * edge + px[i + 1]! * keep);
+      px[i + 2] = Math.round(r * edge + px[i + 2]! * keep);
+      px[i + 3] = Math.round(255 * (edge + a * keep));
+    }
+  }
+  return nativeImage.createFromBitmap(px, { width: w, height: h });
+}
+
 export interface ServerHost {
   /** The Server status window (server.html). */
   showStatus(): void;
@@ -89,7 +124,8 @@ export function startServerHost(o: ServerHostOptions): ServerHost {
   let win: BrowserWindow | null = null;
   let tray: Tray | null = null;
   let quitting = false;
-  const icons = { running: dot([22, 163, 74]), starting: dot([217, 119, 6]), stopped: dot([185, 28, 28]) };
+  const logo = trayLogo();
+  const icons = { running: trayIcon(logo, [22, 163, 74]), starting: trayIcon(logo, [217, 119, 6]), stopped: trayIcon(logo, [100, 100, 110]) };
   let lastPhase: string | null = null;
   const supervisor: ServerSupervisor = new ServerSupervisor({
     command,

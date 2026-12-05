@@ -24,6 +24,8 @@ module.exports = {
     { from: '../server/dist-bundle', to: 'server', filter: ['**/*', '!node_modules{,/**/*}', '!**/*.map'] },
     // electron-builder drops folders named node_modules unless they are listed on their own.
     { from: '../server/dist-bundle/node_modules', to: 'server/node_modules', filter: ['**/*'] },
+    // the DinePOS logo for the tray icon by the clock (electron/server-host.ts adds the server's status dot)
+    { from: 'build/icon.png', to: 'tray-icon.png' },
   ],
   win: {
     // the pinned Node runtime and the script the installer uses to stop a running server

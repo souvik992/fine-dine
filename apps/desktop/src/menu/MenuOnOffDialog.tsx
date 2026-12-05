@@ -72,13 +72,20 @@ export function MenuOnOffDialog({ onClose }: { onClose: () => void }) {
       {menu.data && rows.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No dishes match.</p> : null}
       {rows.length > 0 ? (
         <div className="max-h-[60vh] overflow-auto rounded-xl border border-border">
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10 bg-card">
-              <tr className="border-b border-border text-left">
-                <th className="px-3 py-2 font-semibold">Dish</th>
-                <th className="px-2 py-2 text-center font-semibold">All</th>
+          <table className="w-full table-fixed text-sm">
+            <colgroup>
+              <col />
+              <col className="w-24" />
+              {channels.map((c) => (
+                <col key={c} className="w-24" />
+              ))}
+            </colgroup>
+            <thead className="sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]">
+              <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <th className="px-3 py-2.5 font-semibold">Dish</th>
+                <th className="border-x border-border bg-secondary/60 px-2 py-2.5 text-center font-semibold text-foreground">All</th>
                 {channels.map((c) => (
-                  <th key={c} className="px-2 py-2 text-center font-semibold">
+                  <th key={c} className="truncate px-2 py-2.5 text-center font-semibold" title={MENU_CHANNEL_NAME[c]}>
                     {MENU_CHANNEL_NAME[c]}
                   </th>
                 ))}
@@ -86,16 +93,19 @@ export function MenuOnOffDialog({ onClose }: { onClose: () => void }) {
             </thead>
             <tbody>
               {rows.map(({ item, category: cat }) => (
-                <tr key={item.id} className="border-b border-border last:border-0" data-item={item.name}>
-                  <td className="px-3 py-1.5">
-                    <span className="font-medium">{item.name}</span>
-                    {cat ? <span className="block text-xs text-muted-foreground">{cat}</span> : null}
+                <tr key={item.id} className="border-b border-border transition-colors last:border-0 hover:bg-secondary/40" data-item={item.name}>
+                  <td className="px-3 py-2">
+                    <span className={`flex items-center gap-2 font-medium ${item.available ? '' : 'text-muted-foreground'}`}>
+                      <span className="truncate">{item.name}</span>
+                      {item.available ? null : <span className="shrink-0 rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-semibold text-danger">Sold out</span>}
+                    </span>
+                    {cat ? <span className="block truncate text-xs text-muted-foreground">{cat}</span> : null}
                   </td>
-                  <td className="px-2 py-1.5 text-center">
+                  <td className="border-x border-border bg-secondary/60 px-2 py-2 text-center">
                     <OnOff label={`${item.name} everywhere`} on={item.available} disabled={!allowed || busy !== null} onChange={(on) => flip(item, null, on)} />
                   </td>
                   {channels.map((c) => (
-                    <td key={c} className="px-2 py-1.5 text-center">
+                    <td key={c} className="px-2 py-2 text-center">
                       <OnOff
                         label={`${item.name} on ${MENU_CHANNEL_NAME[c]}`}
                         on={!(item.offChannels ?? []).includes(c)}
@@ -126,9 +136,9 @@ function OnOff({ on, onChange, label, disabled, dimmed = false }: { on: boolean;
       title={dimmed ? 'Off everywhere (All is off)' : undefined}
       disabled={disabled}
       onClick={() => onChange(!on)}
-      className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed ${on ? 'bg-primary' : 'bg-border'} ${dimmed ? 'opacity-40' : ''}`}
+      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full align-middle transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ok/50 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed ${on ? 'bg-ok' : 'bg-muted-foreground/25'} ${dimmed ? 'opacity-35' : ''}`}
     >
-      <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-1'}`} />
+      <span className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm ring-1 ring-black/5 transition-transform duration-200 ${on ? 'translate-x-[1.125rem]' : 'translate-x-0.5'}`} />
     </button>
   );
 }
