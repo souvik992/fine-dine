@@ -325,6 +325,13 @@ closed; audited as `<entity>.create|update` with before/after. Rules:
   Saved into `online.menuSync[channel].prices` by online item id (`<itemId>` or `<itemId>:<variantId>`) in the same
   transaction; a channel priced "same" becomes `custom` with `markupBp` 0 so other dishes keep the POS price. Audited
   as `config.set` on `online.menuSync` (with the item id); emits `config.changed`.
+- Takeaway and delivery on the website and app from the dish editor (2026-12-06): `UpsertMenuItem.channelFulfilment`
+  `{ website?, app? }`, each `{ PICKUP?, DELIVERY? }` with `{ sold?: boolean, prices?: [{ variantId | null, pricePaise }]
+  | null }` (sold: every size of the dish together; prices null: the channel price; left out: unchanged). Saved into
+  `online.menuSync[channel].fulfilment` (below) in the same transaction; a channel whose pickup / delivery pricing is
+  `same` becomes `custom` with only this dish's prices (unused prices kept there for other dishes are dropped). VALIDATION
+  for a price that does not fit the dish or another channel; audited as `config.set` on `online.menuSync`. The dish
+  editor shows Takeaway and Delivery rows for the website and app (takeaway is "Pickup" there) instead of one price.
 - Pickup and delivery on the website and app (2026-12-06): `online.menuSync.website|app.fulfilment` (optional)
   `{ pickupOff, deliveryOff: onlineItemId[], pricing: same|custom, pickupPrices, deliveryPrices: { onlineItemId: paise } }`.
   Published per item as `notFor: { website?|app?: ('PICKUP'|'DELIVERY')[] }` and `fulfilmentPrices: { website?|app?:

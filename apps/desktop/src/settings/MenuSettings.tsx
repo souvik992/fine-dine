@@ -213,7 +213,7 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
       addonGroupIds: combo ? [] : [...groups],
       times,
       orderTypes: orderTypesInput,
-      ...(channelInput ? { channelPrices: channelInput } : {}),
+      ...(channelInput ? channelInput : {}),
       // a combo, or an ordinary dish again; dishes never made a combo send nothing (unchanged)
       ...(combo ? { combo: comboInput } : item?.combo ? { combo: null } : {}),
     }).then((ok) => ok && onClose());

@@ -127,6 +127,13 @@ const channelPricesSchema = z
   .nullable()
   .refine((ps) => ps === null || new Set(ps.map((p) => p.variantId)).size === ps.length, { message: 'a size is priced twice' });
 
+/**
+ * Website or app, takeaway (pickup) or delivery, on a dish (saved in `online.menuSync[channel].fulfilment`): sold or not
+ * (every size together), and own prices (null: the channel's price). Left out: unchanged.
+ */
+const channelWaySchema = z.object({ sold: z.boolean().optional(), prices: channelPricesSchema.optional() }).strict();
+const channelWaysSchema = z.object({ PICKUP: channelWaySchema, DELIVERY: channelWaySchema }).partial().strict();
+
 /** One counter order type's setting on a dish (order-type-menu.ts): prices per size, or one for the dish (variantId null). */
 const orderTypeSettingSchema = z
   .object({
@@ -182,6 +189,8 @@ export const upsertMenuItemSchema = z
       .partial()
       .strict()
       .optional(),
+    /** Website and app: takeaway (pickup) and delivery on or off, and own prices for each. Left out: unchanged. */
+    channelFulfilment: z.object({ website: channelWaysSchema, app: channelWaysSchema }).partial().strict().optional(),
   })
   .strict()
   .refine((i) => !(i.egg && i.veg), { message: 'An egg dish is not veg', path: ['egg'] });

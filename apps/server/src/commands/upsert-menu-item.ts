@@ -4,6 +4,7 @@ import { PosError } from '../core/errors.js';
 import { auditUpsert, bool, menuChanged, requireRef, upsertById, type UpsertResult } from './admin-support.js';
 import { refreshStockOut } from './stock-out-support.js';
 import { saveOrderTypeSettings } from './order-type-menu-support.js';
+import { saveChannelFulfilment } from './channel-fulfilment-support.js';
 import { saveChannelPrices } from './channel-prices-support.js';
 import { saveTimes } from './menu-times-support.js';
 import { saveCombo } from './combo-support.js';
@@ -69,6 +70,7 @@ export const upsertMenuItem = defineCommand({
     }
     if (p.orderTypes) saveOrderTypeSettings(ctx, p.id, p.orderTypes);
     if (p.channelPrices) saveChannelPrices(ctx, p.id, p.channelPrices);
+    if (p.channelFulfilment) saveChannelFulfilment(ctx, p.id, p.channelFulfilment);
     menuChanged(ctx, [p.id]);
     refreshStockOut(ctx); // sizes or switched off/on: whether it is out of stock may change
     return { result: { id: p.id, created: !before } satisfies UpsertResult };
