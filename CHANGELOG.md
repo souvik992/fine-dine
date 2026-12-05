@@ -2,6 +2,7 @@
 
 One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 
+- 2026-12-05 0.1.23 Release: first-run setup in two steps (account first, trial starts by itself); Swiggy, Zomato and Ownly set up from the POS; serviceability by distance, map area or PIN code; Delivered column on the online board; cleaner menu on/off switches; DinePOS logo tray icon; Day end Sales report card
 - 2026-12-05 Online orders board has a Delivered column (delivered or collected, newest first); rejected and cancelled orders stay below. Day end's Sales report is a card with Preview and Print buttons
 - 2026-12-05 Menu on/off switches: slimmer green switches, even columns, the All column set apart, "Sold out" tag; the tray icon is the DinePOS logo with the server status as a corner dot
 - 2026-12-05 Serviceability by distance, map area or PIN code: Settings › Serviceability › Delivery has a mode radio (km bands by default); map areas are drawn on the map with their own charges, PIN code lists likewise; accepting an online order and the hub's quote use the mode in force. The store map zooms smoothly toward the mouse and has a full-screen button
