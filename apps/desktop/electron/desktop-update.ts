@@ -5,18 +5,24 @@ import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { app, BrowserWindow, dialog, type MessageBoxOptions } from 'electron';
+import { app, type BrowserWindow } from 'electron';
 import { newerVersion, UPDATE_ORIGIN, UPDATE_PATH, verifiedUpdate, type UpdateRelease } from './update-manifest.js';
 
 const CHECK_INTERVAL = 15 * 60_000;
 const RETRY_INTERVAL = 30_000;
-const REMIND_AFTER = 24 * 60 * 60_000;
 const CACHE_FILE = 'DinePOS-Update.exe';
 
 /** Stream the signed package into a private app directory, with a hard byte limit and no redirects. */
-export async function downloadUpdate(release: UpdateRelease, destination: string, request = fetch): Promise<void> {
+export async function downloadUpdate(
+  release: UpdateRelease,
+  destination: string,
+  request = fetch,
+  progress?: (received: number) => void,
+  cancel?: AbortSignal,
+): Promise<void> {
+  const timeout = AbortSignal.timeout(15 * 60_000);
   const response = await request(`${UPDATE_ORIGIN}${UPDATE_PATH}/${release.version}/installer`, {
-    redirect: 'error', signal: AbortSignal.timeout(15 * 60_000),
+    redirect: 'error', signal: cancel ? AbortSignal.any([timeout, cancel]) : timeout,
   });
   if (!response.ok || !response.body || Number(response.headers.get('content-length')) !== release.size) {
     await response.body?.cancel();
@@ -29,6 +35,7 @@ export async function downloadUpdate(release: UpdateRelease, destination: string
       size += chunk.length;
       if (size > release.size) return callback(new Error('The download exceeds its signed size.'));
       hash.update(chunk);
+      progress?.(size);
       callback(null, chunk);
     },
   });
@@ -41,26 +48,42 @@ export async function downloadUpdate(release: UpdateRelease, destination: string
   }
 }
 
+/** What a DinePOS window shows: a newer release on offer, release notes of the version just installed, an update under way. */
+export interface UpdateStatus {
+  installed: string;
+  mainComputer: boolean;
+  available: { version: string; notes: string; size: number } | null;
+  justInstalled: { version: string; notes: string } | null;
+  progress: UpdateProgress | null;
+}
+
+export type UpdateProgress =
+  | { phase: 'downloading'; received: number; total: number }
+  | { phase: 'verifying' | 'installing' }
+  | { phase: 'failed'; message: string };
+
 interface UpdateState {
-  deferredVersion?: string;
-  remindAt?: number;
+  /** the release being installed: its notes are shown once it is the running version */
   pending?: UpdateRelease;
 }
 
-/** One coordinator for all local POS windows. A window is busy until its renderer reports it is signed out. */
+/**
+ * The DinePOS update for all local POS windows (docs: in-app updates). It checks the signed feed every 15 minutes; the
+ * windows decide when to offer it (day start, day end) in their own pop-up, and "Later" only closes the pop-up, so the
+ * update is offered again at the next day start or day end. Installing downloads with progress sent to every window,
+ * checks the signature's size and SHA-256, then hands over to the installer (DinePOS restarts by itself).
+ */
 export class DesktopUpdate {
-  private readonly windows = new Map<BrowserWindow, boolean>();
+  private readonly windows = new Set<BrowserWindow>();
   private state: UpdateState = {};
   private release: UpdateRelease | null = null;
-  private ready = false;
-  private presenting = false;
-  private prompt: AbortController | undefined;
-  private checking = false;
-  private nextCheckAt = 0;
+  private progress: UpdateProgress | null = null;
+  private running: Promise<void> | null = null;
+  private cancel: AbortController | null = null;
   private readonly dir: string;
   private readonly file: string;
 
-  constructor(private readonly options: { mainComputer(): boolean; install(file: string, stillSignedOut: () => boolean): Promise<boolean> }) {
+  constructor(private readonly options: { mainComputer(): boolean; install(file: string): Promise<boolean>; request?: typeof fetch }) {
     this.dir = path.join(app.getPath('userData'), 'desktop-update');
     this.file = path.join(this.dir, 'state.json');
   }
@@ -69,42 +92,61 @@ export class DesktopUpdate {
     await mkdir(this.dir, { recursive: true });
     try {
       const value = JSON.parse(await readFile(this.file, 'utf8')) as UpdateState | null;
-      this.state = {
-        deferredVersion: value?.deferredVersion,
-        remindAt: value?.remindAt,
-        pending: verifiedUpdate(value?.pending) ?? undefined,
-      };
+      const pending = verifiedUpdate(value?.pending);
+      this.state = pending ? { pending } : {};
     } catch { /* no update state yet */ }
     await unlink(path.join(this.dir, CACHE_FILE)).catch(() => undefined);
-    this.ready = true;
-    this.wake();
-    setInterval(() => this.wake(), RETRY_INTERVAL).unref();
+    await this.check();
+    setInterval(() => void this.check(), CHECK_INTERVAL).unref();
   }
 
   addWindow(window: BrowserWindow): void {
-    this.windows.set(window, true);
-    this.prompt?.abort();
-    window.webContents.on('did-start-navigation', (navigation) => {
-      if (navigation.isMainFrame && !navigation.isSameDocument) this.session(window, true);
-    });
-    window.on('closed', () => {
-      this.windows.delete(window);
-      this.wake();
-    });
+    this.windows.add(window);
+    window.on('closed', () => this.windows.delete(window));
   }
 
-  session(window: BrowserWindow, signedIn: boolean): void {
-    if (!this.windows.has(window)) return;
-    this.windows.set(window, signedIn);
-    if (signedIn) this.prompt?.abort();
-    this.wake();
+  status(): UpdateStatus {
+    const installed = app.getVersion();
+    const r = this.release && newerVersion(this.release.version, installed) ? this.release : null;
+    const p = this.state.pending?.version === installed ? this.state.pending : null;
+    return {
+      installed,
+      mainComputer: this.options.mainComputer(),
+      available: r ? { version: r.version, notes: r.notes, size: r.size } : null,
+      justInstalled: p ? { version: p.version, notes: p.notes } : null,
+      progress: this.progress,
+    };
   }
 
-  private eligible(): BrowserWindow | undefined {
-    if (!this.windows.size || [...this.windows.values()].some(Boolean)) return;
-    const focused = BrowserWindow.getFocusedWindow();
-    if (focused && this.windows.has(focused)) return focused;
-    return [...this.windows.keys()].find((window) => window.isVisible());
+  /** The release notes were seen: not shown again. */
+  async notesSeen(): Promise<void> {
+    if (this.state.pending) await this.save({});
+  }
+
+  /** Stop a download under way (nothing is installed). */
+  stop(): void {
+    if (this.progress?.phase === 'downloading') this.cancel?.abort();
+  }
+
+  /** Download, check and install the release on offer; one at a time, whichever window asked. */
+  install(): Promise<void> {
+    this.running ??= this.run().finally(() => { this.running = null; });
+    return this.running;
+  }
+
+  private async check(): Promise<void> {
+    const request = this.options.request ?? fetch;
+    try {
+      const response = await request(`${UPDATE_ORIGIN}${UPDATE_PATH}`, { redirect: 'error', signal: AbortSignal.timeout(8000) });
+      if (!response.ok || Number(response.headers.get('content-length')) > 16 * 1024) {
+        await response.body?.cancel();
+        throw new Error('The update feed is unavailable.');
+      }
+      this.release = response.status === 204 ? null : verifiedUpdate(await response.json());
+    } catch {
+      /* keep what is known; the next check tries again */
+      if (!this.release) setTimeout(() => void this.check(), RETRY_INTERVAL).unref();
+    }
   }
 
   private async save(state: UpdateState): Promise<void> {
@@ -113,103 +155,47 @@ export class DesktopUpdate {
     this.state = state;
   }
 
-  private wake(): void {
-    if (!this.ready) return;
-    if (!this.checking && Date.now() >= this.nextCheckAt) {
-      this.checking = true;
-      void this.check().finally(() => {
-        this.checking = false;
-        this.present();
-      });
-    }
-    this.present();
-  }
-
-  private async check(): Promise<void> {
-    try {
-      const response = await fetch(`${UPDATE_ORIGIN}${UPDATE_PATH}`, { redirect: 'error', signal: AbortSignal.timeout(8000) });
-      if (!response.ok || Number(response.headers.get('content-length')) > 16 * 1024) {
-        await response.body?.cancel();
-        throw new Error('The update feed is unavailable.');
-      }
-      this.release = response.status === 204 ? null : verifiedUpdate(await response.json());
-      this.nextCheckAt = Date.now() + CHECK_INTERVAL;
-    } catch {
-      this.release = null;
-      this.nextCheckAt = Date.now() + RETRY_INTERVAL;
+  private lastSent = 0;
+  private report(progress: UpdateProgress | null, force = true): void {
+    this.progress = progress;
+    const now = Date.now();
+    if (!force && now - this.lastSent < 120) return;
+    this.lastSent = now;
+    for (const window of this.windows) {
+      if (window.isDestroyed()) continue;
+      window.webContents.send('desktop:update-progress', progress);
+      if (progress?.phase === 'downloading') window.setProgressBar(progress.total ? progress.received / progress.total : 2);
+      else if (progress?.phase === 'verifying' || progress?.phase === 'installing') window.setProgressBar(2);
+      else window.setProgressBar(-1);
     }
   }
 
-  private present(): void {
-    if (this.presenting || !this.eligible() || (this.checking && this.state.pending?.version !== app.getVersion())) return;
-    this.presenting = true;
-    void this.offer().catch((error: unknown) => {
-      console.warn('DinePOS update:', error instanceof Error ? error.message : String(error));
-    }).finally(() => { this.presenting = false; });
-  }
-
-  private async show(parent: BrowserWindow, options: MessageBoxOptions): Promise<number | undefined> {
-    const prompt = new AbortController();
-    this.prompt = prompt;
-    const close = () => prompt.abort();
-    parent.once('closed', close);
-    try {
-      const { response } = await dialog.showMessageBox(parent, { ...options, signal: prompt.signal });
-      return prompt.signal.aborted ? undefined : response;
-    } finally {
-      parent.removeListener('closed', close);
-      this.prompt = undefined;
-    }
-  }
-
-  private async offer(): Promise<void> {
-    const installed = app.getVersion();
-    const before = this.eligible();
-    if (!before) return;
-    const installedRelease = this.state.pending;
-    if (installedRelease?.version === installed) {
-      const closed = await this.show(before, {
-        title: 'Release notes', message: `DinePOS ${installed} is installed`, detail: installedRelease.notes,
-        buttons: ['Close'], defaultId: 0, cancelId: 0, noLink: true,
-      });
-      if (closed === undefined) return;
-      await this.save({ ...this.state, pending: undefined });
-    }
+  private async run(): Promise<void> {
     const release = this.release;
-    const parent = this.eligible();
-    if (!parent || this.checking || !release || !newerVersion(release.version, installed)
-      || (this.state.deferredVersion === release.version && (this.state.remindAt ?? 0) > Date.now())) return;
-    const response = await this.show(parent, {
-      type: 'info', title: 'DinePOS update', message: 'An update is available',
-      detail: `Installed version  ${installed}\nNew version  ${release.version}\n\n${this.options.mainComputer() ? 'The outlet server will restart. Connected terminals will pause during the update.' : 'DinePOS will restart after installing the update.'}`,
-      buttons: ['Update now', 'Later'], defaultId: 1, cancelId: 1, noLink: true,
-    });
-    if (response === undefined) return;
-    if (response !== 0) {
-      await this.save({ ...this.state, deferredVersion: release.version, remindAt: Date.now() + REMIND_AFTER });
-      return;
-    }
-    if (!this.eligible()) return;
+    if (!release || !newerVersion(release.version, app.getVersion())) return;
     const file = path.join(this.dir, CACHE_FILE);
+    const cancel = new AbortController();
+    this.cancel = cancel;
     let started = false;
-    parent.setProgressBar(2);
+    await unlink(file).catch(() => undefined);
+    this.report({ phase: 'downloading', received: 0, total: release.size });
     try {
-      await downloadUpdate(release, file);
-      if (!this.eligible()) return;
-      await this.save({ ...this.state, pending: release });
-      started = await this.options.install(file, () => Boolean(this.eligible()));
+      await downloadUpdate(release, file, this.options.request, (received) => this.report({ phase: 'downloading', received, total: release.size }, received === release.size), cancel.signal);
+      this.report({ phase: 'verifying' });
+      await this.save({ pending: release });
+      this.report({ phase: 'installing' });
+      started = await this.options.install(file);
+      if (!started) throw new Error('The installer did not start.');
     } catch (error) {
-      console.warn('DinePOS update install:', error instanceof Error ? error.message : String(error));
-      const window = this.eligible();
-      if (window) {
-        await this.show(window, {
-          type: 'error', title: 'DinePOS update', message: 'DinePOS could not start the update',
-          detail: 'You can keep using DinePOS. The update will be offered again later.', buttons: ['Close'], noLink: true,
-        });
+      if (cancel.signal.aborted) {
+        this.report(null);
+      } else {
+        console.warn('DinePOS update:', error instanceof Error ? error.message : String(error));
+        this.report({ phase: 'failed', message: 'The update could not be installed. You can keep using DinePOS; it is offered again at the next day start or day end.' });
       }
-      await this.save({ ...this.state, deferredVersion: release.version, remindAt: Date.now() + CHECK_INTERVAL });
+      await this.save({}).catch(() => undefined);
     } finally {
-      if (!parent.isDestroyed()) parent.setProgressBar(-1);
+      this.cancel = null;
       if (!started) await unlink(file).catch(() => undefined);
     }
   }

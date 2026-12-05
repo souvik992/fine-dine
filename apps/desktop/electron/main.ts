@@ -189,12 +189,26 @@ void app.whenReady().then(() => {
     if (!trusted(e)) throw new Error('not a DinePOS page');
     return { mainComputer: host !== null, version: app.getVersion() };
   });
-  ipcMain.handle('desktop:update-session', (e, signedIn: unknown) => {
+  // the in-app update (electron/desktop-update.ts): DinePOS windows offer it in their own pop-up at day start and day end
+  const posFrame = (e: IpcMainInvokeEvent): boolean => {
     const win = BrowserWindow.fromWebContents(e.sender);
-    if (!trusted(e) || e.senderFrame !== e.sender.mainFrame || !win || !posWindows.has(win) || typeof signedIn !== 'boolean') {
-      throw new Error('not a DinePOS terminal');
-    }
-    updater?.session(win, signedIn);
+    return trusted(e) && e.senderFrame === e.sender.mainFrame && !!win && posWindows.has(win);
+  };
+  ipcMain.handle('desktop:update-status', (e) => {
+    if (!posFrame(e)) throw new Error('not a DinePOS terminal');
+    return updater?.status() ?? null;
+  });
+  ipcMain.handle('desktop:update-install', (e) => {
+    if (!posFrame(e)) throw new Error('not a DinePOS terminal');
+    void updater?.install();
+  });
+  ipcMain.handle('desktop:update-stop', (e) => {
+    if (!posFrame(e)) throw new Error('not a DinePOS terminal');
+    updater?.stop();
+  });
+  ipcMain.handle('desktop:update-notes-seen', async (e) => {
+    if (!posFrame(e)) throw new Error('not a DinePOS terminal');
+    await updater?.notesSeen();
   });
   // P2-17: "Find the main PC" (Settings › This terminal, the cannot-reach screen) and following it to a new address
   ipcMain.handle('desktop:find-servers', (e) => {
@@ -205,20 +219,16 @@ void app.whenReady().then(() => {
   if (app.isPackaged && process.platform === 'win32' && process.arch === 'x64') {
     updater = new DesktopUpdate({
       mainComputer: () => host !== null,
-      install: async (file, stillSignedOut) => {
-        if (!stillSignedOut()) return false;
+      install: async (file) => {
         const resume = await host?.pauseForUpdate();
         try {
-          if (!stillSignedOut()) {
-            await resume?.();
-            return false;
-          }
           await launchWindowsUpdate(file);
         } catch (e) {
           await resume?.();
           throw e;
         }
         installingUpdate = true;
+        // the pop-up already says "Installing"; DinePOS closes and the installer starts it again
         app.quit();
         return true;
       },

@@ -25,6 +25,7 @@ import { FloorScreen } from './floor/FloorScreen.js';
 import { SettingsScreen } from './settings/SettingsScreen.js';
 import { ReportsScreen } from './reports/ReportsScreen.js';
 import { StockScreen } from './stock/StockScreen.js';
+import { DesktopUpdates } from './update/DesktopUpdates.js';
 import { AddonView, useAddonLoader, useAddonRegistrations } from './addons/runtime.js';
 
 /** Add-ons whose screen button is kept off the floor header (their settings and alerts still show). */
@@ -111,6 +112,7 @@ export function App() {
       <>
         <LoginScreen state={setup.data} onSettings={() => setScreen({ kind: 'settings' })} />
         <LicenceBanner />
+        <DesktopUpdates businessDate={null} />
       </>
     );
   }
@@ -121,6 +123,7 @@ export function App() {
       <>
         <StartDayScreen day={day.data} />
         <LicenceBanner />
+        <DesktopUpdates businessDate={day.data.businessDate} />
       </>
     );
   }
@@ -149,6 +152,7 @@ export function App() {
       <BillRequests onOpen={(orderId) => setScreen({ kind: 'order', orderId })} hiddenOrderId={screen.kind === 'order' ? screen.orderId : undefined} compact={screen.kind !== 'floor'} />
       <LicenceBanner onOpen={can('admin') ? () => setScreen({ kind: 'settings', section: 'licence' }) : undefined} />
       <ManagerPinDialog />
+      <DesktopUpdates businessDate={day.data?.businessDate ?? null} />
     </>
   );
 }

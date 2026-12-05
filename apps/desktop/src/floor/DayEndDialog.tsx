@@ -6,6 +6,7 @@ import { ApiError } from '../api/client.js';
 import { useApp } from '../app-context.js';
 import { rupeesToPaise } from '../billing/money-input.js';
 import { Modal } from '../components/Modal.js';
+import { endDayEndOffer, offerUpdateAtDayEnd } from '../update/DesktopUpdates.js';
 
 interface ZSummary {
   businessDate: string;
@@ -111,6 +112,8 @@ export function DayEndDialog({ floor, onClose }: { floor: FloorSnapshot; onClose
       setPreview(null);
       setNote(null);
       setDone({ z: res.result.zReport, nextDate: res.result.nextDate, ...(res.result.licence ? { licence: res.result.licence } : {}) });
+      // day end is one of the two moments a DinePOS update is offered (the other is day start)
+      offerUpdateAtDayEnd();
       await qc.invalidateQueries();
     } catch (e) {
       setPin('');
@@ -137,6 +140,7 @@ export function DayEndDialog({ floor, onClose }: { floor: FloorSnapshot; onClose
 
   // closing the summary signs out: the next person signs in and starts the new day with the cash in hand
   const finish = () => {
+    endDayEndOffer();
     onClose();
     signOut();
   };

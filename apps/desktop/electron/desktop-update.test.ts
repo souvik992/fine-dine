@@ -1,9 +1,9 @@
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdir, mkdtemp, readFile, unlink, rmdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, unlink, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { BrowserWindow, MessageBoxOptions } from 'electron';
+import type { BrowserWindow } from 'electron';
 import { expect, it, vi } from 'vitest';
 import { DesktopUpdate, downloadUpdate } from './desktop-update.js';
 import * as manifest from './update-manifest.js';
@@ -11,7 +11,6 @@ import * as manifest from './update-manifest.js';
 const electron = vi.hoisted(() => ({
   app: { getPath: vi.fn<() => string>(), getVersion: vi.fn<() => string>() },
   BrowserWindow: { getFocusedWindow: () => null },
-  dialog: { showMessageBox: vi.fn<(parent: BrowserWindow, options: MessageBoxOptions) => Promise<{ response: number }>>() },
 }));
 vi.mock('electron', () => electron);
 
@@ -38,55 +37,63 @@ it('only offers higher stable versions and refuses a changed or unsigned release
   expect(verifiedUpdate(signed)).toBeNull();
 });
 
-it('shows the update only when all windows are signed out, and closes release notes once', async () => {
+it('offers a newer release to the windows, installs it with progress, and shows its notes once installed', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'dinepos-update-state-'));
   const updateDir = path.join(dir, 'desktop-update');
   const file = path.join(updateDir, 'state.json');
-  const first = Object.assign(new EventEmitter(), { webContents: new EventEmitter(), isVisible: () => true }) as unknown as BrowserWindow;
-  const second = Object.assign(new EventEmitter(), { webContents: new EventEmitter(), isVisible: () => true }) as unknown as BrowserWindow;
-  const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(Response.json(signed)));
+  const sent: unknown[] = [];
+  const window = Object.assign(new EventEmitter(), {
+    webContents: { send: (_channel: string, progress: unknown) => sent.push(progress) },
+    isDestroyed: () => false,
+    setProgressBar: vi.fn(),
+  }) as unknown as BrowserWindow;
+  const request = vi.fn<typeof fetch>((url) => Promise.resolve((url instanceof Request ? url.url : url.toString()).endsWith('/installer')
+    ? new Response(bytes, { headers: { 'content-length': String(bytes.length) } })
+    : Response.json(signed)));
   const verify = vi.spyOn(manifest, 'verifiedUpdate').mockImplementation((value) => verifiedUpdate(value, key));
   electron.app.getPath.mockReturnValue(dir);
   electron.app.getVersion.mockReturnValue('0.1.19');
-  electron.dialog.showMessageBox.mockResolvedValue({ response: 1 });
-  vi.stubGlobal('fetch', fetchMock);
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   try {
-    const updater = new DesktopUpdate({ mainComputer: () => false, install: () => Promise.resolve(false) });
-    updater.addWindow(first);
-    updater.addWindow(second);
+    const install = vi.fn((installer: string) => readFile(installer).then((b) => b.equals(bytes)));
+    const updater = new DesktopUpdate({ mainComputer: () => true, install, request });
+    updater.addWindow(window);
     await updater.start();
-    updater.session(first, false);
-    updater.session(second, true);
-    expect(fetchMock).toHaveBeenCalledOnce();
-    expect(electron.dialog.showMessageBox).not.toHaveBeenCalled();
-    updater.session(second, false);
-    await vi.waitFor(() => expect(electron.dialog.showMessageBox).toHaveBeenCalledOnce());
-    expect(electron.dialog.showMessageBox.mock.lastCall?.[1]).toMatchObject({
-      buttons: ['Update now', 'Later'],
-      detail: expect.stringContaining('0.1.19\nNew version  0.1.20') as unknown,
+    expect(updater.status()).toMatchObject({
+      installed: '0.1.19', mainComputer: true, progress: null, justInstalled: null,
+      available: { version: '0.1.20', notes: signed.notes, size: bytes.length },
     });
-    await vi.waitFor(async () => expect(await readFile(file, 'utf8')).toContain('"deferredVersion":"0.1.20"'));
-    updater.session(first, false);
-    expect(electron.dialog.showMessageBox).toHaveBeenCalledOnce();
+    await updater.install();
+    expect(install).toHaveBeenCalledOnce();
+    await expect(install.mock.results[0]?.value).resolves.toBe(true);
+    expect(sent[0]).toEqual({ phase: 'downloading', received: 0, total: bytes.length });
+    expect(sent).toContainEqual({ phase: 'downloading', received: bytes.length, total: bytes.length });
+    expect(sent.slice(-2)).toEqual([{ phase: 'verifying' }, { phase: 'installing' }]);
+    expect(await readFile(file, 'utf8')).toContain('"version":"0.1.20"');
 
-    await mkdir(updateDir, { recursive: true });
-    await writeFile(file, JSON.stringify({ pending: signed }));
+    // the next start is the new version: its notes are offered once
     electron.app.getVersion.mockReturnValue(signed.version);
-    electron.dialog.showMessageBox.mockResolvedValue({ response: 0 });
-    const restarted = new DesktopUpdate({ mainComputer: () => false, install: () => Promise.resolve(false) });
-    restarted.addWindow(first);
+    const restarted = new DesktopUpdate({ mainComputer: () => false, install, request });
     await restarted.start();
-    restarted.session(first, false);
-    await vi.waitFor(() => expect(electron.dialog.showMessageBox).toHaveBeenCalledTimes(2));
-    expect(electron.dialog.showMessageBox.mock.lastCall?.[1]).toMatchObject({
-      message: 'DinePOS 0.1.20 is installed', detail: signed.notes, buttons: ['Close'],
-    });
-    await vi.waitFor(async () => expect(await readFile(file, 'utf8')).toBe('{}'));
+    expect(restarted.status()).toMatchObject({ available: null, justInstalled: { version: '0.1.20', notes: signed.notes } });
+    await restarted.notesSeen();
+    expect(restarted.status().justInstalled).toBeNull();
+    expect(await readFile(file, 'utf8')).toBe('{}');
+
+    // an installer that does not start: the windows hear it failed and nothing is kept
+    electron.app.getVersion.mockReturnValue('0.1.19');
+    sent.length = 0;
+    const failing = new DesktopUpdate({ mainComputer: () => false, install: () => Promise.resolve(false), request });
+    failing.addWindow(window);
+    await failing.start();
+    await failing.install();
+    expect(sent.at(-1)).toMatchObject({ phase: 'failed' });
+    expect(failing.status().progress).toMatchObject({ phase: 'failed' });
+    expect(await readFile(file, 'utf8')).toBe('{}');
   } finally {
     vi.useRealTimers();
-    vi.unstubAllGlobals();
     verify.mockRestore();
+    await unlink(path.join(updateDir, 'DinePOS-Update.exe')).catch(() => undefined);
     await unlink(file).catch(() => undefined);
     await rmdir(updateDir);
     await rmdir(dir);

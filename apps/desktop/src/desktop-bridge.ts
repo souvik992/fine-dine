@@ -7,11 +7,35 @@ import type { ServerBridge } from './server/ServerPanel.js';
 export interface DesktopBridge {
   /** mainComputer: this PC runs the outlet server inside DinePOS. */
   info(): Promise<{ mainComputer: boolean; version: string }>;
-  updateSession?: (signedIn: boolean) => Promise<void>;
+  /** The in-app update (electron/desktop-update.ts); absent in older DinePOS apps and in a browser. */
+  update?: UpdateBridge;
   /** DinePOS servers that answered on the shop network (about 1.5 s). */
   findServers(): Promise<FoundServer[]>;
   /** The server controls (main computer only). */
   server: ServerBridge;
+}
+
+export type UpdateProgress =
+  | { phase: 'downloading'; received: number; total: number }
+  | { phase: 'verifying' | 'installing' }
+  | { phase: 'failed'; message: string };
+
+export interface UpdateStatus {
+  installed: string;
+  mainComputer: boolean;
+  available: { version: string; notes: string; size: number } | null;
+  justInstalled: { version: string; notes: string } | null;
+  progress: UpdateProgress | null;
+}
+
+export interface UpdateBridge {
+  /** null when this copy does not update itself (development, Mac, a browser) */
+  status(): Promise<UpdateStatus | null>;
+  install(): Promise<void>;
+  stop(): Promise<void>;
+  notesSeen(): Promise<void>;
+  /** progress of an update under way, in every DinePOS window; returns the unsubscribe */
+  onProgress(listener: (progress: UpdateProgress | null) => void): () => void;
 }
 
 declare global {

@@ -180,3 +180,10 @@ thead th {
 .setup-slide-next { animation: setup-slide-from-right 380ms cubic-bezier(.22, .8, .24, 1) both; }
 .setup-slide-back { animation: setup-slide-from-left 380ms cubic-bezier(.22, .8, .24, 1) both; }
 @media (prefers-reduced-motion: reduce) { .setup-slide-next, .setup-slide-back { animation: none; } }
+
+/* The in-app update pop-up (src/update/DesktopUpdates.tsx): a soft rise in, and a sliding bar while the length is unknown. */
+@keyframes update-pop-in { from { transform: translateY(12px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes update-indeterminate { from { transform: translateX(-110%); } to { transform: translateX(310%); } }
+.update-pop { animation: update-pop-in 260ms cubic-bezier(.22, .8, .24, 1) both; }
+.update-indeterminate { animation: update-indeterminate 1.3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .update-pop { animation: none; } .update-indeterminate { animation-duration: 3s; } }

@@ -5,7 +5,17 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('dineposDesktop', {
   info: () => ipcRenderer.invoke('desktop:info'),
-  updateSession: (signedIn: boolean) => ipcRenderer.invoke('desktop:update-session', signedIn),
+  update: {
+    status: () => ipcRenderer.invoke('desktop:update-status'),
+    install: () => ipcRenderer.invoke('desktop:update-install'),
+    stop: () => ipcRenderer.invoke('desktop:update-stop'),
+    notesSeen: () => ipcRenderer.invoke('desktop:update-notes-seen'),
+    onProgress: (listener: (progress: unknown) => void) => {
+      const handler = (_e: unknown, progress: unknown) => listener(progress);
+      ipcRenderer.on('desktop:update-progress', handler);
+      return () => void ipcRenderer.removeListener('desktop:update-progress', handler);
+    },
+  },
   findServers: () => ipcRenderer.invoke('desktop:find-servers'),
   server: {
     snapshot: () => ipcRenderer.invoke('server:snapshot'),

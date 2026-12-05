@@ -114,6 +114,8 @@ export function FloorScreen({
   const room = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const size = canvasSize(tables.map((t) => ({ id: t.id, layoutX: t.layoutX ?? null, layoutY: t.layoutY ?? null })));
+  // the floor starts at its top-most table: no empty band between the table summary and the first row
+  const topY = tables.length ? Math.min(...tables.map((t) => t.layoutY ?? 0)) : 0;
   useEffect(() => {
     const el = room.current;
     if (!el) return;
@@ -443,7 +445,7 @@ export function FloorScreen({
               </span>
             </div>
             {showLayout ? (
-              <div ref={room} className="relative w-full" style={{ height: size.h * ROW_SPACE * scale }} aria-label="Tables (floor layout)">
+              <div ref={room} className="relative w-full" style={{ height: (size.h - topY) * ROW_SPACE * scale }} aria-label="Tables (floor layout)">
                 {tables.map((t, i) => (
                   <TableTile
                     key={t.id}
@@ -456,7 +458,7 @@ export function FloorScreen({
                     onPrint={onPrint}
                     onSettle={onSettle}
                     onServeCall={onServeCall}
-                    style={{ position: 'absolute', left: (t.layoutX ?? 0) * scale, top: (t.layoutY ?? 0) * ROW_SPACE * scale, width: TILE_W * scale, height: TILE_H * scale, minHeight: 0 }}
+                    style={{ position: 'absolute', left: (t.layoutX ?? 0) * scale, top: ((t.layoutY ?? 0) - topY) * ROW_SPACE * scale, width: TILE_W * scale, height: TILE_H * scale, minHeight: 0 }}
                   />
                 ))}
               </div>
