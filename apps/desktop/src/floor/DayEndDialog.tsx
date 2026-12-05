@@ -1,6 +1,6 @@
 import { formatINR, type FloorSnapshot } from '@dinepos/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { Eye, LogOut, Printer } from 'lucide-react';
+import { Eye, FileText, LogOut, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { ApiError } from '../api/client.js';
 import { useApp } from '../app-context.js';
@@ -29,21 +29,35 @@ function ReportPreview({ text }: { text: string }) {
   );
 }
 
-/** Day end's "Sales report": Preview and Print as square coloured buttons, the preview under them. */
+/** Day end's "Sales report": a card with what it is on the left, Preview and Print on the right, the preview under it. */
 function SalesReport({ preview, onPreview, onPrint, printing, note }: { preview: string | null; onPreview: () => void; onPrint: () => void; printing: boolean; note: string | null }) {
   return (
     <section className="mt-4" aria-label="Sales report">
-      <fieldset className="mx-auto flex w-fit justify-center gap-3 rounded-xl border border-border bg-secondary/50 px-5 pb-4 pt-2">
-        <legend className="px-1 text-sm font-bold">Sales report</legend>
-        <button type="button" className="action-btn action-bill h-20 w-20 gap-1 text-sm" onClick={onPreview} aria-pressed={preview !== null} title="See the sales report as it prints">
-          <Eye className="h-6 w-6" />
-          Preview
-        </button>
-        <button type="button" className="action-btn action-order h-20 w-20 gap-1 text-sm" onClick={onPrint} disabled={printing} title="Print the sales report on the bill printer">
-          <Printer className="h-6 w-6" />
-          {printing ? 'Printing…' : 'Print'}
-        </button>
-      </fieldset>
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-sm">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+          <FileText className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold leading-tight">Sales report</p>
+          <p className="text-xs text-muted-foreground">Sales, payments and cash</p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className={`btn h-10 gap-1.5 px-3.5 ${preview !== null ? 'border-primary/40 bg-primary/5 text-primary' : ''}`}
+            onClick={onPreview}
+            aria-pressed={preview !== null}
+            title="See the sales report as it prints"
+          >
+            <Eye className="h-4 w-4" />
+            Preview
+          </button>
+          <button type="button" className="btn btn-primary h-10 gap-1.5 px-3.5" onClick={onPrint} disabled={printing} title="Print the sales report on the bill printer">
+            <Printer className="h-4 w-4" />
+            {printing ? 'Printing…' : 'Print'}
+          </button>
+        </div>
+      </div>
       {note ? <p className="mt-2 text-center text-sm" role="status">{note}</p> : null}
       {preview ? <ReportPreview text={preview} /> : null}
     </section>

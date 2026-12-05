@@ -1,7 +1,7 @@
 // Pure helpers for the Online orders screen (P4-06, tested).
 import type { HubOrderState, OnlineOrderView } from '@dinepos/shared';
 
-export type Column = 'new' | 'kitchen' | 'ready' | 'out' | 'done';
+export type Column = 'new' | 'kitchen' | 'ready' | 'out' | 'delivered' | 'done';
 
 const COLUMN: Record<HubOrderState, Column> = {
   PLACED: 'new',
@@ -13,8 +13,8 @@ const COLUMN: Record<HubOrderState, Column> = {
   PREPARING: 'kitchen',
   READY: 'ready',
   OUT_FOR_DELIVERY: 'out',
-  DELIVERED: 'done',
-  PICKED_UP: 'done',
+  DELIVERED: 'delivered',
+  PICKED_UP: 'delivered',
   REJECTED: 'done',
   AUTO_REJECTED: 'done',
   CANCELLED: 'done',
@@ -45,11 +45,11 @@ export const REJECT_LABEL = {
   OTHER: 'Other reason',
 } as const;
 
-/** The board: orders by column, oldest first (new ones at the top of New are the most urgent). */
+/** The board: orders by column, oldest first (new ones at the top of New are the most urgent); Delivered and Done newest first. */
 export function board(orders: readonly OnlineOrderView[]): Record<Column, OnlineOrderView[]> {
-  const out: Record<Column, OnlineOrderView[]> = { new: [], kitchen: [], ready: [], out: [], done: [] };
+  const out: Record<Column, OnlineOrderView[]> = { new: [], kitchen: [], ready: [], out: [], delivered: [], done: [] };
   for (const o of orders) out[COLUMN[o.state]].push(o);
-  for (const k of Object.keys(out) as Column[]) out[k].sort((a, b) => (k === 'done' ? b.receivedAt.localeCompare(a.receivedAt) : a.receivedAt.localeCompare(b.receivedAt)));
+  for (const k of Object.keys(out) as Column[]) out[k].sort((a, b) => (k === 'done' || k === 'delivered' ? b.receivedAt.localeCompare(a.receivedAt) : a.receivedAt.localeCompare(b.receivedAt)));
   return out;
 }
 

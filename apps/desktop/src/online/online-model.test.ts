@@ -6,9 +6,9 @@ const o = (id: string, state: HubOrderState, receivedAt: string, fulfilment: 'PI
   ({ id, state, receivedAt, order: { fulfilment } }) as unknown as OnlineOrderView;
 
 describe('online orders screen', () => {
-  it('sorts orders into New, Kitchen, Ready, Out and Done; oldest first, done newest first', () => {
-    const b = board([o('a', 'RECEIVED', '2'), o('b', 'SENT_TO_STORE', '1'), o('c', 'PREPARING', '3'), o('d', 'READY', '4'), o('e', 'OUT_FOR_DELIVERY', '5'), o('f', 'DELIVERED', '6'), o('g', 'CANCELLED', '7')]);
-    expect(Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v.map((x) => x.id)]))).toEqual({ new: ['b', 'a'], kitchen: ['c'], ready: ['d'], out: ['e'], done: ['g', 'f'] });
+  it('sorts orders into New, Kitchen, Ready, Out, Delivered (delivered or collected) and Done; oldest first, delivered and done newest first', () => {
+    const b = board([o('a', 'RECEIVED', '2'), o('b', 'SENT_TO_STORE', '1'), o('c', 'PREPARING', '3'), o('d', 'READY', '4'), o('e', 'OUT_FOR_DELIVERY', '5'), o('f', 'DELIVERED', '6'), o('g', 'CANCELLED', '7'), o('h', 'PICKED_UP', '8'), o('i', 'REJECTED', '9')]);
+    expect(Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v.map((x) => x.id)]))).toEqual({ new: ['b', 'a'], kitchen: ['c'], ready: ['d'], out: ['e'], delivered: ['h', 'f'], done: ['i', 'g'] });
     expect(waitingCount([o('a', 'RECEIVED', '1'), o('b', 'SENT_TO_STORE', '1'), o('c', 'ACCEPTED', '1')])).toBe(2);
   });
 

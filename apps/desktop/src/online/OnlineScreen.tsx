@@ -17,6 +17,7 @@ const COLUMNS: Array<[Column, string, typeof Inbox]> = [
   ['kitchen', 'Preparing', ChefHat],
   ['ready', 'Ready', PackageCheck],
   ['out', 'On the way', TruckElectric],
+  ['delivered', 'Delivered', CheckCircle2],
 ];
 const CHANNEL_LABEL = MENU_CHANNEL_NAME;
 const STEP_LABEL = { PREPARING: 'Preparing', READY: 'Ready', OUT_FOR_DELIVERY: 'Out for delivery', DELIVERED: 'Delivered', PICKED_UP: 'Collected' } as const;
@@ -372,7 +373,7 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
         </p>
       ) : null}
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 lg:grid-cols-3 xl:grid-cols-5">
           {COLUMNS.map(([k, label, Icon]) => (
             <section key={k} aria-label={label} className="min-h-[55vh] rounded-2xl border border-border bg-card p-3">
               <h2 className="mb-2 flex items-center gap-2 font-semibold">
@@ -386,9 +387,9 @@ export function OnlineScreen({ onBack, onOpenOrder }: { onBack: () => void; onOp
           ))}
         </div>
         {b.done.length > 0 ? (
-          <section aria-label="Finished" className="mt-4 rounded-2xl border border-border bg-card p-3">
+          <section aria-label="Rejected or cancelled" className="mt-4 rounded-2xl border border-border bg-card p-3">
             <h2 className="mb-2 flex items-center gap-2 font-semibold">
-              Finished recently
+              Rejected or cancelled
               {b.done.length > 4 ? (
                 <button className="btn ml-auto h-8 px-3 text-xs" onClick={() => setShowDone((v) => !v)}>
                   {showDone ? 'Show less' : `Show all ${b.done.length}`}
