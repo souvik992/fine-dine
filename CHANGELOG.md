@@ -2,6 +2,7 @@
 
 One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 
+- 2026-12-05 0.1.26 Release: on-screen keyboard for touch POS machines, keyboard shortcuts and their list, floor and Outlet & bills tidy-ups
 - 2026-12-05 Floor: Reservation shows its count only when bookings are to come (red pill, as Online Orders); even space around the table summary. Outlet & bills: name/phone, GSTIN/FSSAI and address in even rows
 - 2026-12-05 Keyboard layer: on-screen number pad (number boxes, beside dialogs, field name and value shown) and full keyboard (other boxes, docked) for touch POS machines, on in Settings › Outlet & bills › Touch POS machine with a per-terminal override in This terminal; fixed shortcut keys on the floor (F2 Takeaway, F3 Delivery, F4 Online, F5 Reservations, F6 Bills, F7 Cash, Ctrl+M/K/E/D/L/F/,) and order screen (F2–F6 table actions; F8–F10 as before); the list opens from Settings › Outlet & bills › Keyboard shortcuts and with F1
 - 2026-12-05 0.1.25 Release: the first update offered through the new in-app pop-up (day start and day end, progress bar); no other changes from 0.1.24
