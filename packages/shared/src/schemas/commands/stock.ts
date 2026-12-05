@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { gstinProblem } from '../../gstin.js';
 import { MAX_QTY_MILLI, STOCK_UNITS } from '../../stock.js';
 import { MENU_CHANNELS } from '../../menu-channels.js';
+import { COUNTER_ORDER_TYPES } from '../../order-type-menu.js';
 import { ulidSchema } from '../envelope.js';
 
 const name = z.string().trim().min(1).max(80);
@@ -81,7 +82,16 @@ export const setRecipeSchema = z
   .strict();
 
 /** Sold out / back on everywhere; with `channel`, off / on for that one channel only (menu on/off). */
-export const setItemAvailabilitySchema = z.object({ itemId: ulidSchema, available: z.boolean(), channel: z.enum(MENU_CHANNELS).optional() }).strict();
+export const setItemAvailabilitySchema = z
+  .object({
+    itemId: ulidSchema,
+    available: z.boolean(),
+    channel: z.enum(MENU_CHANNELS).optional(),
+    /** Takeaway or delivery at the POS only (order-type-menu.ts); not together with `channel`. */
+    orderType: z.enum(COUNTER_ORDER_TYPES).optional(),
+  })
+  .strict()
+  .refine((p) => !(p.channel && p.orderType), { message: 'Send a channel or an order type, not both.' });
 
 export type UpsertStockItemPayload = z.infer<typeof upsertStockItemSchema>;
 export type AdjustStockPayload = z.infer<typeof adjustStockSchema>;

@@ -1,5 +1,5 @@
 // Building blocks shared by the Settings sections.
-import type { MenuComboGroup, MenuTimes } from '@dinepos/shared';
+import type { CounterOrderType, MenuComboGroup, MenuTimes, OrderTypeSetting } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../api/client.js';
@@ -54,6 +54,8 @@ export interface AdminCatalog {
     times?: MenuTimes;
     /** A combo's groups, null for an ordinary dish (absent from a server before 2026-12-01). */
     combo?: MenuComboGroup[] | null;
+    /** Takeaway and delivery at the POS (absent from a server before 2026-12-06). */
+    orderTypes?: Record<CounterOrderType, OrderTypeSetting>;
   }>;
 }
 

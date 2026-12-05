@@ -119,6 +119,18 @@ states are as before (KOT_RUNNING until the bill).
   order does not check it. Off on an online channel: published to the hub as `soldOutOn` (contract `MenuItem`), so
   the website / app hide it and Swiggy / Zomato show it out of stock there only (UrbanPiper item action per platform).
 
+## Takeaway and delivery per dish (migration 0031)
+- `menu_item_order_type_off (item_id, order_type, off_at, off_by)`, primary key (item_id, order_type); order type is
+  `takeaway` or `delivery` (POS counter orders). A row: the dish is not sold for that order type; no row: it is.
+  Dine-in, the captain app and online orders are not affected. Switched in Settings › Menu (dish editor, Takeaway &
+  delivery) and Menu on/off (Takeaway / Delivery columns); audited `menu_item.order_type_off` / `_on`.
+- Own prices: two built-in price lists, **Takeaway** and **Delivery** (fixed ids `ORDER_TYPE_PRICE_LIST_ID` in
+  `packages/shared/src/order-type-menu.ts`). An entry (per size, or for the dish when it has none) is its price for
+  that order type; no entry: the dine-in price. Takeaway and delivery orders price their lines from that list (as an
+  area's price list prices a table's), snapshotted on `order_item` as always; audited `menu_item.order_type_prices`.
+- AddItems on a takeaway / delivery order refuses a dish switched off for it (INVALID_STATE). `GET /v1/menu` gives
+  `offOrderTypes`; `GET /v1/menu?orderType=takeaway|delivery` prices the menu for that order type.
+
 ## Combos (migration 0024)
 - `combo_group (id, combo_item_id, name, fixed, min_select, max_select, sort)` and `combo_option (id, group_id, item_id,
   variant_id, qty, extra_paise, sort)`. A menu item with groups is a combo, sold at its own price and GST rate (product

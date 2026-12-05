@@ -1,4 +1,4 @@
-import { formatINR, newId, offTimeText, sellsOn, type MenuItem, type MenuSnapshot, type OrderItemSnapshot, type OrderSnapshot, type OutletConfig } from '@dinepos/shared';
+import { formatINR, isCounterOrderType, newId, offTimeText, sellsFor, sellsOn, type MenuItem, type MenuSnapshot, type OrderItemSnapshot, type OrderSnapshot, type OutletConfig } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, HandPlatter, CreditCard, ArrowRightLeft, Ban, TruckElectric, DoorOpen, Flame, Merge, MoveRight, Printer, ReceiptText, Search, Split, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -56,9 +56,11 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
   const queryClient = useQueryClient();
   const { session, order, error, changedElsewhere, dismissChange, conflict, dismissConflict } = useOrderSession(orderId);
   const areaId = order?.table?.areaId;
+  // takeaway and delivery: that order type's prices (a dish's own price there, else dine-in)
+  const counterType = isCounterOrderType(order?.type) ? order.type : null;
   const menuQuery = useQuery({
-    queryKey: ['menu', areaId ?? 'default'],
-    queryFn: () => api.get<MenuSnapshot>(`/v1/menu${areaId ? `?areaId=${areaId}` : ''}`),
+    queryKey: ['menu', areaId ?? counterType ?? 'default'],
+    queryFn: () => api.get<MenuSnapshot>(`/v1/menu${areaId ? `?areaId=${areaId}` : counterType ? `?orderType=${counterType}` : ''}`),
     enabled: order !== null,
     staleTime: 60_000,
   });
@@ -211,6 +213,10 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
     const closed = offTimeText(item, menu.categories, new Date(), TIME_ZONE);
     if (closed !== null) {
       setToast({ kind: 'error', text: `${item.name} is served ${closed} only.` });
+      return;
+    }
+    if (counterType && !sellsFor(item, counterType)) {
+      setToast({ kind: 'error', text: `${item.name} is not sold for ${counterType}.${can('menu.stock', true) ? ' Switch it on in Menu on/off.' : ''}` });
       return;
     }
     if (!sellsOn(item, 'pos')) {
@@ -458,7 +464,7 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
             aria-label="Items"
           >
             {items.map((it) => (
-              <MenuItemTile key={it.id} item={it} view={menuView} onChoose={() => choose(it, 1, true)} onToggleSoldOut={() => toggleSoldOut(it)} canMarkSoldOut={can('menu.stock', true)} offTime={offTime(it)} />
+              <MenuItemTile key={it.id} item={it} view={menuView} onChoose={() => choose(it, 1, true)} onToggleSoldOut={() => toggleSoldOut(it)} canMarkSoldOut={can('menu.stock', true)} offTime={offTime(it)} notFor={counterType && !sellsFor(it, counterType) ? counterType : null} />
             ))}
             {items.length === 0 ? <p className="text-sm text-muted-foreground">No matching items.</p> : null}
           </div>

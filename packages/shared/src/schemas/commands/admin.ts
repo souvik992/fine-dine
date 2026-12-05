@@ -120,6 +120,18 @@ export const upsertAddonGroupSchema = z
   .strict()
   .refine((g) => g.minSelect <= g.maxSelect, { message: 'minSelect cannot exceed maxSelect', path: ['minSelect'] });
 
+/** One counter order type's setting on a dish (order-type-menu.ts): prices per size, or one for the dish (variantId null). */
+const orderTypeSettingSchema = z
+  .object({
+    sold: z.boolean(),
+    prices: z
+      .array(z.object({ variantId: ulidSchema.nullable(), pricePaise: paise }).strict())
+      .max(20)
+      .nullable()
+      .refine((ps) => ps === null || new Set(ps.map((p) => p.variantId)).size === ps.length, { message: 'a size is priced twice' }),
+  })
+  .strict();
+
 export const upsertMenuItemSchema = z
   .object({
     id: ulidSchema,
@@ -152,6 +164,8 @@ export const upsertMenuItemSchema = z
     combo: comboSchema.nullable().optional(),
     /** Replaces the item's addon-group links. */
     addonGroupIds: z.array(ulidSchema).max(10).default([]),
+    /** Takeaway and delivery at the POS: sold or not, and own prices (null: the dine-in price). Left out: unchanged. */
+    orderTypes: z.object({ takeaway: orderTypeSettingSchema, delivery: orderTypeSettingSchema }).strict().optional(),
   })
   .strict()
   .refine((i) => !(i.egg && i.veg), { message: 'An egg dish is not veg', path: ['egg'] });

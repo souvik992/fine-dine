@@ -12,6 +12,7 @@ import { KitchenMapping } from './KitchenMapping.js';
 import { menuTimesProblem, MenuTimesEditor, timesText } from './MenuTimesEditor.js';
 import { ComboEditor, fromComboDraft, newComboDraft, toComboDraft, type ComboDraft } from './ComboEditor.js';
 import { RecipesTab } from '../stock/RecipesTab.js';
+import { fromOrderTypeDraft, OrderTypePrices, toOrderTypeDraft, type OrderTypeDraft } from './OrderTypePrices.js';
 import { useApp } from '../app-context.js';
 import { DialogButtons, Empty, ErrorText, Field, GST_RATES, SectionHeader, Toggle, useCatalog, useSave, type AdminCatalog } from './common.js';
 
@@ -162,6 +163,7 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
   const [groups, setGroups] = useState<Set<string>>(new Set(item?.addonGroupIds ?? []));
   const [times, setTimes] = useState<MenuTimes>(item?.times ?? null);
   const [combo, setCombo] = useState<ComboDraft | null>(item?.combo ? toComboDraft(item.combo) : null);
+  const [orderTypes, setOrderTypes] = useState<OrderTypeDraft>(() => toOrderTypeDraft(item?.orderTypes));
   const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch });
   // With options (Half / Full) the cashier always picks one, so the dish price is set by them: the lowest.
   const optionPrices = combo ? [] : variants.filter((r) => r.name.trim()).map((r) => rupeesToPaise(r.price)).filter((p): p is number => p !== null);
@@ -177,6 +179,8 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
     if (timesProblem) return setError(timesProblem);
     const comboInput = combo ? fromComboDraft(combo) : null;
     if (comboInput && 'problem' in comboInput) return setError(comboInput.problem);
+    const orderTypesInput = fromOrderTypeDraft(orderTypes, combo ? [] : variants.filter((r) => r.name.trim()));
+    if ('problem' in orderTypesInput) return setError(orderTypesInput.problem);
     void save('UpsertMenuItem', {
       id: item?.id ?? newId(),
       categoryId: f.categoryId,
@@ -195,6 +199,7 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
       variants: combo ? [] : v,
       addonGroupIds: combo ? [] : [...groups],
       times,
+      orderTypes: orderTypesInput,
       // a combo, or an ordinary dish again; dishes never made a combo send nothing (unchanged)
       ...(combo ? { combo: comboInput } : item?.combo ? { combo: null } : {}),
     }).then((ok) => ok && onClose());
@@ -321,6 +326,8 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
         </fieldset>
         </>
         )}
+
+        <OrderTypePrices value={orderTypes} onChange={setOrderTypes} sizes={combo ? [] : variants.filter((r) => r.name.trim())} dineInPrice={rupeesToPaise(f.price)} />
 
         <MenuTimesEditor value={times} onChange={setTimes} what="item" />
 

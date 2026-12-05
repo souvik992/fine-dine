@@ -83,6 +83,10 @@ quantity instead of adding a second line (lines already sent to the kitchen are 
 - Menu on/off (floor header and Online orders, `menu.stock`): a table of dishes (find, category, "only dishes switched
   off") with a switch for **All** (sold out everywhere) and one per channel: POS, then the online channels switched on
   (Website, App, Swiggy, Zomato). A dish off at the POS shows "Off at POS" on its tile and on the captain app.
+  **Takeaway** and **Delivery** columns switch a dish off for those POS orders only; on such an order its tile is
+  greyed out with "Not for takeaway" / "Not for delivery" and the order screen shows that order type's prices.
+- Settings › Menu › dish editor › **Takeaway & delivery (POS)**: per order type a Sold switch and Same as dine-in /
+  Different price (one box, or one per option; a blank option keeps its dine-in price).
 
 ### 3. Settle
 - Bill parts as tabs if split. Tender rows: Cash (with change calc), Card, UPI (shows QR), Due (customer

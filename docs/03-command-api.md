@@ -171,7 +171,7 @@ table close with the last part (result `unpaidParts`).
 | `/v1/floor` | `FloorSnapshot`: serverTime, areas[], tables[] (state via `deriveTableState`, orderId, orderVersion, covers, captainId, since, elapsedMin, amountPaise) |
 | `/v1/orders/:id` | `OrderSnapshot` (items with addons, KOTs, bills with paid amount, version, running totals); 404 unknown, 400 not a ULID |
 | `/v1/orders?state=open` | open orders |
-| `/v1/menu?areaId=&since=<version>` | `MenuSnapshot` (active items; the area's price list overrides base/variant prices; with `areaId` also the area's tax `pricingMode`, P3-03) or `{ menuVersion, unchanged: true }` when `since` is current |
+| `/v1/menu?areaId=&orderType=&since=<version>` | `MenuSnapshot` (active items; the area's price list overrides base/variant prices, or with `orderType` = `takeaway` / `delivery` that order type's built-in price list; with `areaId` also the area's tax `pricingMode`, P3-03) or `{ menuVersion, unchanged: true }` when `since` is current |
 | `/v1/online`, `/v1/online/orders` | P4-06: `OnlineStatus` (paired, store, connection, accepting, pending actions, menu version) and open + last-24-h online orders (`OnlineOrderView`). `POST /v1/online/pair { link }` (admin session): the server asks the hub with the connection link, then stores the link by command; the device key never leaves the server |
 | `/v1/licence` | P2-09: `LicenceInfo` — state, message, licensee, end date, seats and seats in use, this PC's hardware id, enforced |
 | `/v1/reservations?date=` | P4-04: `ReservationDay` — one local date's bookings (default today), every status, with tables, `late` flags and the hold/grace minutes |
@@ -270,7 +270,7 @@ Quantities are integer thousandths of the material's unit (`qtyMilli`), costs in
 | `ImportRecipes` | importId, recipes[{ownerKind, ownerId, lines[{stockItemId, qtyMilli}]}] (≤ 2000) | stock.manage | Recipe bulk upload: all or none; each recipe named is replaced (audited `recipe.set`, reason "bulk upload"), the others stay |
 | `SetItemImage` | itemId, dataBase64 (JPG/PNG/WebP, ≤ 600 KB) | admin | Dish photo, stored once by its SHA-256; replaces the dish's photo |
 | `RemoveItemImage` | itemId | admin | Removes the dish's photo |
-| `SetItemAvailability` | itemId, available, channel? (`pos`, `website`, `app`, `swiggy`, `zomato`) | menu.stock | Sold out / back on everywhere; with `channel`, off / on for that channel only (menu on/off, `menu_item_channel_off`); `menu.changed`; no-op when unchanged |
+| `SetItemAvailability` | itemId, available, channel? (`pos`, `website`, `app`, `swiggy`, `zomato`), orderType? (`takeaway`, `delivery`; not with channel) | menu.stock | Sold out / back on everywhere; with `channel`, off / on for that channel only (menu on/off, `menu_item_channel_off`); with `orderType`, off / on for POS takeaway or delivery orders (`menu_item_order_type_off`); `menu.changed`; no-op when unchanged |
 | `SetChannelSelling` | channel (`website`, `app`, `swiggy`, `zomato`), on | menu.stock | Stop / start selling on one channel from the Online orders bar: changes only `online.settings.channels[channel]` (all four on by default), audited `online.channel`, `config.changed` (the connector sends it to the hub); no-op when unchanged |
 | `ImportMenu` | importId, items[{name, category, pricePaise \| null, taxRateBp \| null, shortCode \| null, foodType (veg\|egg\|non-veg) \| null, hsnSac \| null, description \| null, sizes[{name, pricePaise}], addonGroups[name]}] (≤ 1000), addonGroups[{name, minSelect, maxSelect, addons[{name, pricePaise, description}]}] (≤ 100) | admin | All or nothing (2026-12-05: add or update). Add-on groups first: found by name (else added), options by name repriced or added. A dish with the same code, else the same name on the menu, is updated (null fields keep its value; no addonGroups keeps its links), others added; sizes by name repriced or added, never removed; a dish with sizes costs its lowest size. Repeated names or codes, a code of another or a removed dish, an unknown add-on group, sizes or groups on a combo → `VALIDATION` with `details.problems[{item, message}]`. Categories matched ignoring case and spaces, missing ones created. Result `{ imported, updated, addonGroupsSaved, categoriesCreated }`. Older desktops' `veg` instead of `foodType` is still taken |
 
@@ -317,6 +317,9 @@ closed; audited as `<entity>.create|update` with before/after. Rules:
   `UpsertAddonGroup.addons[].description` (≤ 200); blank clears, left out keeps. `GET /v1/menu` and the admin catalog
   send them; the published online menu sends the dish description with every size (the hub passes it to Swiggy,
   Zomato and Ownly), and egg dishes as non-veg (Swiggy has no egg type).
+- Takeaway and delivery (2026-12-06, docs/02): `UpsertMenuItem.orderTypes` `{ takeaway, delivery }`, each
+  `{ sold, prices: [{ variantId | null, pricePaise }] | null }` (null: same as dine-in; a price for the dish only when
+  it has no options, else per option; left out: unchanged). VALIDATION for a price that does not fit the dish.
 
 ## Order snapshot shape (abridged)
 ```ts

@@ -58,23 +58,23 @@ const priceText = (it: MenuItem) => (it.variants.length ? `from ${formatINR(Math
  * One dish on the billing screen: click adds it; right-click marks it sold out (when allowed). `offTime`: outside its
  * menu timings, when it is served ("07:00–11:00"); it is greyed out like a sold-out dish until its time comes.
  */
-export function MenuItemTile({ item: it, view, onChoose, onToggleSoldOut, canMarkSoldOut, offTime = null }: { item: MenuItem; view: MenuView; onChoose: () => void; onToggleSoldOut: () => void; canMarkSoldOut: boolean; offTime?: string | null }) {
-  const onHere = sellsOn(it, 'pos') && offTime === null;
+export function MenuItemTile({ item: it, view, onChoose, onToggleSoldOut, canMarkSoldOut, offTime = null, notFor = null }: { item: MenuItem; view: MenuView; onChoose: () => void; onToggleSoldOut: () => void; canMarkSoldOut: boolean; offTime?: string | null; notFor?: 'takeaway' | 'delivery' | null }) {
+  const onHere = sellsOn(it, 'pos') && offTime === null && notFor === null;
   const common = {
     onClick: onChoose,
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();
       onToggleSoldOut();
     },
-    title: it.stockOut ? `Out of stock: ${it.stockOut.join(', ')}` : !it.available ? 'Sold out' : offTime !== null ? `Served ${offTime}` : onHere ? (canMarkSoldOut ? 'Right-click: mark sold out' : undefined) : 'Switched off at the POS (Menu on/off)',
+    title: it.stockOut ? `Out of stock: ${it.stockOut.join(', ')}` : !it.available ? 'Sold out' : notFor !== null ? `Not sold for ${notFor} (Settings › Menu or Menu on/off)` : offTime !== null ? `Served ${offTime}` : onHere ? (canMarkSoldOut ? 'Right-click: mark sold out' : undefined) : 'Switched off at the POS (Menu on/off)',
   };
   const soldOut =
-    it.available && offTime !== null ? (
+    it.available && offTime !== null && notFor === null ? (
       <span className="rounded bg-secondary px-1.5 font-semibold text-foreground" data-testid="off-time">
         {offTime}
       </span>
     ) : (
-      <span className="rounded bg-danger px-1.5 font-bold uppercase text-white">{it.available ? 'Off at POS' : it.stockOut ? 'Out of stock' : 'Sold out'}</span>
+      <span className="rounded bg-danger px-1.5 font-bold uppercase text-white">{!it.available ? (it.stockOut ? 'Out of stock' : 'Sold out') : notFor !== null && sellsOn(it, 'pos') ? `Not for ${notFor}` : 'Off at POS'}</span>
     );
   if (view === 'photos') {
     return (

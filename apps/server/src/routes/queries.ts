@@ -1,4 +1,4 @@
-import { isIsoDate, localDate, localNameUrl, MENU_PHOTO_NAME, ulidSchema, type CaptainSection, type CaptainSections, type TableBadge } from '@dinepos/shared';
+import { COUNTER_ORDER_TYPES, isIsoDate, localDate, localNameUrl, MENU_PHOTO_NAME, ulidSchema, type CaptainSection, type CaptainSections, type TableBadge } from '@dinepos/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { hostname } from 'node:os';
@@ -26,7 +26,7 @@ export interface QueryDeps {
 }
 
 const menuQuery = z
-  .object({ areaId: ulidSchema.optional(), since: z.coerce.number().int().min(0).optional() })
+  .object({ areaId: ulidSchema.optional(), orderType: z.enum(COUNTER_ORDER_TYPES).optional(), since: z.coerce.number().int().min(0).optional() })
   .strict();
 
 export function queryRoutes(app: FastifyInstance, deps: QueryDeps): void {

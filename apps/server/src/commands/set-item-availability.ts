@@ -1,12 +1,13 @@
-import { setItemAvailabilitySchema, type MenuChannel } from '@dinepos/shared';
+import { setItemAvailabilitySchema, type CounterOrderType, type MenuChannel } from '@dinepos/shared';
 import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { menuChanged } from './admin-support.js';
+import { setOrderTypeOn } from './order-type-menu-support.js';
 
 /**
  * Sold out / back on (docs/03). Without `channel`: everywhere (`menu_item.available`). With `channel`: off / on for that
  * channel only (menu on/off: POS, website, app, Swiggy, Zomato), a `menu_item_channel_off` row. Orders already taken
- * keep their items; new ones cannot add it. The online menu goes to the hub with the change (menu.changed).
+ * keep their items; new ones cannot add it. With `orderType`: off / on for POS takeaway or delivery orders only. The online menu goes to the hub with the change (menu.changed).
  */
 export const setItemAvailability = defineCommand({
   type: 'SetItemAvailability',
@@ -15,9 +16,14 @@ export const setItemAvailability = defineCommand({
   needsOrder: false,
   allowWhenDayClosed: true,
   apply(ctx, p) {
-    const done = (channel: MenuChannel | null) => ({ result: { itemId: p.itemId, available: p.available, channel } });
+    const done = (channel: MenuChannel | null) => ({ result: { itemId: p.itemId, available: p.available, channel, orderType: null as CounterOrderType | null } });
     const item = ctx.db.prepare('SELECT name, available FROM menu_item WHERE id = ?').get(p.itemId) as { name: string; available: number } | undefined;
     if (!item) throw new PosError('NOT_FOUND', 'That menu item does not exist.', { itemId: p.itemId });
+    // takeaway or delivery at the POS only (order-type-menu.ts)
+    if (p.orderType) {
+      if (setOrderTypeOn(ctx, p.itemId, p.orderType, p.available)) menuChanged(ctx, [p.itemId]);
+      return { result: { itemId: p.itemId, available: p.available, channel: null, orderType: p.orderType } };
+    }
     if (p.channel) {
       const wasOn = ctx.db.prepare('SELECT 1 FROM menu_item_channel_off WHERE item_id = ? AND channel = ?').get(p.itemId, p.channel) === undefined;
       if (wasOn !== p.available) {

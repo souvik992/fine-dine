@@ -12,6 +12,6 @@ export function menuOnOffRows(menu: MenuSnapshot, f: { q: string; category: stri
   return menu.items
     .filter((i) => !f.category || i.categoryId === f.category)
     .filter((i) => !q || i.name.toLowerCase().includes(q) || (i.shortCode ?? '').toLowerCase() === q)
-    .filter((i) => !f.onlyOff || !i.available || (i.offChannels ?? []).length > 0)
+    .filter((i) => !f.onlyOff || !i.available || (i.offChannels ?? []).length > 0 || (i.offOrderTypes ?? []).length > 0)
     .map((item) => ({ item, category: cats.get(item.categoryId) ?? null }));
 }

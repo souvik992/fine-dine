@@ -3,6 +3,7 @@ import type { TableBadge } from './addons.js';
 import type { MenuChannel } from './menu-channels.js';
 import type { MenuTimes } from './menu-times.js';
 import type { MenuComboGroup } from './combos.js';
+import type { CounterOrderType } from './order-type-menu.js';
 import type { Right } from './rights.js';
 import type { TableState } from './table-state.js';
 import type { PricingMode } from './tax.js';
@@ -289,6 +290,8 @@ export interface MenuItem {
    * everywhere (`available` false) until stock is added. Absent: not out of stock, or sold out by hand (that wins).
    */
   stockOut?: string[];
+  /** Counter order types the dish is switched off for (takeaway / delivery at the POS). Absent: none. */
+  offOrderTypes?: CounterOrderType[];
   /** Channels the dish is switched off on (menu on/off), as `available` but for one channel each. Absent: none. */
   offChannels?: MenuChannel[];
   /** Menu timings: its own windows; its categories' windows apply too (itemOnTime). Absent: all day. */

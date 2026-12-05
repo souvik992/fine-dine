@@ -3,6 +3,7 @@ import { defineCommand } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { auditUpsert, bool, menuChanged, requireRef, upsertById, type UpsertResult } from './admin-support.js';
 import { refreshStockOut } from './stock-out-support.js';
+import { saveOrderTypeSettings } from './order-type-menu-support.js';
 import { saveTimes } from './menu-times-support.js';
 import { saveCombo } from './combo-support.js';
 
@@ -65,6 +66,7 @@ export const upsertMenuItem = defineCommand({
     if (p.combo === undefined && (hasVariants || groupIds.length) && db.prepare('SELECT 1 FROM combo_group WHERE combo_item_id = ? LIMIT 1').get(p.id)) {
       throw new PosError('VALIDATION', hasVariants ? 'A combo has one price: it cannot have options (sizes).' : 'A combo cannot have add-on groups.', { itemId: p.id });
     }
+    if (p.orderTypes) saveOrderTypeSettings(ctx, p.id, p.orderTypes);
     menuChanged(ctx, [p.id]);
     refreshStockOut(ctx); // sizes or switched off/on: whether it is out of stock may change
     return { result: { id: p.id, created: !before } satisfies UpsertResult };

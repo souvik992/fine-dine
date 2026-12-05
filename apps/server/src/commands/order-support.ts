@@ -1,5 +1,5 @@
 // Helpers shared by the order commands (OpenTable … FireKOT).
-import { deriveTableState } from '@dinepos/shared';
+import { deriveTableState, isCounterOrderType, ORDER_TYPE_PRICE_LIST_ID } from '@dinepos/shared';
 import type { OrderRow } from '../core/command-handler.js';
 import type { CommandContext } from '../core/context.js';
 import { PosError } from '../core/errors.js';
@@ -36,6 +36,8 @@ export function reopenIfBilled(ctx: CommandContext, order: OrderRow): void {
 export interface ItemContext {
   areaId: string | null;
   priceListId: string | null;
+  /** The order's type: takeaway and delivery have their own on/off and prices (order-type-menu.ts). */
+  orderType?: OrderRow['type'];
   /** An online order being accepted: the POS's own on/off (menu on/off, channel "pos") does not apply to it. */
   online?: boolean;
   /** When and where the line is added: dishes outside their menu timings are refused. Absent: not checked. */
@@ -43,11 +45,12 @@ export interface ItemContext {
 }
 
 export function orderItemContext(db: Db, order: OrderRow): ItemContext {
-  if (!order.table_id) return { areaId: null, priceListId: null };
+  // takeaway and delivery: their built-in price list (a dish's own price there, else the dine-in price)
+  if (!order.table_id) return { areaId: null, priceListId: isCounterOrderType(order.type) ? ORDER_TYPE_PRICE_LIST_ID[order.type] : null, orderType: order.type };
   const row = db
     .prepare('SELECT a.id AS area_id, a.price_list_id FROM dining_table t JOIN area a ON a.id = t.area_id WHERE t.id = ?')
     .get(order.table_id) as { area_id: string; price_list_id: string | null } | undefined;
-  return { areaId: row?.area_id ?? null, priceListId: row?.price_list_id ?? null };
+  return { areaId: row?.area_id ?? null, priceListId: row?.price_list_id ?? null, orderType: order.type };
 }
 
 interface MenuItemRow {
@@ -81,6 +84,8 @@ export function priceItem(db: Db, ictx: ItemContext, itemId: string, variantId: 
   }
   if (!ictx.online && db.prepare("SELECT 1 FROM menu_item_channel_off WHERE item_id = ? AND channel = 'pos'").get(itemId))
     throw new PosError('INVALID_STATE', `${item.name} is switched off at the POS right now.`, { itemId });
+  if (!ictx.online && isCounterOrderType(ictx.orderType) && db.prepare('SELECT 1 FROM menu_item_order_type_off WHERE item_id = ? AND order_type = ?').get(itemId, ictx.orderType))
+    throw new PosError('INVALID_STATE', `${item.name} is not sold for ${ictx.orderType} right now.`, { itemId, orderType: ictx.orderType });
   if (ictx.at) {
     const closed = offTimeReason(db, item, ictx.at.now, ictx.at.timeZone);
     if (closed) throw new PosError('INVALID_STATE', closed, { itemId, reason: 'menu_times' });

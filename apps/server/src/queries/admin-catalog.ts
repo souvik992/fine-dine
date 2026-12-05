@@ -1,5 +1,6 @@
 // Everything the Settings screens edit, as stored (inactive items included). Needs the `admin` right.
-import type { MenuComboGroup, MenuTimes } from '@dinepos/shared';
+import type { CounterOrderType, MenuComboGroup, MenuTimes, OrderTypeSetting } from '@dinepos/shared';
+import { orderTypeSettingsByItem } from '../commands/order-type-menu-support.js';
 import { timesByRef } from '../commands/menu-times-support.js';
 import { combosByItem } from '../commands/combo-support.js';
 import type { Db } from '../db/connection.js';
@@ -54,6 +55,8 @@ export interface AdminCatalog {
     times: MenuTimes;
     /** A combo's groups, null for an ordinary dish. */
     combo: MenuComboGroup[] | null;
+    /** Takeaway and delivery at the POS: sold or not, own prices (null: the dine-in price). */
+    orderTypes: Record<CounterOrderType, OrderTypeSetting>;
   }>;
 }
 
@@ -67,6 +70,7 @@ export function getAdminCatalog(db: Db): AdminCatalog {
   const catTimes = timesByRef(db, 'category');
   const itemTimes = timesByRef(db, 'item');
   const combos = combosByItem(db);
+  const orderTypes = orderTypeSettingsByItem(db);
   const links = group(db.prepare('SELECT station_id, printer_id FROM station_printer ORDER BY printer_id').all() as Array<{ station_id: string; printer_id: string }>, (r) => r.station_id);
   const addons = group(
     db.prepare('SELECT id, group_id, name, price_paise, description FROM addon ORDER BY rowid').all() as Array<{ id: string; group_id: string; name: string; price_paise: number; description: string | null }>,
@@ -182,6 +186,7 @@ export function getAdminCatalog(db: Db): AdminCatalog {
       available: i.available === 1,
       times: itemTimes.get(i.id) ?? null,
       combo: combos.get(i.id) ?? null,
+      orderTypes: orderTypes.get(i.id) ?? { takeaway: { sold: true, prices: null }, delivery: { sold: true, prices: null } },
       active: i.active === 1,
       sort: i.sort ?? 0,
       variants: (variants.get(i.id) ?? []).map((v) => ({ id: v.id, name: v.name, pricePaise: v.price_paise, sort: v.sort ?? 0 })),

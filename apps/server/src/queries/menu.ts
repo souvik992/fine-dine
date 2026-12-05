@@ -1,4 +1,4 @@
-import type { MenuAddonGroup, MenuChannel, MenuItem, MenuSnapshot, MenuUnchanged, PricingMode } from '@dinepos/shared';
+import { ORDER_TYPE_PRICE_LIST_ID, type CounterOrderType, type MenuAddonGroup, type MenuChannel, type MenuItem, type MenuSnapshot, type MenuUnchanged, type PricingMode } from '@dinepos/shared';
 import { currentMenuVersion } from '../commands/admin-support.js';
 import { timesByRef } from '../commands/menu-times-support.js';
 import { combosByItem } from '../commands/combo-support.js';
@@ -26,11 +26,14 @@ const opt = <T>(v: T | null): T | undefined => (v === null ? undefined : v);
 
 export interface MenuQuery {
   areaId?: string;
+  /** A takeaway or delivery order: prices from that order type's price list (the dish's own price there). */
+  orderType?: CounterOrderType;
   since?: number;
 }
 
 /**
- * Active menu for the device's area (the area's price list overrides base and variant prices).
+ * Active menu for the device's area (the area's price list overrides base and variant prices), or for a takeaway or
+ * delivery order (that order type's price list).
  * With `since` equal to the current menu version the answer is `{ unchanged: true }`.
  */
 export function getMenu(db: Db, q: MenuQuery = {}): MenuSnapshot | MenuUnchanged {
@@ -46,7 +49,7 @@ export function getMenu(db: Db, q: MenuQuery = {}): MenuSnapshot | MenuUnchanged
     if (!area) throw new PosError('NOT_FOUND', 'Area not found.', { areaId: q.areaId });
     priceListId = area.price_list_id;
     pricingMode = area.pricing_mode ?? 'exclusive';
-  }
+  } else if (q.orderType) priceListId = ORDER_TYPE_PRICE_LIST_ID[q.orderType];
   const overrides = new Map<string, number>();
   if (priceListId) {
     const rows = db
@@ -120,6 +123,10 @@ export function getMenu(db: Db, q: MenuQuery = {}): MenuSnapshot | MenuUnchanged
   }
 
   const stockOut = stockOutNames(db);
+  const offTypes = new Map<string, CounterOrderType[]>();
+  for (const o of db.prepare('SELECT item_id, order_type FROM menu_item_order_type_off ORDER BY order_type DESC').all() as Array<{ item_id: string; order_type: CounterOrderType }>) {
+    offTypes.set(o.item_id, [...(offTypes.get(o.item_id) ?? []), o.order_type]);
+  }
   const items: MenuItem[] = (
     db.prepare('SELECT m.*, mi.image_name FROM menu_item m LEFT JOIN menu_item_image mi ON mi.item_id = m.id WHERE m.active = 1 ORDER BY m.sort, m.name COLLATE NOCASE').all() as Array<ItemRow & { image_name: string | null }>
   ).map((i) => ({
@@ -137,6 +144,7 @@ export function getMenu(db: Db, q: MenuQuery = {}): MenuSnapshot | MenuUnchanged
     available: i.available === 1 && !stockOut.has(i.id),
     ...(i.available === 1 && stockOut.has(i.id) ? { stockOut: stockOut.get(i.id)! } : {}),
     offChannels: offByItem.get(i.id) ?? [],
+    ...(offTypes.has(i.id) ? { offOrderTypes: offTypes.get(i.id)! } : {}),
     ...(itemTimes.get(i.id) ? { times: itemTimes.get(i.id)! } : {}),
     ...(combos.has(i.id) ? { combo: combos.get(i.id)! } : {}),
     sort: i.sort ?? 0,

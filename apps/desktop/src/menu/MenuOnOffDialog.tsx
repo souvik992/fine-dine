@@ -1,4 +1,4 @@
-import { MENU_CHANNEL_NAME, type MenuChannel, type MenuItem, type MenuSnapshot, type OutletConfig } from '@dinepos/shared';
+import { COUNTER_ORDER_TYPE_NAME, COUNTER_ORDER_TYPES, MENU_CHANNEL_NAME, type CounterOrderType, type MenuChannel, type MenuItem, type MenuSnapshot, type OutletConfig } from '@dinepos/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -27,13 +27,14 @@ export function MenuOnOffDialog({ onClose }: { onClose: () => void }) {
   const channels = menuOnOffChannels(config.data?.['online.settings']);
   const rows = useMemo(() => (menu.data ? menuOnOffRows(menu.data, { q, category: category || null, onlyOff }) : []), [menu.data, q, category, onlyOff]);
 
-  const flip = (item: MenuItem, channel: MenuChannel | null, on: boolean) => {
-    const key = `${item.id}:${channel ?? 'all'}`;
+  const flip = (item: MenuItem, channel: MenuChannel | null, on: boolean, orderType: CounterOrderType | null = null) => {
+    const key = `${item.id}:${orderType ?? channel ?? 'all'}`;
     setBusy(key);
     api
-      .command('SetItemAvailability', { itemId: item.id, available: on, ...(channel ? { channel } : {}) })
+      .command('SetItemAvailability', { itemId: item.id, available: on, ...(orderType ? { orderType } : channel ? { channel } : {}) })
       .then(() => {
-        setMessage({ text: `${item.name}: ${on ? 'on' : 'off'} ${channel ? `on ${MENU_CHANNEL_NAME[channel]}` : 'everywhere'}.` });
+        const where = orderType ? `for ${COUNTER_ORDER_TYPE_NAME[orderType].toLowerCase()} at the POS` : channel ? `on ${MENU_CHANNEL_NAME[channel]}` : 'everywhere';
+        setMessage({ text: `${item.name}: ${on ? 'on' : 'off'} ${where}.` });
         return qc.invalidateQueries({ queryKey: ['menu'] });
       })
       .catch((e: unknown) => setMessage({ text: e instanceof ApiError ? e.message : 'Could not change it. Try again.', error: true }))
@@ -43,7 +44,7 @@ export function MenuOnOffDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Menu on/off" onClose={onClose} wide>
       <p className="mb-3 text-sm text-muted-foreground">
-        Switch a dish off where it has run out or should not sell; it stays on everywhere else. <b>All</b> turns it off on every channel (sold out). Dishes marked <b>Out of stock</b> come back on by themselves when stock is added.
+        Switch a dish off where it has run out or should not sell; it stays on everywhere else. <b>All</b> turns it off on every channel (sold out). <b>Takeaway</b> and <b>Delivery</b> are those orders at the POS. Dishes marked <b>Out of stock</b> come back on by themselves when stock is added.
       </p>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <label className="relative min-w-48 flex-1">
@@ -76,6 +77,9 @@ export function MenuOnOffDialog({ onClose }: { onClose: () => void }) {
             <colgroup>
               <col />
               <col className="w-24" />
+              {COUNTER_ORDER_TYPES.map((t) => (
+                <col key={t} className="w-24" />
+              ))}
               {channels.map((c) => (
                 <col key={c} className="w-24" />
               ))}
@@ -84,6 +88,11 @@ export function MenuOnOffDialog({ onClose }: { onClose: () => void }) {
               <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="px-3 py-2.5 font-semibold">Dish</th>
                 <th className="border-x border-border bg-secondary/60 px-2 py-2.5 text-center font-semibold text-foreground">All</th>
+                {COUNTER_ORDER_TYPES.map((t, i) => (
+                  <th key={t} className={`truncate px-2 py-2.5 text-center font-semibold ${i === COUNTER_ORDER_TYPES.length - 1 ? 'border-r border-border' : ''}`} title={`${COUNTER_ORDER_TYPE_NAME[t]} orders at the POS`}>
+                    {COUNTER_ORDER_TYPE_NAME[t]}
+                  </th>
+                ))}
                 {channels.map((c) => (
                   <th key={c} className="truncate px-2 py-2.5 text-center font-semibold" title={MENU_CHANNEL_NAME[c]}>
                     {MENU_CHANNEL_NAME[c]}
@@ -95,26 +104,47 @@ export function MenuOnOffDialog({ onClose }: { onClose: () => void }) {
               {rows.map(({ item, category: cat }) => (
                 <tr key={item.id} className="border-b border-border transition-colors last:border-0 hover:bg-secondary/40" data-item={item.name}>
                   <td className="px-3 py-2">
-                    <span className={`flex items-center gap-2 font-medium ${item.available ? '' : 'text-muted-foreground'}`}>
-                      <span className="truncate">{item.name}</span>
+                    <span className={`block break-words font-medium leading-snug ${item.available ? '' : 'text-muted-foreground'}`}>
+                      {item.name}
+                    </span>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
                       {item.available ? null : (
-                        <span className="shrink-0 rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-semibold text-danger" title={item.stockOut ? `${item.stockOut.join(', ')} ran out. It comes back on when stock is added.` : undefined}>
-                          {item.stockOut ? 'Out of stock' : 'Sold out'}
+                        <span className="rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-semibold leading-tight text-danger" title={item.stockOut ? `${item.stockOut.join(', ')} ran out. It comes back on when stock is added.` : undefined}>
+                          {item.stockOut ? `Out of stock: ${item.stockOut.join(', ')}` : 'Sold out'}
                         </span>
                       )}
+                      {cat ? <span>{cat}</span> : null}
                     </span>
-                    {cat ? <span className="block truncate text-xs text-muted-foreground">{cat}</span> : null}
                   </td>
                   <td className="border-x border-border bg-secondary/60 px-2 py-2 text-center">
-                    {/* out of stock: the switch shows the sold-out-by-hand state; stock decides the rest */}
-                    <OnOff label={`${item.name} everywhere`} on={item.available || item.stockOut !== undefined} dimmed={item.stockOut !== undefined} title={item.stockOut ? `Out of stock: ${item.stockOut.join(', ')}` : undefined} disabled={!allowed || busy !== null} onChange={(on) => flip(item, null, on)} />
+                    {/* out of stock: off everywhere and locked; it comes back on when stock is added */}
+                    <OnOff
+                      label={`${item.name} everywhere`}
+                      on={item.available}
+                      title={item.stockOut ? `Off everywhere: ${item.stockOut.join(', ')} ran out. Add stock to bring it back.` : undefined}
+                      disabled={!allowed || busy !== null || item.stockOut !== undefined}
+                      onChange={(on) => flip(item, null, on)}
+                    />
                   </td>
+                  {COUNTER_ORDER_TYPES.map((t, i) => (
+                    <td key={t} className={`px-2 py-2 text-center ${i === COUNTER_ORDER_TYPES.length - 1 ? 'border-r border-border' : ''}`}>
+                      <OnOff
+                        label={`${item.name} for ${COUNTER_ORDER_TYPE_NAME[t].toLowerCase()}`}
+                        on={!(item.offOrderTypes ?? []).includes(t)}
+                        dimmed={!item.available}
+                        title={item.stockOut ? 'Off everywhere (out of stock)' : undefined}
+                        disabled={!allowed || busy !== null}
+                        onChange={(on) => flip(item, null, on, t)}
+                      />
+                    </td>
+                  ))}
                   {channels.map((c) => (
                     <td key={c} className="px-2 py-2 text-center">
                       <OnOff
                         label={`${item.name} on ${MENU_CHANNEL_NAME[c]}`}
                         on={!(item.offChannels ?? []).includes(c)}
                         dimmed={!item.available}
+                        title={item.stockOut ? 'Off everywhere (out of stock)' : undefined}
                         disabled={!allowed || busy !== null}
                         onChange={(on) => flip(item, c, on)}
                       />
