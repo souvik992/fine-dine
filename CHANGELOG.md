@@ -2,6 +2,7 @@
 
 One line per finished roadmap task: `YYYY-MM-DD P1-01 short description`.
 
+- 2026-12-05 0.1.25 Release: the first update offered through the new in-app pop-up (day start and day end, progress bar); no other changes from 0.1.24
 - 2026-12-05 0.1.24 Release: in-app updates at day start and day end with a progress bar; floor plan starts right under the table summary
 - 2026-12-05 In-app updates: offered at day start and day end in a DinePOS pop-up (no longer only when signed out); Later brings it back at the next day start or day end; Update now shows Download, Check and Install with a progress bar and Cancel; release notes after the update in the same style
 - 2026-12-05 0.1.23 Release: first-run setup in two steps (account first, trial starts by itself); Swiggy, Zomato and Ownly set up from the POS; serviceability by distance, map area or PIN code; Delivered column on the online board; cleaner menu on/off switches; DinePOS logo tray icon; Day end Sales report card
