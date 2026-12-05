@@ -291,26 +291,3 @@ describe('SetItemAvailability per channel (menu on/off)', () => {
   });
 });
 
-describe('ImportMenu', () => {
-  const h = useHarness();
-  beforeEach(() => seedOutlet(h));
-  const row = (name: string, extra: Record<string, unknown> = {}) => ({ name, category: 'Chef Specials', pricePaise: 45_000, taxRateBp: 500, shortCode: null, veg: true, hsnSac: null, ...extra });
-
-  it('adds every item, creates missing categories once and reuses existing ones (ignoring case and spaces)', () => {
-    const res = h.run('ImportMenu', { importId: newId(), items: [row('Galouti Kebab', { veg: false, shortCode: 'gk' }), row('Rose Kulfi', { category: '  mocktails ' }), row('Nihari')] });
-    expect(res.result).toEqual({ imported: 3, categoriesCreated: 1 });
-    expect(h.db.prepare("SELECT category_id FROM menu_item WHERE name = 'Rose Kulfi'").pluck().get()).toBe(S.mocktails);
-    expect(h.db.prepare("SELECT short_code FROM menu_item WHERE name = 'Galouti Kebab'").pluck().get()).toBe('GK');
-  });
-
-  it('imports nothing when any row clashes with the menu or another row', () => {
-    const before = h.count('menu_item');
-    const err = h.fail('ImportMenu', { importId: newId(), items: [row('Nihari'), row('dal makhani'), row('X', { shortCode: 'PT' })] }, 'VALIDATION');
-    expect((err.details as { problems: unknown[] }).problems).toHaveLength(2);
-    expect(h.count('menu_item')).toBe(before);
-  });
-
-  it('FORBIDDEN without admin', () => {
-    h.fail('ImportMenu', { importId: newId(), items: [row('Nihari')] }, 'FORBIDDEN', { rights: denyAll });
-  });
-});

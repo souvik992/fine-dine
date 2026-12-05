@@ -22,6 +22,8 @@ export * from './schemas/commands/reservations.js';
 export * from './online.js';
 export * from './delivery-area.js';
 export * from './coupons.js';
+export * from './customers.js';
+export * from './loyalty.js';
 export * from './combos.js';
 export * from './sync.js';
 export * from './schemas/commands/stock.js';

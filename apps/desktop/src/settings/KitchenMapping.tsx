@@ -248,7 +248,7 @@ function DishMapping({ catalog }: { catalog: AdminCatalog }) {
                 <td className="px-3 py-2">
                   <span className="flex items-center gap-2 font-semibold">
                     <DishPhoto name={i.image} label={i.name} className="h-8 w-8 shrink-0 rounded-md text-sm" />
-                    <VegMark veg={i.veg} />
+                    <VegMark veg={i.veg} egg={i.egg} />
                     {i.name}
                   </span>
                 </td>

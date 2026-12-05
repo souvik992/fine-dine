@@ -1,11 +1,12 @@
 import type { Right } from '@dinepos/shared';
-import { ArrowLeft, ChefHat, ClipboardList, ChevronRight, CloudUpload, DatabaseBackup, KeyRound, LayoutGrid, MapPin, MapPinned, MonitorSmartphone, Printer, Puzzle, ShoppingBag, ReceiptText, Store, Ticket, Users, UtensilsCrossed } from 'lucide-react';
+import { ArrowLeft, ChefHat, ClipboardList, ChevronRight, Contact, CloudUpload, DatabaseBackup, KeyRound, LayoutGrid, MapPin, MapPinned, MonitorSmartphone, Printer, Puzzle, ShoppingBag, ReceiptText, Store, Ticket, Users, UtensilsCrossed } from 'lucide-react';
 import { useState, type ComponentType } from 'react';
 import { useApp } from '../app-context.js';
 import { UserBadge } from '../components/UserBadge.js';
 import { BackupSettings } from './BackupSettings.js';
 import { BillDesignSettings } from './BillDesignSettings.js';
 import { CouponSettings } from './CouponSettings.js';
+import { CustomerSettings } from './CustomerSettings.js';
 import { DeviceSettings } from './DeviceSettings.js';
 import { FloorSettings } from './FloorSettings.js';
 import { KitchenSettings } from './KitchenSettings.js';
@@ -22,7 +23,7 @@ import { TerminalSettings } from './TerminalSettings.js';
 import { AddonsSettings } from './AddonsSettings.js';
 import { AddonView, useAddonRegistrations } from '../addons/runtime.js';
 
-type SectionKey = 'outlet' | 'bill' | 'kot' | 'backups' | 'devices' | 'floor' | 'menu' | 'kitchen' | 'printers' | 'coupons' | 'staff' | 'sections' | 'licence' | 'online' | 'serviceability' | 'sync' | 'addons' | 'terminal' | `addon:${string}`;
+type SectionKey = 'outlet' | 'bill' | 'kot' | 'backups' | 'devices' | 'floor' | 'menu' | 'kitchen' | 'printers' | 'coupons' | 'customers' | 'staff' | 'sections' | 'licence' | 'online' | 'serviceability' | 'sync' | 'addons' | 'terminal' | `addon:${string}`;
 
 const SECTIONS: Array<{ key: SectionKey; label: string; hint: string; icon: ComponentType<{ className?: string }>; right: Right | null }> = [
   { key: 'outlet', label: 'Outlet & bills', hint: 'Name, GSTIN, bill number, round-off, UPI', icon: Store, right: 'admin' },
@@ -32,6 +33,7 @@ const SECTIONS: Array<{ key: SectionKey; label: string; hint: string; icon: Comp
   { key: 'kot', label: 'KOT design', hint: 'Kitchen ticket template and choices, preview', icon: ClipboardList, right: 'admin' },
   { key: 'kitchen', label: 'Kitchen', hint: 'Stations and kitchen screens', icon: ChefHat, right: 'admin' },
   { key: 'coupons', label: 'Coupons', hint: 'Coupon codes and offers for bills', icon: Ticket, right: 'admin' },
+  { key: 'customers', label: 'Customers', hint: 'Names and mobiles from orders, visits and spend; search', icon: Contact, right: 'admin' },
   { key: 'printers', label: 'Printers', hint: 'USB, Wi-Fi and Bluetooth printers, tests, cash drawer', icon: Printer, right: 'admin' },
   { key: 'online', label: 'Online orders', hint: 'Order hub, channels and menu sync, accepting, printing', icon: ShoppingBag, right: 'admin' },
   { key: 'serviceability', label: 'Serviceability', hint: 'Delivery areas and charges, store location, hours', icon: MapPin, right: 'admin' },
@@ -115,6 +117,7 @@ export function SettingsScreen({ onBack, initial }: { onBack: () => void; initia
           {current.key === 'bill' ? <BillDesignSettings /> : null}
           {current.key === 'kot' ? <KotDesignSettings /> : null}
           {current.key === 'coupons' ? <CouponSettings /> : null}
+          {current.key === 'customers' ? <CustomerSettings /> : null}
           {current.key === 'backups' ? <BackupSettings /> : null}
           {current.key === 'devices' ? <DeviceSettings /> : null}
           {current.key === 'floor' ? <FloorSettings /> : null}

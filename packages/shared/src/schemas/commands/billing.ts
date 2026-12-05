@@ -1,5 +1,6 @@
 // Payload schemas for PrintBill, Settle, DayEnd and SetConfig (docs/03-command-api.md).
 import { couponCodeSchema } from '../../coupons.js';
+import { loyaltySettingsSchema } from '../../loyalty.js';
 import { menuSyncSchema, onlineSettingsSchema } from '../../online.js';
 import { z } from 'zod';
 import { gstinProblem } from '../../gstin.js';
@@ -47,9 +48,18 @@ export const printBillSchema = z
       .default(null),
     /** A coupon code (Settings › Coupons / Offers): becomes the bill discount, so `discount` must be empty. */
     coupon: couponCodeSchema.nullable().default(null),
+    /**
+     * Loyalty points to redeem (Settings › Coupons › Loyalty points) from the guest's mobile (customer.phone, else the
+     * order's): their value becomes the bill discount, so `discount` and `coupon` must be empty.
+     */
+    loyaltyPoints: z.number().int().min(1).max(10_000_000).nullable().default(null),
   })
   .strict()
-  .refine((p) => !p.coupon || !p.discount || p.discount.value === 0, { message: 'a coupon replaces the discount: give one or the other', path: ['coupon'] });
+  .refine((p) => !p.coupon || !p.discount || p.discount.value === 0, { message: 'a coupon replaces the discount: give one or the other', path: ['coupon'] })
+  .refine((p) => !p.loyaltyPoints || (!p.coupon && (!p.discount || p.discount.value === 0)), {
+    message: 'loyalty points replace the discount and the coupon: give only one',
+    path: ['loyaltyPoints'],
+  });
 
 export { TENDER_MODES, tendersSchema, type PaymentMode, type TenderMode } from './tenders.js';
 
@@ -142,6 +152,11 @@ export const configSchemas = {
   'kds.enabled': z.boolean(),
   /** Touch POS machines: an on-screen number pad and keyboard for every box (Settings › Outlet & bills). This terminal can override it. */
   'pos.touchKeyboard': z.boolean(),
+  /**
+   * Stock › Materials: a dish turns off on every channel while a material in its recipe is at zero or below, and comes
+   * back on by itself when stock is added (menu_item_stock_out, migration 0030). Off: stock never touches the menu.
+   */
+  'stock.autoSoldOut': z.boolean(),
   /** With kitchen screens on: also print paper KOTs at stations that have a screen (stations without one always print). */
   'kds.printPaper': z.boolean(),
   /** P4-04: a booking holds its tables from this many minutes before its time… */
@@ -164,6 +179,8 @@ export const configSchemas = {
    * (https://<store>.<cloud>), tunnelled to this PC. Needs the outlet connected to the cloud.
    */
   'cloud.remoteDevices': z.boolean(),
+  /** Loyalty points (Settings › Coupons › Loyalty points): earning and redeeming rules. */
+  'loyalty.settings': loyaltySettingsSchema,
 } as const;
 
 export type ConfigKey = keyof typeof configSchemas;

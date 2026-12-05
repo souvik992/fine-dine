@@ -33,6 +33,19 @@ describe('UpsertMenuItem', () => {
     expect(h.count('item_addon_group', `item_id = '${item.id}'`)).toBe(0);
   });
 
+  it('stores the description and egg; left out they stay; a veg dish is never egg', () => {
+    setup();
+    h.run('UpsertMenuItem', { ...item, egg: true, description: '  Chicken in  tomato butter gravy. ' });
+    const row = () => h.db.prepare('SELECT veg, egg, description FROM menu_item WHERE id = ?').get(item.id);
+    expect(row()).toEqual({ veg: 0, egg: 1, description: 'Chicken in tomato butter gravy.' });
+    h.run('UpsertMenuItem', item);
+    expect(row()).toEqual({ veg: 0, egg: 1, description: 'Chicken in tomato butter gravy.' });
+    h.run('UpsertMenuItem', { ...item, veg: true, description: '' });
+    expect(row()).toEqual({ veg: 1, egg: 0, description: null });
+    h.fail('UpsertMenuItem', { ...item, veg: true, egg: true }, 'VALIDATION');
+    h.fail('UpsertMenuItem', { ...item, description: 'x'.repeat(501) }, 'VALIDATION');
+  });
+
   it('INVALID_STATE for a short code used by another item, or a variant of another item', () => {
     setup();
     h.run('UpsertMenuItem', { ...item, variants: [half] });

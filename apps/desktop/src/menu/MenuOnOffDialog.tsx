@@ -43,7 +43,7 @@ export function MenuOnOffDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Menu on/off" onClose={onClose} wide>
       <p className="mb-3 text-sm text-muted-foreground">
-        Switch a dish off where it has run out or should not sell; it stays on everywhere else. <b>All</b> turns it off on every channel (sold out).
+        Switch a dish off where it has run out or should not sell; it stays on everywhere else. <b>All</b> turns it off on every channel (sold out). Dishes marked <b>Out of stock</b> come back on by themselves when stock is added.
       </p>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <label className="relative min-w-48 flex-1">
@@ -97,12 +97,17 @@ export function MenuOnOffDialog({ onClose }: { onClose: () => void }) {
                   <td className="px-3 py-2">
                     <span className={`flex items-center gap-2 font-medium ${item.available ? '' : 'text-muted-foreground'}`}>
                       <span className="truncate">{item.name}</span>
-                      {item.available ? null : <span className="shrink-0 rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-semibold text-danger">Sold out</span>}
+                      {item.available ? null : (
+                        <span className="shrink-0 rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-semibold text-danger" title={item.stockOut ? `${item.stockOut.join(', ')} ran out. It comes back on when stock is added.` : undefined}>
+                          {item.stockOut ? 'Out of stock' : 'Sold out'}
+                        </span>
+                      )}
                     </span>
                     {cat ? <span className="block truncate text-xs text-muted-foreground">{cat}</span> : null}
                   </td>
                   <td className="border-x border-border bg-secondary/60 px-2 py-2 text-center">
-                    <OnOff label={`${item.name} everywhere`} on={item.available} disabled={!allowed || busy !== null} onChange={(on) => flip(item, null, on)} />
+                    {/* out of stock: the switch shows the sold-out-by-hand state; stock decides the rest */}
+                    <OnOff label={`${item.name} everywhere`} on={item.available || item.stockOut !== undefined} dimmed={item.stockOut !== undefined} title={item.stockOut ? `Out of stock: ${item.stockOut.join(', ')}` : undefined} disabled={!allowed || busy !== null} onChange={(on) => flip(item, null, on)} />
                   </td>
                   {channels.map((c) => (
                     <td key={c} className="px-2 py-2 text-center">
@@ -126,14 +131,14 @@ export function MenuOnOffDialog({ onClose }: { onClose: () => void }) {
 }
 
 /** A small on/off switch; `dimmed` when the master switch already has the dish off everywhere. */
-function OnOff({ on, onChange, label, disabled, dimmed = false }: { on: boolean; onChange: (on: boolean) => void; label: string; disabled: boolean; dimmed?: boolean }) {
+function OnOff({ on, onChange, label, disabled, dimmed = false, title }: { on: boolean; onChange: (on: boolean) => void; label: string; disabled: boolean; dimmed?: boolean; title?: string }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       aria-label={label}
-      title={dimmed ? 'Off everywhere (All is off)' : undefined}
+      title={title ?? (dimmed ? 'Off everywhere (All is off)' : undefined)}
       disabled={disabled}
       onClick={() => onChange(!on)}
       className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full align-middle transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ok/50 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed ${on ? 'bg-ok' : 'bg-muted-foreground/25'} ${dimmed ? 'opacity-35' : ''}`}

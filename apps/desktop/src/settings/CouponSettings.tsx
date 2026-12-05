@@ -16,6 +16,7 @@ import {
 import { useApp } from "../app-context.js";
 import { Modal } from "../components/Modal.js";
 import { ErrorText, SectionHeader, useSave } from "./common.js";
+import { LoyaltySettings } from "./LoyaltySettings.js";
 
 const STATUS: Record<CouponStatus, [string, string]> = {
   active: ["Active", "bg-primary/15 text-primary"],
@@ -25,8 +26,40 @@ const STATUS: Record<CouponStatus, [string, string]> = {
   used_up: ["Used up", "bg-danger/15 text-danger"],
 };
 
-/** Settings › Coupons (as quickPOS): codes the cashier types in the bill dialog. Owner / admin only. */
+/** Settings › Coupons: coupon codes, and loyalty points (both become the bill discount). Owner / admin only. */
 export function CouponSettings() {
+  const [tab, setTab] = useState<"coupons" | "loyalty">("coupons");
+  return (
+    <>
+      <div className="seg mb-5 inline-grid grid-cols-2" role="tablist" aria-label="Coupons or loyalty points">
+        {(
+          [
+            ["coupons", "Coupons"],
+            ["loyalty", "Loyalty points"],
+          ] as const
+        ).map(([t, label]) => (
+          <button key={t} type="button" role="tab" aria-selected={tab === t} className="seg-item px-4" onClick={() => setTab(t)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "coupons" ? (
+        <CouponList />
+      ) : (
+        <>
+          <SectionHeader
+            title="Loyalty points"
+            subtitle="Guests collect points on paid bills by their mobile number and spend them on a later bill. See each guest's points in Settings › Customers."
+          />
+          <LoyaltySettings />
+        </>
+      )}
+    </>
+  );
+}
+
+/** Coupon codes (as quickPOS): codes the cashier types in the bill dialog. */
+function CouponList() {
   const { api } = useApp();
   const list = useQuery({
     queryKey: ["coupons"],

@@ -82,7 +82,7 @@ All writes: `POST /v1/commands`. All reads: `GET /v1/...`. Base URL `http://<mas
 | `SeatReservation` | reservationId, tableId?, covers? | order.create | | new order (as OpenTable), booking seated | |
 | `AddToWaitlist` / `LeaveWaitlist` | guestName, phone?, partySize, quotedMin? / entryId, outcome: left \| cancelled | reservation.manage | | waitlist row | |
 | `SeatFromWaitlist` | entryId, tableId, covers?, ignoreReservation? | order.create | | new order, entry seated | |
-| `PrintBill` | discount?{kind: pct\|amount, value, reason} or coupon?, serviceCharge?{enabled, rateBp}, customer?{name, phone, gstin} | bill.print | if discount > role limit | bill row(s), billNo assigned, table → BILL_PRINTED | |
+| `PrintBill` | discount?{kind: pct\|amount, value, reason} or coupon? or loyaltyPoints?, serviceCharge?{enabled, rateBp}, customer?{name, phone, gstin} | bill.print | if discount > role limit | bill row(s), billNo assigned, table → BILL_PRINTED | |
 | `SplitBill` | mode: equal\|items\|proportion, parts | bill.split | | replaces unsettled bill rows | |
 | `Settle` | billId, tenders[{mode, amountPaise, ref?}] | bill.settle | | payment rows; when all parts paid → settled, table FREE | |
 | `VoidBill` | billId, reason | bill.void | yes | reversal, order → void | yes |
@@ -134,11 +134,20 @@ All writes: `POST /v1/commands`. All reads: `GET /v1/...`. Base URL `http://<mas
   business date (switched on, dates, minimum bill, uses), else `INVALID_STATE { reason: "coupon", code }` with the
   reason (no bill number used). It becomes an amount discount with reason `Coupon <CODE>` and needs no manager PIN; the
   use is kept in `coupon_use` (printing the same bill again replaces it; a void bill gives it back).
+- `PrintBill` `loyaltyPoints` (whole points; not with a coupon or a discount, else `VALIDATION`): the guest is
+  `customer.phone` when given, else the order's. Refused with `INVALID_STATE { reason: "loyalty" }` when loyalty is
+  off, there is no mobile, or the points are under the minimum, over the balance (this bill's own earlier redemption
+  counts as available) or over the share of the subtotal. Points × value is the bill discount (reason
+  "Loyalty points (N pts)"), no manager PIN; kept in `loyalty_points` (printing again replaces it; void gives it back).
+- `Settle` with loyalty on and a mobile on the order (not online orders) earns points on the total less complimentary
+  tenders; the result carries `pointsEarned`. Read: `GET /v1/loyalty/:phone` (bill.print) → `LoyaltyAccount
+  { enabled, phone, balance, settings }`; `VALIDATION` for fewer than 6 digits. Settings › Customers rows carry `points`.
 - `Settle` result `{ billId, paidPaise, changePaise }`. `DayEnd` result `{ closedDate, nextDate, zReport }`.
 - `SetConfig` `{ values: { "<key>": value } }`, keys: `outlet.name`, `outlet.addressLines`, `outlet.gstin`,
   `outlet.fssai`, `outlet.phone`, `bill.prefix`, `bill.footerLines`, `bill.roundOffStep`, `bill.roundOffTie`,
   `bill.serviceChargeBp`, `bill.upiVpa`, `bill.upiPayeeName`, `bill.printerId`, `bill.display`, `bill.logo`,
-  `bill.design`, `kot.display`, `kot.design`, `kot.default_station_id`. Only changed keys are written and audited;
+  `bill.design`, `kot.display`, `kot.design`, `kot.default_station_id`, `stock.autoSoldOut` (see docs/02 "Out of
+  stock"; changing it applies at once). Only changed keys are written and audited;
   result `{ changed }`; emits `config.changed` on `system`. `bill.display` and `bill.logo` are described in
   `packages/shared/src/bill-display.ts` (P2-12). `bill.design` / `kot.design` are uploaded templates (quickPOS
   `.tiffinreceipt` / `.tiffinkot` files), checked on the server before saving (VALIDATION with `details.errors`, a
@@ -263,7 +272,7 @@ Quantities are integer thousandths of the material's unit (`qtyMilli`), costs in
 | `RemoveItemImage` | itemId | admin | Removes the dish's photo |
 | `SetItemAvailability` | itemId, available, channel? (`pos`, `website`, `app`, `swiggy`, `zomato`) | menu.stock | Sold out / back on everywhere; with `channel`, off / on for that channel only (menu on/off, `menu_item_channel_off`); `menu.changed`; no-op when unchanged |
 | `SetChannelSelling` | channel (`website`, `app`, `swiggy`, `zomato`), on | menu.stock | Stop / start selling on one channel from the Online orders bar: changes only `online.settings.channels[channel]` (all four on by default), audited `online.channel`, `config.changed` (the connector sends it to the hub); no-op when unchanged |
-| `ImportMenu` | importId, items[{name, category, pricePaise, taxRateBp, shortCode, veg, hsnSac}] (≤ 1000) | admin | All or nothing: name or code already on the menu / repeated → `VALIDATION` with `details.problems[{item, message}]`; categories matched ignoring case and spaces, missing ones created |
+| `ImportMenu` | importId, items[{name, category, pricePaise \| null, taxRateBp \| null, shortCode \| null, foodType (veg\|egg\|non-veg) \| null, hsnSac \| null, description \| null, sizes[{name, pricePaise}], addonGroups[name]}] (≤ 1000), addonGroups[{name, minSelect, maxSelect, addons[{name, pricePaise, description}]}] (≤ 100) | admin | All or nothing (2026-12-05: add or update). Add-on groups first: found by name (else added), options by name repriced or added. A dish with the same code, else the same name on the menu, is updated (null fields keep its value; no addonGroups keeps its links), others added; sizes by name repriced or added, never removed; a dish with sizes costs its lowest size. Repeated names or codes, a code of another or a removed dish, an unknown add-on group, sizes or groups on a combo → `VALIDATION` with `details.problems[{item, message}]`. Categories matched ignoring case and spaces, missing ones created. Result `{ imported, updated, addonGroupsSaved, categoriesCreated }`. Older desktops' `veg` instead of `foodType` is still taken |
 
 `FireKOT` also posts `sale` movements for the fired lines' recipes (ADR-0003) and emits `stock.changed`.
 
@@ -286,6 +295,13 @@ coupon's code, is `INVALID_STATE`; result `{ coupon: CouponView, created }`. Rea
 `{ coupons: CouponView[] }` with uses and today's status; `GET /v1/coupons/:code` (bill.print) → `{ coupon, today }`
 for the bill dialog's preview, `NOT_FOUND` for an unknown code.
 
+Customers (read only, no command and no table): `GET /v1/customers?q=&limit=` (admin) → `{ customers: CustomerView[],
+total }` (type `packages/shared/src/customers.ts`). Built from orders that have a name or mobile and are not voided or
+merged, grouped by mobile (Indian numbers lose a 0 / 91 / 0091 prefix), else by the name in lower case. Each row carries
+the newest name, mobile, delivery address and bill GSTIN, the order count, `spentPaise` (printed and settled bills only),
+first and last visit and the latest order's type. `q` (up to 60 characters) matches part of the name or of the mobile's
+digits. Latest visit first; `limit` 1–500, default 200; `total` counts every match.
+
 Built in P1-05 (payload schemas in `packages/shared/src/schemas/commands/admin.ts`): every `Upsert*` takes the
 record `id` (ULID) and inserts or updates it; result `{ id, created }`. Right `admin`; allowed while the day is
 closed; audited as `<entity>.create|update` with before/after. Rules:
@@ -297,6 +313,10 @@ closed; audited as `<entity>.create|update` with before/after. Rules:
   `floor.changed`; printer changes emit `printer.changed`. (Known gap: an unchanged upsert still bumps the
   version and writes an audit row.)
 - `UpsertAddonGroup` (not in the original list) is needed because addon groups are shared across items.
+- Guest-facing details (2026-12-05): `UpsertMenuItem.description` (≤ 500) and `egg` (only with `veg: false`), and
+  `UpsertAddonGroup.addons[].description` (≤ 200); blank clears, left out keeps. `GET /v1/menu` and the admin catalog
+  send them; the published online menu sends the dish description with every size (the hub passes it to Swiggy,
+  Zomato and Ownly), and egg dishes as non-veg (Swiggy has no egg type).
 
 ## Order snapshot shape (abridged)
 ```ts

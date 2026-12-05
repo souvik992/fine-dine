@@ -2,6 +2,7 @@ import type { MenuAddonGroup, MenuChannel, MenuItem, MenuSnapshot, MenuUnchanged
 import { currentMenuVersion } from '../commands/admin-support.js';
 import { timesByRef } from '../commands/menu-times-support.js';
 import { combosByItem } from '../commands/combo-support.js';
+import { stockOutNames } from '../commands/stock-out-support.js';
 import { PosError } from '../core/errors.js';
 import type { Db } from '../db/connection.js';
 
@@ -11,6 +12,8 @@ interface ItemRow {
   name: string;
   short_code: string | null;
   veg: number;
+  egg: number;
+  description: string | null;
   base_price_paise: number;
   tax_rate_bp: number;
   hsn_sac: string | null;
@@ -75,13 +78,14 @@ export function getMenu(db: Db, q: MenuQuery = {}): MenuSnapshot | MenuUnchanged
 
   // Addons keep the order the owner entered them in (Mild, Medium, Hot), not alphabetical.
   const addonsByGroup = new Map<string, MenuAddonGroup['addons']>();
-  for (const a of db.prepare('SELECT id, group_id, name, price_paise FROM addon ORDER BY rowid').all() as Array<{
+  for (const a of db.prepare('SELECT id, group_id, name, price_paise, description FROM addon ORDER BY rowid').all() as Array<{
     id: string;
     group_id: string;
     name: string;
     price_paise: number;
+    description: string | null;
   }>) {
-    addonsByGroup.set(a.group_id, [...(addonsByGroup.get(a.group_id) ?? []), { id: a.id, name: a.name, pricePaise: a.price_paise }]);
+    addonsByGroup.set(a.group_id, [...(addonsByGroup.get(a.group_id) ?? []), { id: a.id, name: a.name, pricePaise: a.price_paise, ...(a.description ? { description: a.description } : {}) }]);
   }
   const addonGroups: MenuAddonGroup[] = (
     db.prepare('SELECT id, name, min_select, max_select FROM addon_group ORDER BY name COLLATE NOCASE').all() as Array<{
@@ -115,6 +119,7 @@ export function getMenu(db: Db, q: MenuQuery = {}): MenuSnapshot | MenuUnchanged
     offByItem.set(o.item_id, [...(offByItem.get(o.item_id) ?? []), o.channel]);
   }
 
+  const stockOut = stockOutNames(db);
   const items: MenuItem[] = (
     db.prepare('SELECT m.*, mi.image_name FROM menu_item m LEFT JOIN menu_item_image mi ON mi.item_id = m.id WHERE m.active = 1 ORDER BY m.sort, m.name COLLATE NOCASE').all() as Array<ItemRow & { image_name: string | null }>
   ).map((i) => ({
@@ -123,11 +128,14 @@ export function getMenu(db: Db, q: MenuQuery = {}): MenuSnapshot | MenuUnchanged
     name: i.name,
     shortCode: opt(i.short_code),
     veg: i.veg === 1,
+    ...(i.veg !== 1 && i.egg === 1 ? { egg: true } : {}),
+    ...(i.description ? { description: i.description } : {}),
     pricePaise: price(i.id, null, i.base_price_paise),
     taxRateBp: i.tax_rate_bp,
     hsnSac: opt(i.hsn_sac),
     stationId: opt(i.station_id),
-    available: i.available === 1,
+    available: i.available === 1 && !stockOut.has(i.id),
+    ...(i.available === 1 && stockOut.has(i.id) ? { stockOut: stockOut.get(i.id)! } : {}),
     offChannels: offByItem.get(i.id) ?? [],
     ...(itemTimes.get(i.id) ? { times: itemTimes.get(i.id)! } : {}),
     ...(combos.has(i.id) ? { combo: combos.get(i.id)! } : {}),

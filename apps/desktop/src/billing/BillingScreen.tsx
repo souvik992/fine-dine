@@ -185,6 +185,10 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
   /** Right-click a tile (menu.stock right): sold out / back on, for every terminal at once. */
   const toggleSoldOut = (item: MenuItem) => {
     if (!can('menu.stock', true)) return;
+    if (item.stockOut) {
+      setToast({ kind: 'error', text: `${item.name} is out of stock (${item.stockOut.join(', ')}). It comes back on when stock is added in Stock.` });
+      return;
+    }
     api
       .command('SetItemAvailability', { itemId: item.id, available: !item.available })
       .then(() => {
@@ -196,6 +200,10 @@ export function BillingScreen({ orderId, onBack }: { orderId: string; onBack: ()
 
   const choose = (item: MenuItem, qty: number, forceSheet: boolean) => {
     if (!menu) return;
+    if (item.stockOut) {
+      setToast({ kind: 'error', text: `${item.name} is out of stock: ${item.stockOut.join(', ')} ran out.` });
+      return;
+    }
     if (!item.available) {
       setToast({ kind: 'error', text: `${item.name} is sold out.${can('menu.stock', true) ? ' Right-click it to put it back on.' : ''}` });
       return;

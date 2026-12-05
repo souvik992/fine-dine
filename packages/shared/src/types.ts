@@ -249,6 +249,8 @@ export interface MenuAddon {
   id: string;
   name: string;
   pricePaise: number;
+  /** Shown under the option's name (e.g. "Green chilli, medium heat"); absent when it has none. */
+  description?: string;
 }
 
 export interface MenuAddonGroup {
@@ -272,11 +274,21 @@ export interface MenuItem {
   name: string;
   shortCode?: string;
   veg: boolean;
+  /** Egg dish (veg is false); absent: not egg. */
+  egg?: boolean;
+  /** For guests: under the name in the item options box, and on Swiggy, Zomato and the website. Absent: none. */
+  description?: string;
   pricePaise: number;
   taxRateBp: number;
   hsnSac?: string;
   stationId?: string;
+  /** Sells at all: not sold out by hand and not out of stock (`stockOut`). */
   available: boolean;
+  /**
+   * Out of stock (setting `stock.autoSoldOut`): the materials in its recipe that are at zero or below. The dish is off
+   * everywhere (`available` false) until stock is added. Absent: not out of stock, or sold out by hand (that wins).
+   */
+  stockOut?: string[];
   /** Channels the dish is switched off on (menu on/off), as `available` but for one channel each. Absent: none. */
   offChannels?: MenuChannel[];
   /** Menu timings: its own windows; its categories' windows apply too (itemOnTime). Absent: all day. */

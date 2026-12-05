@@ -66,7 +66,7 @@ export function MenuItemTile({ item: it, view, onChoose, onToggleSoldOut, canMar
       e.preventDefault();
       onToggleSoldOut();
     },
-    title: !it.available ? 'Sold out' : offTime !== null ? `Served ${offTime}` : onHere ? (canMarkSoldOut ? 'Right-click: mark sold out' : undefined) : 'Switched off at the POS (Menu on/off)',
+    title: it.stockOut ? `Out of stock: ${it.stockOut.join(', ')}` : !it.available ? 'Sold out' : offTime !== null ? `Served ${offTime}` : onHere ? (canMarkSoldOut ? 'Right-click: mark sold out' : undefined) : 'Switched off at the POS (Menu on/off)',
   };
   const soldOut =
     it.available && offTime !== null ? (
@@ -74,7 +74,7 @@ export function MenuItemTile({ item: it, view, onChoose, onToggleSoldOut, canMar
         {offTime}
       </span>
     ) : (
-      <span className="rounded bg-danger px-1.5 font-bold uppercase text-white">{it.available ? 'Off at POS' : 'Sold out'}</span>
+      <span className="rounded bg-danger px-1.5 font-bold uppercase text-white">{it.available ? 'Off at POS' : it.stockOut ? 'Out of stock' : 'Sold out'}</span>
     );
   if (view === 'photos') {
     return (
@@ -85,7 +85,7 @@ export function MenuItemTile({ item: it, view, onChoose, onToggleSoldOut, canMar
         </span>
         <span className="flex flex-1 flex-col justify-between gap-1 p-2.5">
           <span className="flex items-start gap-2 text-sm font-semibold leading-snug">
-            <VegMark veg={it.veg} />
+            <VegMark veg={it.veg} egg={it.egg} />
             {it.name}
             {it.combo ? <span className="ml-auto rounded bg-primary/10 px-1 text-[10px] font-bold uppercase text-primary">Combo</span> : null}
           </span>
@@ -100,7 +100,7 @@ export function MenuItemTile({ item: it, view, onChoose, onToggleSoldOut, canMar
   return (
     <button {...common} className={`flex min-h-20 flex-col justify-between rounded-xl border border-border bg-card p-3 text-left hover:border-ring ${onHere ? '' : 'opacity-50'}`}>
       <span className="flex items-start gap-2 text-sm font-semibold">
-        <VegMark veg={it.veg} />
+        <VegMark veg={it.veg} egg={it.egg} />
         {it.name}
         {it.combo ? <span className="ml-auto rounded bg-primary/10 px-1 text-[10px] font-bold uppercase text-primary">Combo</span> : null}
       </span>

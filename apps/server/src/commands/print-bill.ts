@@ -1,11 +1,12 @@
 import { type BillDocument } from '@dinepos/printing';
-import { calculateBill, couponOff, couponProblem, financialYearAt, formatBillNo, newId, printBillSchema, type BillDiscount } from '@dinepos/shared';
+import { calculateBill, couponOff, couponProblem, financialYearAt, formatBillNo, loyaltyProblem, loyaltyReason, newId, phoneDigits, pointsValuePaise, printBillSchema, type BillDiscount } from '@dinepos/shared';
 import { defineCommand, type OrderRow } from '../core/command-handler.js';
 import { PosError } from '../core/errors.js';
 import { getConfig } from '../core/outlet-config.js';
 import { billOutlet } from './bill-design.js';
 import { renderOutletBill } from './print-designs.js';
 import { couponByCode, couponRule, couponUses, type CouponRow } from './coupon-support.js';
+import { loyaltyBalance, setBillPoints } from './loyalty-support.js';
 import { billableItems, billPrinter, orderPlace, printedDateTime, toBillLines, userName } from './billing-support.js';
 import { onlineRef } from '../online/online-support.js';
 import { emitTableState, nextCounter } from './order-support.js';
@@ -77,12 +78,27 @@ export const printBill = defineCommand({
       if (problem) throw new PosError('INVALID_STATE', problem, { reason: 'coupon', code: row.code });
       coupon = { row, off: couponOff(couponRule(row), before.subtotal) };
     }
-    const discountReason = coupon ? `Coupon ${coupon.row.code}` : (p.discount?.reason ?? null);
+    // Loyalty points (Settings › Coupons › Loyalty points): the guest's mobile is the one this bill will carry. Their
+    // value is the bill discount, as an amount, with no manager PIN (the owner set the limits).
+    let loyalty: { phone: string; points: number; off: number } | null = null;
+    if (p.loyaltyPoints) {
+      const settings = cfg['loyalty.settings'];
+      const phone = phoneDigits(p.customer ? p.customer.phone : o.customer_phone);
+      if (!phone) throw new PosError('INVALID_STATE', 'Add the guest’s mobile number to use their points.', { reason: 'loyalty' });
+      const before = calculateBill(toBillLines(items), { ...calcOptions, discount: null });
+      const sameBill = (db.prepare('SELECT id FROM bill WHERE order_id = ? AND split_no = 0').pluck().get(o.id) as string | undefined) ?? null;
+      const problem = loyaltyProblem(p.loyaltyPoints, loyaltyBalance(db, phone, sameBill), before.subtotal, settings);
+      if (problem) throw new PosError('INVALID_STATE', problem, { reason: 'loyalty', phone });
+      loyalty = { phone, points: p.loyaltyPoints, off: pointsValuePaise(p.loyaltyPoints, settings) };
+    }
+    const discountReason = coupon ? `Coupon ${coupon.row.code}` : loyalty ? loyaltyReason(loyalty.points) : (p.discount?.reason ?? null);
     const discount: BillDiscount | null = coupon
       ? coupon.off > 0
         ? { kind: 'amount', valuePaise: coupon.off }
         : null
-      : p.discount && p.discount.value > 0
+      : loyalty
+        ? { kind: 'amount', valuePaise: loyalty.off }
+        : p.discount && p.discount.value > 0
         ? p.discount.kind === 'pct'
           ? { kind: 'pct', valueBp: p.discount.value }
           : { kind: 'amount', valuePaise: p.discount.value }
@@ -97,7 +113,7 @@ export const printBill = defineCommand({
 
     // Discount above the role's limit needs a manager PIN (docs/07) and is a leakage flag (docs/02).
     let overLimit = false;
-    if (breakup.discount > 0 && ctx.actor.userId && !coupon) {
+    if (breakup.discount > 0 && ctx.actor.userId && !coupon && !loyalty) {
       const limitBp = (db.prepare('SELECT r.discount_limit_bp FROM app_user u JOIN role r ON r.id = u.role_id WHERE u.id = ?').pluck().get(ctx.actor.userId) as number | undefined) ?? 0;
       // Effective discount as a share of the subtotal, rounded up so 10.001% counts as above a 10% limit.
       const requestedBp = Math.ceil((breakup.discount * 10_000) / breakup.subtotal);
@@ -150,6 +166,8 @@ export const printBill = defineCommand({
     // the coupon this print used (printing again replaces it; a void bill gives the use back)
     db.prepare('DELETE FROM coupon_use WHERE bill_id = ?').run(billId);
     if (coupon) db.prepare('INSERT INTO coupon_use (bill_id, coupon_id, code, discount_paise, used_at) VALUES (?, ?, ?, ?, ?)').run(billId, coupon.row.id, coupon.row.code, breakup.discount, ctx.nowIso);
+    // the points this print redeemed (printing again replaces them; a void bill gives them back)
+    setBillPoints(db, billId, 'redeem', loyalty?.phone ?? null, loyalty?.points ?? 0, breakup.discount, ctx.nowIso);
 
     if (p.customer) db.prepare('UPDATE "order" SET customer_name = ?, customer_phone = ? WHERE id = ?').run(p.customer.name, p.customer.phone, o.id);
     db.prepare(`UPDATE "order" SET state = 'billed', bill_printed_at = ? WHERE id = ?`).run(ctx.nowIso, o.id);
@@ -207,7 +225,7 @@ export const printBill = defineCommand({
       entity: 'bill',
       entityId: billId,
       action: revision === 1 ? 'bill.print' : 'bill.reissue',
-      after: { billNo: billNoText, revision, total: breakup.total, discount: breakup.discount, discountReason, serviceCharge: breakup.serviceCharge, ...(coupon ? { coupon: coupon.row.code } : {}) },
+      after: { billNo: billNoText, revision, total: breakup.total, discount: breakup.discount, discountReason, serviceCharge: breakup.serviceCharge, ...(coupon ? { coupon: coupon.row.code } : {}), ...(loyalty ? { loyaltyPoints: loyalty.points } : {}) },
       reason: overLimit ? 'discount above role limit (manager PIN)' : null,
       leakage: overLimit,
     });

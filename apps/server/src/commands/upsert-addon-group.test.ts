@@ -19,6 +19,16 @@ describe('UpsertAddonGroup', () => {
     ]);
   });
 
+  it('stores an option description; left out it stays, blank clears it', () => {
+    h.run('UpsertAddonGroup', { ...group, addons: [{ ...cheese, description: 'Amul, grated' }] });
+    const desc = () => h.db.prepare('SELECT description FROM addon WHERE id = ?').pluck().get(cheese.id);
+    expect(desc()).toBe('Amul, grated');
+    h.run('UpsertAddonGroup', group);
+    expect(desc()).toBe('Amul, grated');
+    h.run('UpsertAddonGroup', { ...group, addons: [{ ...cheese, description: ' ' }] });
+    expect(desc()).toBeNull();
+  });
+
   it('VALIDATION when minSelect > maxSelect, a price is fractional, or an addon repeats', () => {
     h.fail('UpsertAddonGroup', { ...group, minSelect: 3, maxSelect: 1 }, 'VALIDATION');
     h.fail('UpsertAddonGroup', { ...group, addons: [{ ...cheese, pricePaise: 40.5 }] }, 'VALIDATION');

@@ -6,6 +6,7 @@ import { useApp } from '../app-context.js';
 import { rupeesToPaise } from '../billing/money-input.js';
 import { Modal } from '../components/Modal.js';
 import { DialogButtons, Empty, ErrorText, Field, Toggle } from '../settings/common.js';
+import { AutoSoldOutSwitch } from './AutoSoldOutSwitch.js';
 import { KIND_LABEL, qtyText, StatusPill, useStock, useStockCommand, when } from './common.js';
 
 /** Raw materials with balances (from TiffinPOS Stock): add, adjust (wastage, count, correction), history, edit. */
@@ -25,6 +26,7 @@ export function MaterialsTab() {
   if (!stock.data) return <p className="text-muted-foreground">Loading…</p>;
   return (
     <>
+      <AutoSoldOutSwitch />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Filter" className="flex gap-1">
           <button role="tab" className="tab" aria-selected={filter === 'all'} onClick={() => setFilter('all')}>

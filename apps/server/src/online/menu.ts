@@ -20,6 +20,8 @@ export interface PublishedMenuBody {
     id: string;
     categoryId: string | null;
     name: string;
+    /** For guests (contract `MenuItem.description`); Swiggy wants it on thalis and combos, and the meat named. */
+    description?: string;
     price: number;
     unit: string;
     isVeg: boolean;
@@ -64,7 +66,7 @@ export function publishedMenu(db: Db, settings: OnlineSettings, cfg: OutletConfi
     // menu on/off: off on a channel = sold out there only (the dish stays listed, so the platforms keep it)
     const soldOutOn = channels.filter((c) => (i.offChannels ?? []).includes(c));
     const comboGroupIds = (i.combo ?? []).filter((g) => !g.fixed).map((g) => `${ONLINE_COMBO_GROUP}${g.id}`);
-    const base = { categoryId: i.categoryId, unit: 'nos', isVeg: i.veg, rateBp: i.taxRateBp, cessBp: 0, priceIncludesTax: false, modifierGroupIds: [...i.addonGroupIds, ...comboGroupIds], available: i.available, channels, image: i.image ?? null, ...(soldOutOn.length ? { soldOutOn } : {}) };
+    const base = { categoryId: i.categoryId, ...(i.description ? { description: i.description } : {}), unit: 'nos', isVeg: i.veg, rateBp: i.taxRateBp, cessBp: 0, priceIncludesTax: false, modifierGroupIds: [...i.addonGroupIds, ...comboGroupIds], available: i.available, channels, image: i.image ?? null, ...(soldOutOn.length ? { soldOutOn } : {}) };
     const sized = i.variants.length === 0 ? [{ id: i.id, name: i.name, price: i.pricePaise }] : i.variants.map((v) => ({ id: onlineItemId(i.id, v.id), name: `${i.name} (${v.name})`, price: v.pricePaise }));
     for (const s of sized) {
       const prices = channelPrices(sync, channels, s.id, s.price);

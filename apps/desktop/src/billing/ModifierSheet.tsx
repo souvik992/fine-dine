@@ -84,13 +84,16 @@ export function ModifierSheet({
               role={o.single ? 'radio' : 'checkbox'}
               aria-checked={on}
               onClick={() => pick(o)}
-              className={`flex h-11 items-center justify-between gap-2 rounded-lg border-2 px-3 text-left text-sm font-semibold ${on ? 'border-primary bg-primary/10' : 'border-primary/20 bg-accent/40 hover:bg-accent'}`}
+              className={`flex min-h-11 items-center justify-between gap-2 rounded-lg border-2 px-3 py-1.5 text-left text-sm font-semibold ${on ? 'border-primary bg-primary/10' : 'border-primary/20 bg-accent/40 hover:bg-accent'}`}
             >
-              <span className="flex items-center gap-2">
-                {o.hotkey ? <kbd className="rounded bg-primary/15 px-1.5 text-xs font-bold text-accent-foreground">{o.hotkey}</kbd> : null}
-                {o.name}
+              <span className="flex min-w-0 items-center gap-2">
+                {o.hotkey ? <kbd className="shrink-0 rounded bg-primary/15 px-1.5 text-xs font-bold text-accent-foreground">{o.hotkey}</kbd> : null}
+                <span className="min-w-0">
+                  <span className="block">{o.name}</span>
+                  {o.description ? <span className="block text-xs font-normal leading-snug text-muted-foreground">{o.description}</span> : null}
+                </span>
               </span>
-              {o.pricePaise ? <span className="text-xs tabular-nums text-muted-foreground">{o.kind === 'addon' ? '+' : ''}{formatINR(o.pricePaise)}</span> : null}
+              {o.pricePaise ? <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{o.kind === 'addon' ? '+' : ''}{formatINR(o.pricePaise)}</span> : null}
             </button>
           );
         })}
@@ -100,6 +103,7 @@ export function ModifierSheet({
 
   return (
     <Modal title={item.name} onClose={onClose}>
+      {item.description ? <p className="-mt-1 mb-4 text-sm text-muted-foreground">{item.description}</p> : null}
       {item.variants.length > 0 ? section('Option', 'Required', options.filter((o) => o.kind === 'variant')) : null}
       {groups.map((g) =>
         section(

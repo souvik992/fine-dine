@@ -4,6 +4,7 @@ import { PosError } from '../core/errors.js';
 import { getConfig, setConfigValue } from '../core/outlet-config.js';
 import { menuChanged, requireRef } from './admin-support.js';
 import { checkedDesign } from './print-designs.js';
+import { refreshStockOut } from './stock-out-support.js';
 import { bookingsChanged } from './reservation-support.js';
 import type { CommandContext } from '../core/context.js';
 
@@ -62,6 +63,8 @@ export const setConfig = defineCommand({
       ctx.audit({ entity: 'config', entityId: key, action: 'config.set', before: { value: before[key] }, after: { value } });
     }
     if (changed['kds.enabled'] === true && ensureDefaultKitchen(ctx)) changed['kot.default_station_id'] = getConfig(ctx.db)['kot.default_station_id'];
+    // switched on: dishes whose materials are at zero go off now; switched off: they all come back
+    if ('stock.autoSoldOut' in changed) refreshStockOut(ctx);
     if (Object.keys(changed).length > 0) ctx.emit('system', 'config.changed', { keys: Object.keys(changed) });
     // the booking hold times decide which tables show RESERVED: open floors and booking lists refresh
     if ('reservation.holdMin' in changed || 'reservation.graceMin' in changed) bookingsChanged(ctx, { config: true });

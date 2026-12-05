@@ -45,6 +45,8 @@ import { queryRoutes } from './routes/queries.js';
 import { sessionRoutes } from './routes/sessions.js';
 import { stockRoutes } from './routes/stock.js';
 import { couponRoutes } from './routes/coupons.js';
+import { customerRoutes } from './routes/customers.js';
+import { loyaltyRoutes } from './routes/loyalty.js';
 import { cashierRoutes } from './routes/cashier.js';
 import { deviceRoutes } from './routes/devices.js';
 import { reportRoutes } from './routes/reports.js';
@@ -333,6 +335,8 @@ export function buildApp(deps: AppDeps): DinePosApp {
   sessionRoutes(app, { db, now, timeZone });
   stockRoutes(app, { db, now });
   couponRoutes(app, { db, now, timeZone });
+  customerRoutes(app, { db, now });
+  loyaltyRoutes(app, { db, now });
   cashierRoutes(app, { db, now, timeZone });
   deviceRoutes(app, { db, now });
   reportRoutes(app, { db, now, timeZone });

@@ -99,6 +99,15 @@ export const upsertCategorySchema = z
   .strict()
   .refine((c) => c.parentId !== c.id, { message: 'a category cannot be its own parent', path: ['parentId'] });
 
+/** A guest-facing description: trimmed, blank = none (null); left out = unchanged. */
+const menuDescription = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .transform((s) => s.trim().replace(/\s+/g, ' ') || null)
+    .nullable()
+    .optional();
+
 export const upsertAddonGroupSchema = z
   .object({
     id: ulidSchema,
@@ -106,7 +115,7 @@ export const upsertAddonGroupSchema = z
     minSelect: z.number().int().min(0).max(20).default(0),
     maxSelect: z.number().int().min(1).max(20).default(1),
     /** Upserted by id; addons left out are kept (never deleted). */
-    addons: z.array(z.object({ id: ulidSchema, name, pricePaise: paise }).strict()).max(50).default([]),
+    addons: z.array(z.object({ id: ulidSchema, name, pricePaise: paise, description: menuDescription(200) }).strict()).max(50).default([]),
   })
   .strict()
   .refine((g) => g.minSelect <= g.maxSelect, { message: 'minSelect cannot exceed maxSelect', path: ['minSelect'] });
@@ -124,6 +133,10 @@ export const upsertMenuItemSchema = z
       .nullable()
       .default(null),
     veg: z.boolean(),
+    /** Egg dish (needs veg false). Left out: unchanged. */
+    egg: z.boolean().optional(),
+    /** For guests and the delivery platforms. null clears it; left out: unchanged. */
+    description: menuDescription(500),
     basePricePaise: paise,
     taxRateBp,
     hsnSac: z.string().trim().regex(/^\d{4,8}$/, '4 to 8 digits').nullable().default(null),
@@ -140,7 +153,8 @@ export const upsertMenuItemSchema = z
     /** Replaces the item's addon-group links. */
     addonGroupIds: z.array(ulidSchema).max(10).default([]),
   })
-  .strict();
+  .strict()
+  .refine((i) => !(i.egg && i.veg), { message: 'An egg dish is not veg', path: ['egg'] });
 
 /** Settings › Menu › Kitchen mapping: many dishes to one station; null: back to their category's station. */
 export const setItemStationsSchema = z.object({ itemIds: z.array(ulidSchema).min(1).max(2000), stationId: ulidSchema.nullable() }).strict();

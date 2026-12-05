@@ -77,6 +77,8 @@ export interface SheetOption {
   id: string;
   name: string;
   pricePaise: number;
+  /** An add-on's description (shown under its name); absent when it has none. */
+  description?: string;
   single: boolean;
 }
 
@@ -87,7 +89,7 @@ export function sheetOptions(menu: MenuSnapshot, item: MenuItem): SheetOption[] 
   const out: SheetOption[] = [
     ...item.variants.map((v) => ({ kind: 'variant' as const, groupId: null, id: v.id, name: v.name, pricePaise: v.pricePaise, single: true })),
     ...groupsOf(menu, item).flatMap((g) =>
-      g.addons.map((a) => ({ kind: 'addon' as const, groupId: g.id, id: a.id, name: a.name, pricePaise: a.pricePaise, single: g.maxSelect === 1 })),
+      g.addons.map((a) => ({ kind: 'addon' as const, groupId: g.id, id: a.id, name: a.name, pricePaise: a.pricePaise, ...(a.description ? { description: a.description } : {}), single: g.maxSelect === 1 })),
     ),
   ];
   return out.map((o, i) => (i < HOTKEYS.length ? { ...o, hotkey: HOTKEYS[i] } : o));

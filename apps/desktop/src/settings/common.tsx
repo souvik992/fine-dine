@@ -30,13 +30,16 @@ export interface AdminCatalog {
   stations: Array<{ id: string; name: string; hasKds: boolean; printerIds: string[] }>;
   /** `times`: menu timings, null = all day (absent from a server before 2026-12-01). */
   categories: Array<{ id: string; name: string; parentId: string | null; stationId: string | null; sort: number; times?: MenuTimes }>;
-  addonGroups: Array<{ id: string; name: string; minSelect: number; maxSelect: number; addons: Array<{ id: string; name: string; pricePaise: number }> }>;
+  addonGroups: Array<{ id: string; name: string; minSelect: number; maxSelect: number; addons: Array<{ id: string; name: string; pricePaise: number; description?: string | null }> }>;
   items: Array<{
     id: string;
     categoryId: string;
     name: string;
     shortCode: string | null;
     veg: boolean;
+    /** Egg dish (absent from a server before 2026-12-05). */
+    egg?: boolean;
+    description?: string | null;
     basePricePaise: number;
     taxRateBp: number;
     hsnSac: string | null;

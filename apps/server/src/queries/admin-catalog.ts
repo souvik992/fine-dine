@@ -29,13 +29,16 @@ export interface AdminCatalog {
   stations: Array<{ id: string; name: string; hasKds: boolean; printerIds: string[] }>;
   /** `times`: menu timings, null = all day. */
   categories: Array<{ id: string; name: string; parentId: string | null; stationId: string | null; sort: number; times: MenuTimes }>;
-  addonGroups: Array<{ id: string; name: string; minSelect: number; maxSelect: number; addons: Array<{ id: string; name: string; pricePaise: number }> }>;
+  addonGroups: Array<{ id: string; name: string; minSelect: number; maxSelect: number; addons: Array<{ id: string; name: string; pricePaise: number; description: string | null }> }>;
   items: Array<{
     id: string;
     categoryId: string;
     name: string;
     shortCode: string | null;
     veg: boolean;
+    /** Egg dish (veg is false). */
+    egg: boolean;
+    description: string | null;
     basePricePaise: number;
     taxRateBp: number;
     hsnSac: string | null;
@@ -66,7 +69,7 @@ export function getAdminCatalog(db: Db): AdminCatalog {
   const combos = combosByItem(db);
   const links = group(db.prepare('SELECT station_id, printer_id FROM station_printer ORDER BY printer_id').all() as Array<{ station_id: string; printer_id: string }>, (r) => r.station_id);
   const addons = group(
-    db.prepare('SELECT id, group_id, name, price_paise FROM addon ORDER BY rowid').all() as Array<{ id: string; group_id: string; name: string; price_paise: number }>,
+    db.prepare('SELECT id, group_id, name, price_paise, description FROM addon ORDER BY rowid').all() as Array<{ id: string; group_id: string; name: string; price_paise: number; description: string | null }>,
     (r) => r.group_id,
   );
   const variants = group(
@@ -143,7 +146,7 @@ export function getAdminCatalog(db: Db): AdminCatalog {
         name: g.name,
         minSelect: g.min_select ?? 0,
         maxSelect: g.max_select ?? 1,
-        addons: (addons.get(g.id) ?? []).map((a) => ({ id: a.id, name: a.name, pricePaise: a.price_paise })),
+        addons: (addons.get(g.id) ?? []).map((a) => ({ id: a.id, name: a.name, pricePaise: a.price_paise, description: a.description })),
       }),
     ),
     items: (
@@ -154,6 +157,8 @@ export function getAdminCatalog(db: Db): AdminCatalog {
         name: string;
         short_code: string | null;
         veg: number;
+        egg: number;
+        description: string | null;
         base_price_paise: number;
         tax_rate_bp: number;
         hsn_sac: string | null;
@@ -168,6 +173,8 @@ export function getAdminCatalog(db: Db): AdminCatalog {
       name: i.name,
       shortCode: i.short_code,
       veg: i.veg === 1,
+      egg: i.veg !== 1 && i.egg === 1,
+      description: i.description,
       basePricePaise: i.base_price_paise,
       taxRateBp: i.tax_rate_bp,
       hsnSac: i.hsn_sac,

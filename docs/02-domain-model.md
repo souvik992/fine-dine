@@ -97,6 +97,18 @@ states are as before (KOT_RUNNING until the bill).
 - Invariant: `stock_item.on_hand_milli` = Σ `stock_movement.delta_milli` for that item (tested).
 - Stock never blocks service: balances may go negative ("Count needed").
 - Sold out (`menu_item.available = 0`) is separate from stock and set by people (`SetItemAvailability`).
+- Out of stock (migration 0030, config `stock.autoSoldOut`, off by default; product owner 2026-12-06): while on, a dish
+  is off on every channel (POS, captain, website, app, Swiggy, Zomato) when a material in its recipe (active, qty > 0)
+  is at zero or below, and back on by itself when stock goes above zero. A dish with sizes is off only when every size
+  is (each size: its own recipe, else the dish's); add-on recipes do not count; dishes with no recipe never go out.
+  Kept in `menu_item_stock_out (item_id, stock_item_ids, since)`, refreshed inside every command that moves stock or
+  changes recipes (`stockChanged`), `UpsertMenuItem`, `ImportMenu` and `SetConfig`; a change bumps the menu version
+  (`menu.changed`, so the hub republishes) and is audited as `menu_item.stock_out` / `menu_item.stock_back`.
+  `GET /v1/menu` gives the dish `available: false` and `stockOut: [material names]` (only when not sold out by hand,
+  which wins); AddItems, combos and AcceptOnlineOrder refuse it with INVALID_STATE as for sold out. Stock still never
+  blocks a KOT already ordered.
+- Menu details (migration 0029): `menu_item.description` (for guests and the delivery platforms), `menu_item.egg`
+  (1 = egg dish; `veg` is then 0) and `addon.description` (shown under the option in the item options box).
 
 ## Menu on/off per channel (migration 0022)
 - `menu_item_channel_off (item_id, channel, off_at, off_by)`, primary key (item_id, channel); channel is one of
@@ -142,6 +154,8 @@ states are as before (KOT_RUNNING until the bill).
 ## Coupons (migration 0021)
 - `coupon` (code unique, kind pct|amount, value, max_discount_paise, min_bill_paise, valid_from/to, max_uses, active)
   and `coupon_use` (bill_id primary key, coupon_id, code and discount as printed). Rules in `docs/08-billing-gst.md`.
+- `loyalty_points` (bill_id + kind earn|redeem primary key, phone digits, points, value_paise, at): a guest's balance
+  is earned − redeemed over bills that are not void. Rules in `docs/08-billing-gst.md` "Loyalty points".
 
 ## Dish photos (migration 0014)
 | Entity | Key fields | Notes |

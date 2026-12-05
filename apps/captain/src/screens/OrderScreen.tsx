@@ -64,7 +64,7 @@ export function OrderScreen({ orderId, areaId, onBack, onAttention }: { orderId:
   };
   const tapItem = (item: MenuItem, viaPlus: boolean) => {
     if (!canEdit || !m) return;
-    if (!sellsOn(item, 'pos')) return sync.notify('error', item.available ? `${item.name} is switched off at the POS.` : `${item.name} is sold out.`);
+    if (!sellsOn(item, 'pos')) return sync.notify('error', item.available ? `${item.name} is switched off at the POS.` : item.stockOut ? `${item.name} is out of stock.` : `${item.name} is sold out.`);
     const closed = offTimeText(item, m.categories, new Date(), TIME_ZONE);
     if (closed !== null) return sync.notify('error', `${item.name} is served ${closed} only.`);
     if (needsChoices(m, item) || (!viaPlus && hasChoices(m, item))) return setOptions(item);

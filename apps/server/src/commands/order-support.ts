@@ -74,6 +74,11 @@ export function priceItem(db: Db, ictx: ItemContext, itemId: string, variantId: 
   const item = db.prepare('SELECT * FROM menu_item WHERE id = ?').get(itemId) as MenuItemRow | undefined;
   if (!item || item.active !== 1) throw new PosError('NOT_FOUND', 'Menu item not found.', { itemId });
   if (item.available !== 1) throw new PosError('INVALID_STATE', `${item.name} is not available right now.`, { itemId });
+  const ranOut = db.prepare('SELECT stock_item_ids FROM menu_item_stock_out WHERE item_id = ?').pluck().get(itemId) as string | undefined;
+  if (ranOut !== undefined) {
+    const names = (JSON.parse(ranOut) as string[]).map((id) => db.prepare('SELECT name FROM stock_item WHERE id = ?').pluck().get(id) as string);
+    throw new PosError('INVALID_STATE', `${item.name} is out of stock (${names.join(', ')} ran out).`, { itemId, outOfStock: names });
+  }
   if (!ictx.online && db.prepare("SELECT 1 FROM menu_item_channel_off WHERE item_id = ? AND channel = 'pos'").get(itemId))
     throw new PosError('INVALID_STATE', `${item.name} is switched off at the POS right now.`, { itemId });
   if (ictx.at) {

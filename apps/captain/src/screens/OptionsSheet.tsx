@@ -46,9 +46,12 @@ export function OptionsSheet({ menu, item, course: initialCourse, onAdd, onClose
               role={o.single ? 'radio' : 'checkbox'}
               aria-checked={on}
               onClick={() => setSel((s) => toggle(menu, item, s, o))}
-              className={`flex min-h-12 items-center justify-between gap-2 rounded-lg border-2 px-4 text-left font-semibold ${on ? 'border-primary bg-primary/10' : 'border-border bg-card'}`}
+              className={`flex min-h-12 items-center justify-between gap-2 rounded-lg border-2 px-4 py-1.5 text-left font-semibold ${on ? 'border-primary bg-primary/10' : 'border-border bg-card'}`}
             >
-              <span>{o.name}</span>
+              <span className="min-w-0">
+                <span className="block">{o.name}</span>
+                {o.description ? <span className="block text-xs font-normal text-muted-foreground">{o.description}</span> : null}
+              </span>
               {o.pricePaise ? (
                 <span className="text-sm tabular-nums text-muted-foreground">
                   {o.kind === 'addon' ? '+' : ''}
@@ -84,6 +87,7 @@ export function OptionsSheet({ menu, item, course: initialCourse, onAdd, onClose
         </>
       }
     >
+      {item.description ? <p className="mb-4 text-sm text-muted-foreground">{item.description}</p> : null}
       {(item.combo ?? []).map((g) =>
         g.fixed ? (
           <div key={g.id} className="mb-5">

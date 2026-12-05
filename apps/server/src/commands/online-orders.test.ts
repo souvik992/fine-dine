@@ -398,6 +398,17 @@ describe('online orders', () => {
     expect(payments(r.bill_id)).toEqual([{ mode: 'cash', amount: o.total, ref: null }]);
   });
 
+  it('a dish description goes to the platforms with every size; egg dishes are non-veg there; none: no field', () => {
+    h.db.prepare("UPDATE menu_item SET description = 'Chicken in tomato butter gravy.', veg = 0, egg = 1 WHERE id = ?").run(BC);
+    const { body } = publishedMenu(h.db, getConfig(h.db)['online.settings'], getConfig(h.db));
+    const sizes = body.items.filter((i) => i.id.startsWith(`${BC}:`));
+    expect(sizes.map((i) => [i.description, i.isVeg])).toEqual([
+      ['Chicken in tomato butter gravy.', false],
+      ['Chicken in tomato butter gravy.', false],
+    ]);
+    expect(body.items.find((i) => i.id === S.dalMakhani)).not.toHaveProperty('description');
+  });
+
   it('Swiggy / Zomato switched on: every dish is listed for them, with DinePOS’s own item ids; settings saved before still load', () => {
     h.run('SetConfig', { values: { 'online.settings': { ...settings, channels: { app: true, website: true, swiggy: true, zomato: true } } } });
     const { body } = publishedMenu(h.db, getConfig(h.db)['online.settings'], getConfig(h.db));

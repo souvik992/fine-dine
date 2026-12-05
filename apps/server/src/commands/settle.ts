@@ -1,4 +1,4 @@
-import { formatINR, newId, settleSchema, type PaymentMode } from '@dinepos/shared';
+import { formatINR, newId, pointsEarned, settleSchema, type PaymentMode } from '@dinepos/shared';
 import type { OrderRow } from '../core/command-handler.js';
 import { defineCommand } from '../core/command-handler.js';
 import type { CommandContext } from '../core/context.js';
@@ -6,6 +6,7 @@ import { PosError } from '../core/errors.js';
 import { EscPos } from '@dinepos/printing';
 import { getConfig } from '../core/outlet-config.js';
 import { billPrinter } from './billing-support.js';
+import { orderGuestPhone, setBillPoints } from './loyalty-support.js';
 import { emitTableState } from './order-support.js';
 
 export interface Tender {
@@ -30,7 +31,7 @@ function openDrawerForCash(ctx: CommandContext, billId: string): void {
  * Tenders must cover the bill exactly; only cash may exceed it and the excess is change. Closes the order and frees the
  * table when no part is left unpaid.
  */
-export function settleBill(ctx: CommandContext, o: OrderRow, billId: string, tenders: readonly Tender[]): { billId: string; paidPaise: number; changePaise: number; unpaidParts: number } {
+export function settleBill(ctx: CommandContext, o: OrderRow, billId: string, tenders: readonly Tender[]): { billId: string; paidPaise: number; changePaise: number; unpaidParts: number; pointsEarned?: number } {
   const { db } = ctx;
   const bill = db.prepare('SELECT id, state, total_paise, fy, bill_no FROM bill WHERE id = ? AND order_id = ?').get(billId, o.id) as
     | { id: string; state: string; total_paise: number; fy: string; bill_no: number }
@@ -66,6 +67,7 @@ export function settleBill(ctx: CommandContext, o: OrderRow, billId: string, ten
   if (cash > 0) openDrawerForCash(ctx, bill.id);
 
   db.prepare(`UPDATE bill SET state = 'settled' WHERE id = ?`).run(bill.id);
+  const earned = earnPoints(ctx, o, bill.id, total, tenders);
   // A split bill (P2-05): the order closes and the table frees when the last part is paid.
   const unpaidParts = db.prepare(`SELECT count(*) FROM bill WHERE order_id = ? AND state = 'printed'`).pluck().get(o.id) as number;
   if (unpaidParts === 0) {
@@ -78,13 +80,29 @@ export function settleBill(ctx: CommandContext, o: OrderRow, billId: string, ten
     entity: 'bill',
     entityId: bill.id,
     action: 'bill.settle',
-    after: { totalPaise: total, tenders, changePaise: change },
+    after: { totalPaise: total, tenders, changePaise: change, ...(earned ? { loyaltyPointsEarned: earned } : {}) },
     reason: complimentary ? tenders.find((t) => t.mode === 'complimentary')!.ref : null,
     leakage: complimentary,
   });
   ctx.outbox('bill.settled', { billId: bill.id, orderId: o.id, totalPaise: total, tenders: tenders.map((t) => ({ mode: t.mode, amountPaise: t.amountPaise })), changePaise: change, businessDate: ctx.businessDate });
   emitTableState(ctx, o.table_id);
-  return { billId: bill.id, paidPaise: paid, changePaise: change, unpaidParts };
+  return { billId: bill.id, paidPaise: paid, changePaise: change, unpaidParts, ...(earned ? { pointsEarned: earned } : {}) };
+}
+
+/**
+ * Loyalty points (Settings › Coupons › Loyalty points) for the guest's mobile on the bill total paid, less any
+ * complimentary part. Online orders do not earn (the platform's guest). Returns the points earned.
+ */
+function earnPoints(ctx: CommandContext, o: OrderRow, billId: string, totalPaise: number, tenders: readonly Tender[]): number {
+  const settings = getConfig(ctx.db)['loyalty.settings'];
+  if (!settings.enabled || o.type === 'online') return 0;
+  const phone = orderGuestPhone(ctx.db, o.id);
+  if (!phone) return 0;
+  const complimentary = tenders.filter((t) => t.mode === 'complimentary').reduce((s, t) => s + t.amountPaise, 0);
+  const paid = Math.max(0, totalPaise - complimentary);
+  const points = pointsEarned(paid, settings);
+  setBillPoints(ctx.db, billId, 'earn', phone, points, paid, ctx.nowIso);
+  return points;
 }
 
 /**

@@ -4,6 +4,7 @@ import { newId, type StockMovementKind, type StockUnit } from '@dinepos/shared';
 import type { CommandContext } from '../core/context.js';
 import { PosError } from '../core/errors.js';
 import type { Db } from '../db/connection.js';
+import { refreshStockOut } from './stock-out-support.js';
 
 export interface StockItemRow {
   id: string;
@@ -53,9 +54,10 @@ export function postMovement(ctx: CommandContext, m: MovementInput): string {
   return id;
 }
 
-/** Live screens refetch GET /v1/stock. */
+/** Live screens refetch GET /v1/stock; dishes go out of stock or come back (`stock.autoSoldOut`). */
 export function stockChanged(ctx: CommandContext, stockItemIds: string[]): void {
   ctx.emit('stock', 'stock.changed', { stockItemIds: [...new Set(stockItemIds)] });
+  refreshStockOut(ctx);
 }
 
 /** A sold quantity of a menu item: its size, how many, and the add-ons with their qty on the line. */

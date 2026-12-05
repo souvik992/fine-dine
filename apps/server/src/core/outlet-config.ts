@@ -1,5 +1,5 @@
 // Outlet settings from the `config` table, with safe defaults (docs/08; keys in shared configSchemas).
-import { configSchemas, DEFAULT_BILL_DISPLAY, DEFAULT_BILL_NUMBER_FORMAT, DEFAULT_BILL_PREFIX, DEFAULT_KOT_DISPLAY, DEFAULT_MENU_SYNC, DEFAULT_ONLINE_SETTINGS, type ConfigKey, type OutletConfig } from '@dinepos/shared';
+import { configSchemas, DEFAULT_BILL_DISPLAY, DEFAULT_BILL_NUMBER_FORMAT, DEFAULT_BILL_PREFIX, DEFAULT_KOT_DISPLAY, DEFAULT_LOYALTY_SETTINGS, DEFAULT_MENU_SYNC, DEFAULT_ONLINE_SETTINGS, type ConfigKey, type OutletConfig } from '@dinepos/shared';
 import type { Db } from '../db/connection.js';
 
 export const CONFIG_DEFAULTS: OutletConfig = {
@@ -27,6 +27,7 @@ export const CONFIG_DEFAULTS: OutletConfig = {
   'kds.redMin': 20,
   'kds.enabled': false,
   'pos.touchKeyboard': false,
+  'stock.autoSoldOut': false,
   'kds.printPaper': true,
   'reservation.holdMin': 30,
   'online.settings': DEFAULT_ONLINE_SETTINGS,
@@ -34,6 +35,7 @@ export const CONFIG_DEFAULTS: OutletConfig = {
   'reservation.graceMin': 15,
   'backup.copyDir': null,
   'cloud.remoteDevices': false,
+  'loyalty.settings': DEFAULT_LOYALTY_SETTINGS,
 };
 
 const KEYS = Object.keys(configSchemas) as ConfigKey[];

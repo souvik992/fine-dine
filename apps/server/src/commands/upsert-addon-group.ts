@@ -23,7 +23,9 @@ export const upsertAddonGroup = defineCommand({
 
     const row = { id: p.id, name: p.name, min_select: p.minSelect, max_select: p.maxSelect };
     const before = upsertById(ctx.db, 'addon_group', row);
-    for (const a of p.addons) upsertById(ctx.db, 'addon', { id: a.id, group_id: p.id, name: a.name, price_paise: a.pricePaise });
+    for (const a of p.addons) {
+      upsertById(ctx.db, 'addon', { id: a.id, group_id: p.id, name: a.name, price_paise: a.pricePaise, ...(a.description !== undefined ? { description: a.description } : {}) });
+    }
 
     auditUpsert(ctx, 'addon_group', p.id, before, { ...row, addons: p.addons });
     menuChanged(ctx);

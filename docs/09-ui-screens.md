@@ -54,8 +54,8 @@ quantity instead of adding a second line (lines already sent to the kitchen are 
   dish's photo, or its initial). Remembered per terminal. Photos are set in Settings › Menu (in each item, or Bulk
   photos: many at once, matched by file name or short code); recipes in bulk in Stock › Recipes › Bulk upload.
 - Cart sections: Held (editable) and Fired (grouped by KOT, read-only; actions via context menu).
-- Item tap → modifier sheet: required variation, add-on groups with min/max, quick-note chips, free note,
-  course selector.
+- Item tap → modifier sheet: the dish description under its name, required variation, add-on groups with min/max
+  (each option's description under its name, its price when it has one), quick-note chips, free note, course selector.
 - Footer buttons: Order / Kitchen (F8), Bill (F9; prints or reprints the bill), Settle (F10), More (discount, covers, captain,
   customer, transfer items). Order / Kitchen, Bill and Settle are big coloured tiles (brand red, dark, green), never greyed
   out: pressed when they cannot act, they say what to do first (place the order, print the bill). Order shows a count of
@@ -72,6 +72,12 @@ quantity instead of adding a second line (lines already sent to the kitchen are 
   it shows what it takes off, or why it cannot be used, and the preview names it "Coupon CODE").
 - Settings › Coupons / Offers (admin): the coupons with what they take off, minimum bill, dates, uses and status
   (Active, Off, Not started, Ended, Used up); Add coupon / Edit.
+- Settings › Coupons has two tabs: Coupons (above) and **Loyalty points**: on/off, points per ₹100, value of a point,
+  fewest points to redeem, most of a bill (%), with a ₹1,000 example. Bill dialog: a third tab **Points** (only while
+  loyalty is on): the guest's mobile, their balance and worth, "up to N on this bill", points to redeem and "Use N".
+- Settings › Customers (admin): one search box (name or mobile, any format) above a table of customers: name, mobile,
+  address, GSTIN, orders, spent, points, first visit and last visit (with that order's type), latest first. Read only: customers
+  come from the name and mobile typed on orders.
 - Sold out (P2-11): right-click an item tile to mark it sold out or back on (`menu.stock`). Sold-out tiles stay
   visible, greyed, with a "Sold out" label; choosing one explains why.
 - Menu on/off (floor header and Online orders, `menu.stock`): a table of dishes (find, category, "only dishes switched
@@ -123,10 +129,16 @@ Sections are shown by right; every save is a command, so it is audited and other
   range, skips labels that exist, at most 100). Layout editor: drag tiles on a 20-unit grid, unplaced tables wait
   in a tray, "Save layout (n moved)" sends one `UpsertTable` per moved table. A table with an open order cannot
   be deactivated.
-- **Menu** (admin): items (code, name, category, price, GST rate, veg, station override, variants, add-on
-  groups, active), categories (station, sort), add-on groups (min/max, options), **Bulk upload** (CSV template,
-  row-by-row check against the file and the menu, then `ImportMenu`, all or nothing). Saved variants and options can
-  be deactivated but not removed, so old orders keep their meaning.
+- **Menu** (admin): items (code, name, category, price, GST rate, food type veg / egg / non-veg, description,
+  station override, variants, add-on groups, active), categories (station, sort), add-on groups (min/max, options with
+  price and description), **Bulk upload**: dishes and add-on groups templates (CSV); CSV or Excel (.xlsx, both lists as
+  two sheets) also from another POS (column names such as "Item Name", "Variation", "Veg/Non-Veg" are understood and
+  shown as read / not used); sizes in one cell (`Half:300|Full:520`) or one line per size; the preview marks each dish
+  New or Update, lists problems (nothing imported until none) and "Before Swiggy and Zomato" warnings (thalis without a
+  description, meat not named, offer words, more than 4 groups, Zomato number clashes, egg, the 400-dish limit), then
+  `ImportMenu`, all or nothing. Saved variants and options can
+  be deactivated but not removed, so old orders keep their meaning. An item with variants (Half / Full) always
+  bills at the variant chosen, so its own price box is locked and set to the lowest variant price.
 - **Kitchen** (admin): a **Kitchen display (KDS)** switch at the top (off by default), stations with their printers;
   only when KDS is on: each station's kitchen screen, **Also print paper KOTs**, where to open the kitchen screens and
   their amber / red times.
@@ -151,7 +163,8 @@ Sections are shown by right; every save is a command, so it is audited and other
 
 ### 8. Stock (built in P2-10: `apps/desktop/src/stock/`; Floor header "Stock" button for `stock.manage`)
 The button shows how many materials are low or need a count. Tabs:
-- **Materials**: balance, reorder level, status (OK / Low / Count needed / Off), last cost, value; search; "Needs
+- **Materials**: the switch **Turn dishes off when stock runs out** (`stock.autoSoldOut`, admin only) at the top;
+  balance, reorder level, status (OK / Low / Count needed / Off), last cost, value; search; "Needs
   attention" filter; add (unit, reorder level, opening stock and cost), edit, adjust (Wastage / Physical count /
   Correction with a reason), history (each movement with KOT or supplier, reason and person).
 - **Purchases**: latest 100 invoices; record a purchase (supplier with suggestions and remembered GSTIN, invoice

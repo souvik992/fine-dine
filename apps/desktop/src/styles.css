@@ -26,6 +26,7 @@
   --warn: oklch(72% .16 75);
   --veg: oklch(55% .15 145);
   --nonveg: oklch(52% .19 27);
+  --egg: oklch(62% .14 65);
 
   /* table states: fill / ink */
   --seated: oklch(91% .05 245);

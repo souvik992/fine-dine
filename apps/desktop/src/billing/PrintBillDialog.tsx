@@ -4,11 +4,18 @@ import {
   couponOffText,
   couponProblem,
   formatINR,
+  loyaltyProblem,
+  loyaltyReason,
+  maxRedeemablePoints,
+  phoneDigits,
+  pointsValuePaise,
   type CouponView,
+  type LoyaltyAccount,
   type OrderSnapshot,
   type OutletConfig,
 } from "@dinepos/shared";
-import { ChevronDown, Percent, Printer, Ticket, UserRound, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronDown, Gift, Percent, Printer, Ticket, UserRound, X } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../api/client.js";
 import { useApp } from "../app-context.js";
@@ -42,7 +49,9 @@ export function PrintBillDialog({
 }) {
   const { api } = useApp();
   // Discount, or a coupon code (Settings › Coupons, as quickPOS): a coupon is the bill discount
-  const [mode, setMode] = useState<"discount" | "coupon">("discount");
+  const [mode, setMode] = useState<"discount" | "coupon" | "points">("discount");
+  const loyaltyOn = config["loyalty.settings"].enabled;
+  const [pointsText, setPointsText] = useState("");
   const [code, setCode] = useState("");
   const [coupon, setCoupon] = useState<{
     view: CouponView;
@@ -63,7 +72,7 @@ export function PrintBillDialog({
   const [error, setError] = useState<string | null>(null);
 
   const parsed =
-    mode === "coupon"
+    mode !== "discount"
       ? 0
       : kind === "pct"
         ? percentToBp(value)
@@ -102,6 +111,33 @@ export function PrintBillDialog({
     );
     if (!couponIssue) couponOffPaise = couponOff(coupon.view, before.subtotal);
   }
+  // Loyalty points (Settings › Coupons › Loyalty points) for the guest's mobile: the bill discount, before GST
+  const guestDigits = phoneDigits(guest.phone);
+  const account = useQuery({
+    queryKey: ["loyalty", guestDigits],
+    queryFn: () => api.get<LoyaltyAccount>(`/v1/loyalty/${guestDigits}`),
+    enabled: mode === "points" && !!guestDigits && guestDigits.length >= 6,
+  });
+  const points = /^\d+$/.test(pointsText.trim()) ? Number(pointsText) : null;
+  let pointsOffPaise = 0;
+  let pointsIssue: string | null = null;
+  let pointsMax = 0;
+  if (mode === "points" && account.data) {
+    const s = account.data.settings;
+    const before = calculateBill(billLines, { ...calcOptions, discount: null });
+    pointsMax = maxRedeemablePoints(account.data.balance, before.subtotal, s);
+    if (points) {
+      pointsIssue = loyaltyProblem(points, account.data.balance, before.subtotal, s);
+      // more than the balance may be this bill's own points (printing it again), so the server decides that one
+      if (!pointsIssue || points > account.data.balance) pointsOffPaise = pointsValuePaise(points, s);
+    }
+  }
+  const pointsBlocks =
+    mode === "points" &&
+    (!account.data ||
+      !points ||
+      (Boolean(pointsIssue) && points <= account.data.balance));
+  const discountOff = couponOffPaise > 0 ? couponOffPaise : pointsOffPaise;
   if (parsed !== null) {
     try {
       const typed =
@@ -113,8 +149,8 @@ export function PrintBillDialog({
       preview = calculateBill(billLines, {
         ...calcOptions,
         discount:
-          couponOffPaise > 0
-            ? { kind: "amount", valuePaise: couponOffPaise }
+          discountOff > 0
+            ? { kind: "amount", valuePaise: discountOff }
             : typed,
       });
     } catch {
@@ -148,7 +184,7 @@ export function PrintBillDialog({
   const needsReason = (parsed ?? 0) > 0 && !reason.trim();
 
   const submit = async () => {
-    if (!preview || needsReason || couponBlocks || busy) return;
+    if (!preview || needsReason || couponBlocks || pointsBlocks || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -168,6 +204,7 @@ export function PrintBillDialog({
               ? { kind, value: parsed, reason: reason.trim() }
               : null,
           coupon: mode === "coupon" && coupon ? coupon.view.code : null,
+          loyaltyPoints: mode === "points" && points ? points : null,
           serviceCharge: service ? { enabled: true } : null,
           customer,
         },
@@ -199,7 +236,7 @@ export function PrintBillDialog({
         }}
       >
         <div
-          className="seg mb-4 grid w-full grid-cols-2"
+          className={`seg mb-4 grid w-full ${loyaltyOn ? "grid-cols-3" : "grid-cols-2"}`}
           role="tablist"
           aria-label="Coupon or discount"
         >
@@ -207,6 +244,7 @@ export function PrintBillDialog({
             [
               ["discount", "Discount"],
               ["coupon", "Coupon code"],
+              ...(loyaltyOn ? ([["points", "Points"]] as const) : []),
             ] as const
           ).map(([m, label]) => (
             <button
@@ -217,12 +255,68 @@ export function PrintBillDialog({
               className="seg-item flex items-center justify-center gap-1.5"
               onClick={() => setMode(m)}
             >
-              {m === "discount" ? <Percent className="h-4 w-4" /> : <Ticket className="h-4 w-4" />}
+              {m === "discount" ? <Percent className="h-4 w-4" /> : m === "coupon" ? <Ticket className="h-4 w-4" /> : <Gift className="h-4 w-4" />}
               {label}
             </button>
           ))}
         </div>
-        {mode === "coupon" ? (
+        {mode === "points" ? (
+          <fieldset className="mb-3 space-y-2">
+            <legend className="sr-only">Loyalty points</legend>
+            <input
+              autoFocus
+              className="input w-full"
+              aria-label="Guest mobile for points"
+              placeholder="Guest's mobile number"
+              inputMode="tel"
+              value={guest.phone}
+              onChange={(e) => setGuest({ ...guest, phone: e.target.value })}
+            />
+            {!guestDigits || guestDigits.length < 6 ? (
+              <p className="text-sm text-muted-foreground">Type the guest&apos;s mobile to see their points.</p>
+            ) : account.isError ? (
+              <p role="alert" className="text-sm font-semibold text-danger">
+                {account.error instanceof ApiError ? account.error.message : "Could not check the points."}
+              </p>
+            ) : !account.data ? (
+              <p className="text-sm text-muted-foreground">Checking points…</p>
+            ) : (
+              <>
+                <div className="flex items-center gap-2 rounded-lg border border-primary bg-accent p-2 text-sm text-primary">
+                  <Gift className="h-4 w-4 shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    <b>{account.data.balance}</b> points · worth{" "}
+                    {formatINR(pointsValuePaise(account.data.balance, account.data.settings))}
+                  </span>
+                  <span className="text-xs text-muted-foreground">up to {pointsMax} on this bill</span>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    className="input flex-1 text-right font-semibold tabular-nums"
+                    inputMode="numeric"
+                    aria-label="Points to redeem"
+                    placeholder={`Points (at least ${account.data.settings.minRedeemPoints})`}
+                    value={pointsText}
+                    onChange={(e) => setPointsText(e.target.value.replace(/\D/g, ""))}
+                  />
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={pointsMax < account.data.settings.minRedeemPoints}
+                    onClick={() => setPointsText(String(pointsMax))}
+                  >
+                    Use {pointsMax}
+                  </button>
+                </div>
+                {pointsIssue ? (
+                  <p role="alert" className="text-sm font-semibold text-danger">
+                    {pointsIssue}
+                  </p>
+                ) : null}
+              </>
+            )}
+          </fieldset>
+        ) : mode === "coupon" ? (
           <fieldset className="mb-3">
             <legend className="sr-only">Coupon code</legend>
             {coupon ? (
@@ -431,7 +525,9 @@ export function PrintBillDialog({
                 ? row(
                     couponOffPaise > 0 && coupon
                       ? `Coupon ${coupon.view.code}`
-                      : "Discount",
+                      : pointsOffPaise > 0 && points
+                        ? loyaltyReason(points)
+                        : "Discount",
                     -preview.discount,
                   )
                 : null}
@@ -464,7 +560,7 @@ export function PrintBillDialog({
           <button
             type="submit"
             className="btn btn-primary h-11 rounded-xl text-base shadow-sm"
-            disabled={!preview || needsReason || couponBlocks || busy}
+            disabled={!preview || needsReason || couponBlocks || pointsBlocks || busy}
           >
             <Printer className="h-5 w-5" />
             {busy ? "Printing…" : "Print bill"}

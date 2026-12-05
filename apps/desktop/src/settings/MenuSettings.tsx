@@ -1,4 +1,4 @@
-import { formatINR, newId, type MenuTimes } from '@dinepos/shared';
+import { FOOD_TYPES, formatINR, newId, type MenuTimes } from '@dinepos/shared';
 import { Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { bpToPercentText, paiseToInput, rupeesToPaise } from '../billing/money-input.js';
@@ -108,7 +108,7 @@ function Items({ catalog }: { catalog: AdminCatalog }) {
               <td className="px-3 py-2">
                 <span className="flex items-center gap-2 font-semibold">
                   <DishPhoto name={i.image} label={i.name} className="h-9 w-9 shrink-0 rounded-md text-base" />
-                  <VegMark veg={i.veg} />
+                  <VegMark veg={i.veg} egg={i.egg} />
                   {i.name}
                   {i.combo ? <span className="rounded bg-primary/10 px-1.5 text-xs font-semibold text-primary">Combo</span> : null}
                   {!i.active ? <span className="text-xs font-normal">(off the menu)</span> : !i.available ? <span className="rounded bg-secondary px-1.5 text-xs font-normal">out today</span> : null}
@@ -149,7 +149,8 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
     name: item?.name ?? '',
     shortCode: item?.shortCode ?? '',
     categoryId: item?.categoryId ?? defaultCategoryId,
-    veg: item?.veg ?? true,
+    food: (item ? (item.veg ? 'veg' : item.egg ? 'egg' : 'non-veg') : 'veg'),
+    description: item?.description ?? '',
     price: item ? paiseToInput(item.basePricePaise) : '',
     gst: String(item?.taxRateBp ?? 500),
     hsn: item?.hsnSac ?? '',
@@ -162,7 +163,10 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
   const [times, setTimes] = useState<MenuTimes>(item?.times ?? null);
   const [combo, setCombo] = useState<ComboDraft | null>(item?.combo ? toComboDraft(item.combo) : null);
   const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch });
-  const pricePaise = rupeesToPaise(f.price);
+  // With options (Half / Full) the cashier always picks one, so the dish price is set by them: the lowest.
+  const optionPrices = combo ? [] : variants.filter((r) => r.name.trim()).map((r) => rupeesToPaise(r.price)).filter((p): p is number => p !== null);
+  const fromOptions = optionPrices.length ? Math.min(...optionPrices) : null;
+  const pricePaise = fromOptions ?? rupeesToPaise(f.price);
 
   const submit = () => {
     if (!f.name.trim()) return setError('Give the item a name.');
@@ -178,7 +182,9 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
       categoryId: f.categoryId,
       name: f.name.trim(),
       shortCode: f.shortCode.trim() || null,
-      veg: f.veg,
+      veg: f.food === 'veg',
+      egg: f.food === 'egg',
+      description: f.description.trim() || null,
       basePricePaise: pricePaise,
       taxRateBp: Number(f.gst),
       hsnSac: f.hsn.trim() || null,
@@ -225,8 +231,14 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
               ))}
             </select>
           </Field>
-          <Field label="Price (₹)" hint={variants.length ? 'Used when no option is chosen.' : undefined}>
-            <input className="input text-right tabular-nums" inputMode="decimal" value={f.price} onChange={(e) => set({ price: e.target.value })} />
+          <Field label="Price (₹)" hint={fromOptions !== null ? 'Set by the options: the lowest option price.' : undefined}>
+            <input
+              className="input text-right tabular-nums disabled:opacity-70"
+              inputMode="decimal"
+              value={fromOptions !== null ? paiseToInput(fromOptions) : f.price}
+              disabled={fromOptions !== null}
+              onChange={(e) => set({ price: e.target.value })}
+            />
           </Field>
           <Field label="GST rate">
             <select className="input" value={f.gst} onChange={(e) => set({ gst: e.target.value })}>
@@ -238,10 +250,10 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
             </select>
           </Field>
           <Field label="Food type">
-            <div className="flex gap-2" role="radiogroup">
-              {[true, false].map((veg) => (
-                <button key={String(veg)} type="button" role="radio" aria-checked={f.veg === veg} onClick={() => set({ veg })} className={`flex h-10 flex-1 items-center justify-center gap-2 rounded-md text-sm font-semibold ${f.veg === veg ? 'bg-foreground text-background' : 'bg-secondary'}`}>
-                  <VegMark veg={veg} /> {veg ? 'Veg' : 'Non-veg'}
+            <div className="flex gap-1.5" role="radiogroup">
+              {FOOD_TYPES.map((food) => (
+                <button key={food} type="button" role="radio" aria-checked={f.food === food} onClick={() => set({ food })} className={`flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-1 text-sm font-semibold ${f.food === food ? 'bg-foreground text-background' : 'bg-secondary'}`}>
+                  <VegMark veg={food === 'veg'} egg={food === 'egg'} /> {food === 'veg' ? 'Veg' : food === 'egg' ? 'Egg' : 'Non-veg'}
                 </button>
               ))}
             </div>
@@ -259,6 +271,11 @@ function ItemDialog({ item, catalog, defaultCategoryId, onClose }: { item: Item 
           <Field label="HSN / SAC" hint="Restaurant service: 996331.">
             <input className="input" inputMode="numeric" value={f.hsn} maxLength={8} onChange={(e) => set({ hsn: e.target.value.replace(/\D/g, '') })} />
           </Field>
+          <div className="col-span-3">
+            <Field label="Description (optional)" hint="For guests: in the item options box, on Swiggy, Zomato and your website. Name the meat, and for thalis and combos what comes in it.">
+              <textarea className="input min-h-16 py-2" rows={2} maxLength={500} value={f.description} onChange={(e) => set({ description: e.target.value })} />
+            </Field>
+          </div>
         </div>
 
         <div className="mt-4">
@@ -424,13 +441,13 @@ function GroupDialog({ group, onClose }: { group: Group | null; onClose: () => v
   const [name, setName] = useState(group?.name ?? '');
   const [min, setMin] = useState(String(group?.minSelect ?? 0));
   const [max, setMax] = useState(String(group?.maxSelect ?? 1));
-  const [rows, setRows] = useState((group?.addons ?? []).map((a) => ({ id: a.id, name: a.name, price: paiseToInput(a.pricePaise), saved: true })));
+  const [rows, setRows] = useState((group?.addons ?? []).map((a) => ({ id: a.id, name: a.name, price: paiseToInput(a.pricePaise), description: a.description ?? '', saved: true })));
   return (
     <Modal title={group ? `Add-on group: ${group.name}` : 'Add an add-on group'} onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          const addons = rows.filter((r) => r.name.trim()).map((r) => ({ id: r.id, name: r.name.trim(), pricePaise: rupeesToPaise(r.price || '0') }));
+          const addons = rows.filter((r) => r.name.trim()).map((r) => ({ id: r.id, name: r.name.trim(), pricePaise: rupeesToPaise(r.price || '0'), description: r.description.trim() || null }));
           if (addons.some((a) => a.pricePaise === null)) return setError('Add-on prices are in rupees (0 for free).');
           if (Number(min) > Number(max)) return setError('"At least" cannot be more than "at most".');
           void save('UpsertAddonGroup', { id: group?.id ?? newId(), name: name.trim(), minSelect: Number(min) || 0, maxSelect: Math.max(1, Number(max) || 1), addons }).then((ok) => ok && onClose());
@@ -451,13 +468,14 @@ function GroupDialog({ group, onClose }: { group: Group | null; onClose: () => v
         {rows.map((r, idx) => (
           <div key={r.id} className="mb-2 flex gap-2">
             <input className="input flex-1" placeholder="Name" aria-label={`Add-on ${idx + 1} name`} value={r.name} onChange={(e) => setRows(rows.map((x) => (x.id === r.id ? { ...x, name: e.target.value } : x)))} />
+            <input className="input flex-1" placeholder="Description (optional)" maxLength={200} aria-label={`Add-on ${idx + 1} description`} value={r.description} onChange={(e) => setRows(rows.map((x) => (x.id === r.id ? { ...x, description: e.target.value } : x)))} />
             <input className="input w-28 text-right" placeholder="₹ 0" inputMode="decimal" aria-label={`Add-on ${idx + 1} price`} value={r.price} onChange={(e) => setRows(rows.map((x) => (x.id === r.id ? { ...x, price: e.target.value } : x)))} />
             <button type="button" className="btn h-10 w-10 px-0" disabled={r.saved} title={r.saved ? 'Saved add-ons stay (bills refer to them).' : 'Remove'} aria-label={`Remove add-on ${idx + 1}`} onClick={() => setRows(rows.filter((x) => x.id !== r.id))}>
               <Trash2 className="h-4 w-4" />
             </button>
           </div>
         ))}
-        <button type="button" className="btn h-8" onClick={() => setRows([...rows, { id: newId(), name: '', price: '', saved: false }])}>
+        <button type="button" className="btn h-8" onClick={() => setRows([...rows, { id: newId(), name: '', price: '', description: '', saved: false }])}>
           <Plus className="h-4 w-4" /> Add add-on
         </button>
         <ErrorText error={error} />

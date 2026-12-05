@@ -52,6 +52,21 @@ Inclusive pricing: tax = round(line × rate / (10000 + rate)); taxable = line �
 - Checked when the bill is printed: the minimum bill is the bill total before the coupon. A use is a bill printed with
   it that is not void; printing the same bill again counts once. A used coupon keeps its code.
 
+## Loyalty points (product owner 2026-12-05)
+- Set up in Settings › Coupons › Loyalty points (admin; config `loyalty.settings`, off by default): points earned per
+  full ₹100 paid, the value of one point (paise), the fewest points to redeem, and the most of a bill's subtotal points
+  can pay (basis points). Defaults: 1 point per ₹100, 1 point = ₹1, at least 50, up to 50%.
+- A guest is their mobile number (digits, so "+91 98450 12345" and "09845012345" are one guest; shared `phoneDigits`).
+- **Earning:** when a bill is settled, on its total paid less any complimentary tender: floor(paid / ₹100) × the rate.
+  Needs a mobile on the order; online orders do not earn (the platform's guest). A split part earns on its own total.
+- **Redeeming:** in the Print bill box (Points tab). Points × value is the bill discount, taken off as an amount
+  before GST exactly like a coupon (step 3 above), printed with the reason "Loyalty points (N pts)". It replaces a
+  coupon or a manual discount on that bill (one or the other) and needs no manager PIN. Checked when printed: switched
+  on, a mobile on the bill, at least the minimum, at most the balance and the share of the subtotal.
+- Balance = earned − redeemed over bills that are not void (`loyalty_points`, one earn and one redeem row per bill).
+  Printing the same bill again replaces its redeemed points; voiding a bill gives them back and takes earned points away.
+  Points do not expire.
+
 ## Split bills
 - `equal`: n parts; each part gets every line at qty/n using proportional amounts; remainders to the last part.
 - `items`: each item (or item quantity) assigned to exactly one part; unassigned items are an error.
